@@ -3,6 +3,7 @@ import Observation
 
 extension CoreChecks {
     static func checkNavigationAndPresentation(fixture: WeatherSnapshot, radar: RadarSnapshot, now: Date) throws {
+        try checkAlertReadingSections()
         var preferences = try JSONDecoder().decode(AppSettings.self, from: Data(
             #"{"sceneOrder":["daily","airQuality","current","daily","obsolete"],"hiddenScenes":["unknown"],"rotationSeconds":300}"#.utf8))
         try expect(preferences.rotationSeconds == 30 && preferences.visibleScenes.prefix(2) == [.daily, .current],
@@ -118,6 +119,31 @@ extension CoreChecks {
         try expect(player.request != pending && !player.presented(pending), "retry invalidates receipts even when the timestamp repeats")
         player.replace(with: .unavailable, autoplay: true)
         try expect(player.request == nil && !player.isPlaying, "empty radar timeline has no frame or timer")
+    }
+
+    private static func checkAlertReadingSections() throws {
+        let first = "Heavy rain is expected overnight.\r\nTravel may be disrupted.\r\n\r\n"
+        let second = "Follow local guidance."
+        try expect(AlertTextLayout.sections(first + second) == [first, second],
+                   "alert paragraphs preserve the provider's line endings and reading order")
+        try expect(AlertTextLayout.sections(" \n\t\r\n").isEmpty,
+                   "blank alert bodies do not introduce empty focus stops")
+
+        let sentence = String(repeating: "rain ", count: 72) + "continues."
+        let long = sentence + " " + String(repeating: "conditions ", count: 90)
+        let pages = AlertTextLayout.sections(long)
+        try expect(pages.first == sentence && pages.joined() == long,
+                   "long alerts prefer sentence boundaries without discarding instructions")
+        let lines = (1...44).map { "Station \($0)" }.joined(separator: "\n")
+        let stops = AlertTextLayout.sections(lines)
+        try expect(stops.joined() == lines && stops.allSatisfy { $0.split(whereSeparator: \.isNewline).count <= 9 },
+                   "explicit short lines count toward the alert reading height")
+        let unbroken = String(repeating: "雷雨👩🏽‍🚒e\u{301}🌧️", count: 450)
+        let chunks = AlertTextLayout.sections(unbroken)
+        try expect(chunks.count > 1 && chunks.joined().utf8.elementsEqual(unbroken.utf8)
+                   && chunks.map(\.count).reduce(0, +) == unbroken.count
+                   && chunks.allSatisfy { !$0.isEmpty && $0.count <= 324 },
+                   "an unbroken multilingual alert splits at whole characters and preserves every byte")
     }
 }
 

@@ -112,7 +112,8 @@ struct SettingsView: View {
                 ActionLabel(title: appState.isRefreshing ? String(localized: "Updating…") : String(localized: "Refresh Now"),
                             symbol: "arrow.clockwise")
             }
-            .disabled(appState.isRefreshing || (appState.weather.location == nil && !appState.settings.useCurrentLocation))
+            .disabled(appState.isRefreshing || appState.locationDeniedWithoutFallback
+                      || (appState.weather.location == nil && !appState.settings.useCurrentLocation))
             .accessibilityIdentifier("refresh-button")
             Text(verbatim: "\(AppConfiguration.displayName)   \(AppConfiguration.marketingVersion) (\(AppConfiguration.buildNumber))")
                 .tvType(21).foregroundStyle(.white.opacity(0.7)).padding(.leading, 22)
@@ -134,10 +135,7 @@ private struct LocationSettings: View {
                 .tvType(27, .medium)
                 .accessibilityIdentifier("location-mode")
             if appState.locationFailed {
-                let message = appState.weather.location == nil
-                    ? String(localized: "Search for and select a location in Settings.")
-                    : String(localized: "Location was unavailable, so the saved location was used.")
-                Label(message, systemImage: "location.slash").tvType(23).foregroundStyle(Color.raynGold)
+                LocationFailureNotice().tvType(23)
             } else {
                 Text("At launch, use the current location first. When disabled, use the location selected below. A saved location is used only if positioning fails.")
                     .tvType(23).foregroundStyle(.white.opacity(0.76))

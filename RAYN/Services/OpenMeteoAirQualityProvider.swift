@@ -3,6 +3,10 @@ import Foundation
 import FoundationNetworking
 #endif
 
+// Keep the visible 24 slots filled between polls. The source can already
+// be up to two hours old at receipt, and the next check is 45 minutes later.
+private let airForecastHours = 27
+
 struct OpenMeteoAirQualityProvider: AirQualityProvider {
     private let httpClient: HTTPClient
     let dataAttributions: [DataAttribution] = [
@@ -24,7 +28,7 @@ struct OpenMeteoAirQualityProvider: AirQualityProvider {
             URLQueryItem(name: "latitude", value: String(location.latitude)),
             URLQueryItem(name: "longitude", value: String(location.longitude)),
             URLQueryItem(name: "timeformat", value: "unixtime"),
-            URLQueryItem(name: "forecast_hours", value: "24"),
+            URLQueryItem(name: "forecast_hours", value: String(airForecastHours)),
             URLQueryItem(name: "current", value: fields),
             URLQueryItem(name: "hourly", value: fields)
         ]
@@ -112,8 +116,9 @@ private struct AirPayload: Decodable {
         let channels = hourly.mapValues(\.readings).filter { $0.value.count == times.count }
         var seen = Set<TimeInterval>()
         var result: [AirQualityPoint] = []
+        let end = start + TimeInterval(airForecastHours * 3_600)
         for (i, slot) in times.enumerated() {
-            guard let instant = slot.value, (start..<(start + 86_400)).contains(instant),
+            guard let instant = slot.value, (start..<end).contains(instant),
                   (instant - start).truncatingRemainder(dividingBy: 3600) == 0,
                   seen.insert(instant).inserted else { continue }
             var values: [String: Double] = [:]

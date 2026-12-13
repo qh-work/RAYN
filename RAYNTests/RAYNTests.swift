@@ -215,6 +215,65 @@ final class RAYNTests: XCTestCase {
     XCTAssertFalse(legacyFrame.isForecast)
   }
 
+  func testForecastHoursBelongToTheSelectedCivilDayAcrossBothClockChanges() throws {
+    let zone = "America/New_York"
+    let clock = WeatherClock(timezoneIdentifier: zone, format: .twentyFourHour)
+    for (timestamp, count) in [("2026-03-08T05:00:00Z", 23), ("2026-11-01T04:00:00Z", 25)] {
+      let date = try XCTUnwrap(ISO8601DateFormatter().date(from: timestamp))
+      let wire = ForecastFixture(zone: zone, epoch: Int(date.timeIntervalSince1970), hours: 241)
+      let payload = try JSONDecoder().decode(OpenMeteoForecastPayload.self, from: wire.data())
+      let snapshot = try OpenMeteoForecastProvider().makeSnapshot(from: payload, location: .beijing)
+      let today = try XCTUnwrap(snapshot.daily.first?.hours)
+      XCTAssertEqual(today.count, count)
+      XCTAssertEqual(snapshot.hourly.count, 48)
+      XCTAssertEqual(snapshot.daily.last?.hours?.count, 24)
+      XCTAssertEqual(Set(today.map(\.time)).count, count)
+      XCTAssertEqual(snapshot.daily[1].hours?.first?.time, snapshot.daily[1].date)
+      for day in snapshot.daily {
+        let readings = try XCTUnwrap(day.hours)
+        XCTAssertTrue(readings.allSatisfy { clock.calendar.isDate(day.date, inSameDayAs: $0.time) })
+      }
+      if count == 25 {
+        XCTAssertEqual(clock.time(today[1].time), clock.time(today[2].time))
+        XCTAssertNotEqual(clock.spokenTime(today[1].time), clock.spokenTime(today[2].time))
+      }
+    }
+  }
+
+  func testDayForecastKeepsPastHoursAndOmitsBrokenOptionalPoints() throws {
+    let noon = ForecastFixture.shanghaiNoon
+    var wire = ForecastFixture(epoch: noon, hours: 240)
+    wire.hourly["time"] = (0..<240).map { noon + ($0 - 12) * 3600 }
+    var temperatures = Array<Double?>(repeating: 19, count: 240)
+    temperatures[171] = nil
+    wire.hourly["temperature_2m"] = temperatures
+    let payload = try JSONDecoder().decode(OpenMeteoForecastPayload.self, from: wire.data())
+    let snapshot = try OpenMeteoForecastProvider().makeSnapshot(from: payload, location: .beijing)
+    XCTAssertEqual(snapshot.daily[0].hours?.count, 24)
+    XCTAssertEqual(snapshot.hourly.first?.time, snapshot.updatedAt)
+    let later = try XCTUnwrap(snapshot.daily[7].hours)
+    XCTAssertEqual(later.count, 23)
+    XCTAssertEqual(later[3].time.timeIntervalSince(later[2].time), 7200)
+    XCTAssertEqual(snapshot.daily[9].hours?.count, 24)
+    let data = try JSONEncoder().encode(snapshot.daily[7])
+    XCTAssertEqual(try JSONDecoder().decode(DailyForecastPoint.self, from: data).hours, later)
+    temperatures[12] = nil
+    wire.hourly["temperature_2m"] = temperatures
+    let broken = try JSONDecoder().decode(OpenMeteoForecastPayload.self, from: wire.data())
+    XCTAssertThrowsError(try OpenMeteoForecastProvider().makeSnapshot(from: broken, location: .beijing))
+  }
+
+  func testAnOlderDayCanStillDecodeWithoutAnyHourlySeries() throws {
+    let data = try ForecastFixture().data()
+    let payload = try JSONDecoder().decode(OpenMeteoForecastPayload.self, from: data)
+    var day = try OpenMeteoForecastProvider().makeSnapshot(from: payload, location: .beijing).daily[0]
+    day.hours = nil
+    let encoded = try JSONEncoder().encode(day)
+    let decoded = try JSONDecoder().decode(DailyForecastPoint.self, from: encoded)
+    XCTAssertNil(decoded.hours)
+    XCTAssertEqual(day, decoded)
+  }
+
   func testOpenMeteoJSONParsingWithMissingOptionalFields() throws {
     let payload = try JSONDecoder().decode(OpenMeteoForecastPayload.self, from: ForecastFixture().data())
     let snapshot = try OpenMeteoForecastProvider().makeSnapshot(from: payload, location: .beijing)

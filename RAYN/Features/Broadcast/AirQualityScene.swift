@@ -8,48 +8,9 @@ struct AirQualityScene: View {
 
     var body: some View {
         if let air = snapshot.airQuality {
-            let hours = AirHours(air, clock: appState.settings.clock(for: snapshot))
-            GeometryReader { geometry in
-                let width = geometry.size.width
-                let height = geometry.size.height
-                VStack(spacing: height * 0.04) {
-                    HStack(spacing: width * 0.0375) {
-                        Button { select(.aqi) } label: {
-                            IndexReadout(air: air)
-                        }
-                        .buttonStyle(FocusButtonStyle(radius: 26, inset: -10))
-                        .frame(width: width * 0.3825)
-                        .focused($focusedMetric, equals: .aqi)
-                        .accessibilityLabel("European AQI")
-                        .accessibilityValue(Text(verbatim: "\(air.europeanAQI.formattedNumber()) · \(air.level) · \(air.advice)"))
-                        .accessibilityHint("Show hourly trend")
-                        .accessibilityAddTraits(metric == .aqi ? .isSelected : [])
-                        .accessibilityIdentifier("air-index")
-                        Rule(vertical: true)
-                        pollutants(air, hours: hours)
-                    }
-                    .frame(maxHeight: .infinity)
-                    .focusSection()
-
-                    VStack(spacing: height * 0.026) {
-                        Rule()
-                        AirTrend(hours: hours, metric: metric)
-                    }
-                    .frame(height: height * 0.342)
-                }
-                .padding(.vertical, height * 0.041)
-                .background {
-                    // The six readings sit over the bright part of the sky.
-                    EllipticalGradient(colors: [Color(hex: 0x051425).opacity(0.35), .clear],
-                                       center: UnitPoint(x: 0.76, y: 0.40),
-                                       startRadiusFraction: 0, endRadiusFraction: 0.44)
-                        .padding(.horizontal, -width * 0.061)
-                        .padding(.vertical, -height * 0.15)
-                        .allowsHitTesting(false)
-                }
-            }
-            .onChange(of: focusedMetric) { _, newValue in
-                if newValue != nil { appState.noteFocusInteraction() }
+            TimelineView(.everyMinute) { tick in
+                let hours = AirHours(air, at: tick.date, clock: appState.settings.clock(for: snapshot))
+                panel(air, hours: hours)
             }
         } else if appState.weather.isRefreshing(.airQuality) {
             ProgressView("Updating…").tvType(30)
@@ -63,6 +24,51 @@ struct AirQualityScene: View {
                 .buttonStyle(FocusButtonStyle(radius: 32, inset: 0, filled: true))
                 .accessibilityIdentifier("air-retry")
             }
+        }
+    }
+
+    private func panel(_ air: AirQualitySnapshot, hours: AirHours) -> some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            let height = geometry.size.height
+            VStack(spacing: height * 0.04) {
+                HStack(spacing: width * 0.0375) {
+                    Button { select(.aqi) } label: {
+                        IndexReadout(air: air)
+                    }
+                    .buttonStyle(FocusButtonStyle(radius: 26, inset: -10))
+                    .frame(width: width * 0.3825)
+                    .focused($focusedMetric, equals: .aqi)
+                    .accessibilityLabel("European AQI")
+                    .accessibilityValue(Text(verbatim: "\(air.europeanAQI.formattedNumber()) · \(air.level) · \(air.advice)"))
+                    .accessibilityHint("Show hourly trend")
+                    .accessibilityAddTraits(metric == .aqi ? .isSelected : [])
+                    .accessibilityIdentifier("air-index")
+                    Rule(vertical: true)
+                    pollutants(air, hours: hours)
+                }
+                .frame(maxHeight: .infinity)
+                .focusSection()
+
+                VStack(spacing: height * 0.026) {
+                    Rule()
+                    AirTrend(hours: hours, metric: metric)
+                }
+                .frame(height: height * 0.342)
+            }
+            .padding(.vertical, height * 0.041)
+            .background {
+                // The six readings sit over the bright part of the sky.
+                EllipticalGradient(colors: [Color(hex: 0x051425).opacity(0.35), .clear],
+                                   center: UnitPoint(x: 0.76, y: 0.40),
+                                   startRadiusFraction: 0, endRadiusFraction: 0.44)
+                    .padding(.horizontal, -width * 0.061)
+                    .padding(.vertical, -height * 0.15)
+                    .allowsHitTesting(false)
+            }
+        }
+        .onChange(of: focusedMetric) { _, newValue in
+            if newValue != nil { appState.noteFocusInteraction() }
         }
     }
 
@@ -183,25 +189,12 @@ private struct AirHours {
     let labels: [String]
     let timestamps: [String]
 
-    init(_ air: AirQualitySnapshot, clock: WeatherClock) {
-        let readings = Dictionary((air.hourly ?? []).map { ($0.time, $0) }, uniquingKeysWith: { first, _ in first })
-        points = (0..<24).map { offset in
-            let date = air.updatedAt.addingTimeInterval(TimeInterval(offset * 3600))
-            return readings[date] ?? AirQualityPoint(time: date, value: nil)
-        }
+    init(_ air: AirQualitySnapshot, at now: Date, clock: WeatherClock) {
+        points = air.hours(from: now)
         labels = points.map { clock.time($0.time) }
-        let stamps = zip(points, labels).map { point, time in
-            point.time.formatted(.shortWeekday, timezoneIdentifier: clock.timezoneIdentifier) + " " + time
-        }
-        // During the autumn clock change a local hour occurs twice. Only
-        // those ambiguous times need the offset in the readout and VoiceOver.
-        let zone = clock.calendar.timeZone
-        let counts = stamps.reduce(into: [String: Int]()) { $0[$1, default: 0] += 1 }
-        timestamps = zip(points, stamps).map { point, stamp in
-            guard counts[stamp] == 2 else { return stamp }
-            let offset = zone.secondsFromGMT(for: point.time)
-            return stamp + String(format: " UTC%@%02d:%02d", offset < 0 ? "−" : "+",
-                                  abs(offset) / 3600, abs(offset) % 3600 / 60)
+        timestamps = points.map { point in
+            let day = point.time.formatted(.shortWeekday, timezoneIdentifier: clock.timezoneIdentifier)
+            return day + " " + clock.spokenTime(point.time)
         }
     }
 
@@ -342,6 +335,13 @@ private struct AirTrend: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .accessibilityIdentifier("air-hour-unavailable")
             }
+        }
+        .onChange(of: hours.points.first?.time) { _, first in
+            // Keep a chosen instant as it moves left. If it has rolled off,
+            // only move the remote focus when the viewer was on this chart.
+            guard let chosen = focus ?? selection, !hours.points.contains(where: { $0.time == chosen }) else { return }
+            selection = nil
+            if focus != nil { focus = available ? first : nil }
         }
         .onChange(of: focus) { _, date in
             if let date {

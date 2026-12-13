@@ -62,8 +62,8 @@ struct OpenMeteoForecastProvider: ForecastProvider {
       throw WeatherProviderError.invalidResponse
     }
     let observed = Date(timeIntervalSince1970: timestamp)
-    let hourly = try hours.upcoming(from: observed)
-    let daily = try days.upcoming(from: observed, zone: zone)
+    let (hourly, timeline) = try hours.forecast(from: observed)
+    let daily = try days.upcoming(from: observed, zone: zone).withForecastHours(timeline, in: zone)
     guard let first = daily.first, let currentHour = hourly.first else {
       throw WeatherProviderError.invalidResponse
     }
@@ -116,36 +116,61 @@ private extension OpenMeteoForecastPayload.CurrentPayload {
 }
 
 private extension OpenMeteoForecastPayload.HourlyPayload {
-  func upcoming(from date: Date) throws -> [HourlyForecastPoint] {
+  /// The rolling forecast is required and contiguous. Other hours are an
+  /// enhancement to the day chart. Never let a missing value late in the
+  /// forecast erase a valid current observation and two-day outlook.
+  func forecast(from date: Date) throws -> (rolling: [HourlyForecastPoint], timeline: [HourlyForecastPoint]) {
     guard let time, let temperature, let apparentTemperature, let precipitationProbability,
-          let precipitation, let snowfall, let windSpeed, let windDirection, let weatherCode, let isDay,
-          [temperature.count, apparentTemperature.count, precipitationProbability.count, precipitation.count,
-           snowfall.count, windSpeed.count, windDirection.count, weatherCode.count, isDay.count]
-            .allSatisfy({ $0 == time.count }),
-          let start = time.firstIndex(where: { $0 > date.timeIntervalSince1970 - 3600 }),
-          time[start] <= date.timeIntervalSince1970, time.count - start >= 24 else {
+          let precipitation, let snowfall, let windSpeed, let windDirection, let weatherCode, let isDay else {
       throw WeatherProviderError.invalidResponse
     }
-    var result: [HourlyForecastPoint] = []
-    result.reserveCapacity(48)
-    for index in start..<min(start + 48, time.count) {
-      guard index == start || time[index] - time[index - 1] == 3600,
-            (0...100).contains(precipitationProbability[index]),
-            precipitation[index] >= 0, snowfall[index] >= 0, windSpeed[index] >= 0,
-            (0...360).contains(windDirection[index]), isDay[index] == 0 || isDay[index] == 1 else {
-        throw WeatherProviderError.invalidResponse
+    let lengths: [Int] = [
+      temperature.count, apparentTemperature.count, precipitationProbability.count,
+      precipitation.count, snowfall.count, windSpeed.count, windDirection.count, weatherCode.count, isDay.count
+    ]
+    let observed = date.timeIntervalSince1970
+    guard lengths.allSatisfy({ $0 == time.count }),
+          let start = time.firstIndex(where: { $0 > observed - 3600 }),
+          time[start] <= observed, time.count - start >= 24 else {
+      throw WeatherProviderError.invalidResponse
+    }
+    let required = start..<min(start + 48, time.count)
+    var rolling: [HourlyForecastPoint] = []
+    var timeline: [HourlyForecastPoint] = []
+    rolling.reserveCapacity(required.count)
+    timeline.reserveCapacity(min(260, time.count))
+    for index in max(0, start - 26)..<min(time.count, start + 241) {
+      let offset = time[index] - time[start]
+      // Preserve gaps outside the required rolling window. Inside it, a
+      // duplicate or shifted timestamp is not a valid 24/48-hour forecast.
+      guard offset.isFinite, offset.truncatingRemainder(dividingBy: 3600) == 0,
+            (-26 * 3600.0 ... 241 * 3600.0).contains(offset),
+            !required.contains(index) || offset == Double(index - start) * 3600,
+            let temp = temperature[index], let feels = apparentTemperature[index],
+            let probability = precipitationProbability[index], (0...100).contains(probability),
+            let amount = precipitation[index], amount >= 0,
+            let snow = snowfall[index], snow >= 0,
+            let speed = windSpeed[index], speed >= 0, let direction = windDirection[index],
+            (0...360).contains(direction), let code = weatherCode[index], (0...99).contains(code),
+            let daylight = isDay[index], daylight == 0 || daylight == 1 else {
+        if required.contains(index) { throw WeatherProviderError.invalidResponse }
+        continue
       }
       let visibilityMeters: Double? = visibility?[safe: index] ?? nil
-      result.append(HourlyForecastPoint(
-        time: Date(timeIntervalSince1970: time[index]), temperature: temperature[index],
-        apparentTemperature: apparentTemperature[index], precipitationProbability: precipitationProbability[index],
-        precipitation: precipitation[index], snowfall: snowfall[index], windSpeed: windSpeed[index],
-        windDirection: windDirection[index], weatherCode: weatherCode[index], isDay: isDay[index] == 1,
-        windGust: windGust?[safe: index] ?? nil, visibility: visibilityMeters.map { $0 / 1000 },
-        uvIndex: try validatedUVIndex(uvIndex?[safe: index] ?? nil)
-      ))
+      let uv: Double? = uvIndex?[safe: index] ?? nil
+      let gust: Double? = windGust?[safe: index] ?? nil
+      let point = HourlyForecastPoint(
+        time: Date(timeIntervalSince1970: time[index]), temperature: temp, apparentTemperature: feels,
+        precipitationProbability: probability, precipitation: amount, snowfall: snow, windSpeed: speed,
+        windDirection: direction, weatherCode: code, isDay: daylight == 1,
+        windGust: gust.flatMap { $0 >= 0 ? $0 : nil },
+        visibility: visibilityMeters.flatMap { $0 >= 0 ? $0 / 1000 : nil },
+        uvIndex: required.contains(index) ? try validatedUVIndex(uv) : try? validatedUVIndex(uv)
+      )
+      if required.contains(index) { rolling.append(point) }
+      timeline.append(point)
     }
-    return result
+    return (rolling, timeline)
   }
 }
 
@@ -249,18 +274,18 @@ struct OpenMeteoForecastPayload: Decodable {
 
   struct HourlyPayload: Decodable {
     var time: [TimeInterval]?
-    var temperature: [Double]?
-    var apparentTemperature: [Double]?
-    var precipitationProbability: [Double]?
-    var precipitation: [Double]?
-    var snowfall: [Double]?
-    var weatherCode: [Int]?
-    var windSpeed: [Double]?
-    var windDirection: [Double]?
+    var temperature: [Double?]?
+    var apparentTemperature: [Double?]?
+    var precipitationProbability: [Double?]?
+    var precipitation: [Double?]?
+    var snowfall: [Double?]?
+    var weatherCode: [Int?]?
+    var windSpeed: [Double?]?
+    var windDirection: [Double?]?
     var windGust: [Double?]?
     var visibility: [Double?]?
     var uvIndex: [Double?]?
-    var isDay: [Int]?
+    var isDay: [Int?]?
 
     enum CodingKeys: String, CodingKey {
       case time

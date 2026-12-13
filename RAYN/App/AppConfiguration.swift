@@ -41,8 +41,8 @@ enum AppConfiguration {
 
     #if DEBUG
     /// Public coordinates used only for reproducible screenshots, UI tests,
-    /// and maintainer demos. Values still come from the live providers. A
-    /// Release build ignores `RAYN_CAPTURE_LOCATION` entirely.
+    /// and maintainer demos. Public cities use live providers unless the UI
+    /// runner also opts into test data. Release ignores these arguments.
     static func captureLocation(named value: String?) -> SavedLocation? {
         switch value?.lowercased() {
         case "beijing":

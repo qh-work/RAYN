@@ -41,6 +41,9 @@ struct LocationPickerView: View {
             }
         }
         .defaultFocus($focus, selected ?? .search, priority: .userInitiated)
+        .onChange(of: selected) { previous, current in
+            if current == nil && previous == focus { focus = .search }
+        }
     }
 
     private func choices(at date: Date, selected: Entry?) -> some View {
@@ -57,10 +60,10 @@ struct LocationPickerView: View {
                     .accessibilityIdentifier("use-current-location")
                     .accessibilityAddTraits(selected == .current ? .isSelected : [])
 
-                    if appState.savedLocations.isEmpty {
+                    if appState.savedLocations.isEmpty && !appState.locationFailed {
                         Text("Search for and select a location in Settings.")
                             .tvType(26).foregroundStyle(.white.opacity(0.76))
-                    } else {
+                    } else if !appState.savedLocations.isEmpty {
                         Text("Saved Locations").tvType(25, .medium)
                             .foregroundStyle(.white.opacity(0.76)).padding(.top, 20)
                             .accessibilityAddTraits(.isHeader)
@@ -95,18 +98,24 @@ struct LocationPickerView: View {
     }
 
     private func currentPlace(at date: Date) -> some View {
-        let city = appState.selectedLocation
-        return VStack(alignment: .leading, spacing: 26) {
-            Text("Current Selection").tvType(25).foregroundStyle(.white.opacity(0.75))
-                .accessibilityAddTraits(.isHeader)
-            VStack(alignment: .leading, spacing: 10) {
-                Text(city.name).tvType(56, .medium).lineLimit(2).minimumScaleFactor(0.6)
-                if !city.regionLabel.isEmpty {
-                    Text(city.regionLabel).tvType(26).foregroundStyle(.white.opacity(0.78))
-                        .lineLimit(2).minimumScaleFactor(0.8)
+        VStack(alignment: .leading, spacing: 26) {
+            if let city = appState.weather.location {
+                Text("Current Selection").tvType(25).foregroundStyle(.white.opacity(0.75))
+                    .accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(city.name).tvType(56, .medium).lineLimit(2).minimumScaleFactor(0.6)
+                    if !city.regionLabel.isEmpty {
+                        Text(city.regionLabel).tvType(26).foregroundStyle(.white.opacity(0.78))
+                            .lineLimit(2).minimumScaleFactor(0.8)
+                    }
                 }
+                .accessibilityElement(children: .combine)
+            } else if appState.dataState == .locating {
+                Text("Locating…").tvType(35, .medium)
+            } else {
+                Text("Where would you like to see the weather?")
+                    .tvType(35, .medium).accessibilityAddTraits(.isHeader)
             }
-            .accessibilityElement(children: .combine)
 
             if let snapshot = appState.snapshot {
                 let clock = appState.settings.clock(for: snapshot)
@@ -119,17 +128,33 @@ struct LocationPickerView: View {
                 .accessibilityElement(children: .combine)
             }
             if appState.locationFailed {
-                Label("Location was unavailable, so the saved location was used.", systemImage: "location.slash")
-                    .tvType(24).foregroundStyle(Color.raynGold)
+                LocationFailureNotice().tvType(24)
             }
             Rule()
             Button(action: openSettings) {
                 ActionLabel(title: String(localized: "Search"), symbol: "magnifyingglass")
             }
             .buttonStyle(FocusButtonStyle(radius: 33, inset: 0, filled: true))
+            .focused($focus, equals: .search)
             .accessibilityIdentifier("city-search")
         }
         .padding(.top, 16)
+    }
+}
+
+/// Shared by the city picker and Settings. A failed device fix does not
+/// imply that the viewer has a saved city available for fallback.
+struct LocationFailureNotice: View {
+    @Environment(AppState.self) private var appState
+
+    var body: some View {
+        Label(message, systemImage: "location.slash").foregroundStyle(Color.raynGold)
+    }
+
+    private var message: String {
+        if appState.locationDeniedWithoutFallback { return String(localized: "Location access was not granted.") }
+        if appState.weather.location == nil { return String(localized: "Search for and select a location in Settings.") }
+        return String(localized: "Location was unavailable, so the saved location was used.")
     }
 }
 

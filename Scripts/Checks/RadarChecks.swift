@@ -8,6 +8,7 @@ extension CoreChecks {
         try checkWMS(at: now)
         let history = try checkRainViewer(at: now)
         try checkPlaybackRefresh(history)
+        try checkPlaybackSelection()
         try await checkRadarPacing()
     }
 
@@ -50,6 +51,10 @@ extension CoreChecks {
         let dense = try NOAARadarProvider.advertisedTimes("\(first)/\(last)/PT1S", at: now)
         try expect(dense.count == 13 && dense.first == now.addingTimeInterval(-7200) && dense.last == now,
                    "dense WMS sampling spans the full window")
+        let uneven = try NOAARadarProvider.advertisedTimes("\(first)/\(last)/PT9M", at: now)
+        let indices = uneven.map { Int($0.timeIntervalSince(now) + 7200) / 540 }
+        try expect(indices == [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13],
+                   "WMS rounds halfway to the later frame without inventing the interval's end")
         try expect((try? NOAARadarProvider.advertisedTimes("\(first)/\(last)/PT1M2M", at: now)) == nil,
                    "WMS rejects repeated interval components")
         try expect(RadarTileURL.resolve("https://example.org/{z}/{x}/{key}", z: 5, x: 2, y: 1) == nil,
@@ -126,6 +131,43 @@ extension CoreChecks {
         try expect(playback.requestedIndex == 1, "remote stepping clamps at both ends without arithmetic overflow")
     }
 
+    private static func checkPlaybackSelection() throws {
+        func timeline(_ times: [Int]) -> RadarSnapshot {
+            RadarSnapshot(frames: times.map { RadarFrame(timestamp: $0, source: "WMS") },
+                          selectedIndex: times.count - 1, isAvailable: true, message: nil)
+        }
+        var live = RadarPlayback()
+        let first = timeline([0, 600, 1200])
+        live.replace(with: first, autoplay: false)
+        let drawn = live.request!
+        try expect(live.presented(drawn), "initial reduced-motion observation is visible")
+        live.replace(with: timeline([600, 1200, 1800]), autoplay: false)
+        try expect(!live.isPlaying && live.displayedFrame == drawn.frame &&
+                   live.pending?.frame.timestamp == 1800 && live.generation == drawn.generation,
+                   "an untouched timeline follows the latest while keeping the previous image until draw")
+
+        var paused = RadarPlayback()
+        paused.replace(with: first, autoplay: true)
+        paused.toggle()
+        paused.replace(with: timeline([600, 1200, 1800]), autoplay: true)
+        try expect(!paused.isPlaying && paused.request?.frame.timestamp == 1200,
+                   "explicitly pausing on the last frame pins that observation")
+        paused.step(-1)
+        let interrupted = paused.request!
+        paused.replace(with: timeline([390, 750, 1400]), autoplay: true)
+        try expect(!paused.presented(interrupted) && paused.pending?.frame.timestamp == 750,
+                   "a seek interrupted by WMS resampling moves to the nearest observation")
+        try expect(paused.presented(paused.pending!), "nearest observation acknowledges the revised request")
+        paused.replace(with: timeline([540, 790, 1800]), autoplay: true)
+        try expect(paused.pending?.frame.timestamp == 540,
+                   "successive resamplings stay anchored to the selection and never drift")
+        paused.replace(with: .unavailable, autoplay: true)
+        paused.replace(with: timeline([900]), autoplay: true)
+        paused.replace(with: timeline([1000, 1900, 2500]), autoplay: true)
+        try expect(!paused.isPlaying && paused.requestedIndex == 0,
+                   "an expired selection clamps to the oldest frame and stays paused across outages")
+    }
+
     private static func checkRadarPacing() async throws {
         let tiles = URL(string: "https://tilecache.rainviewer.com/tile.png")!
         let peer = URL(string: "https://tile.rainviewer.com/other.png")!
@@ -142,6 +184,10 @@ extension CoreChecks {
         let png = DelayedTile.png
         try expect(RadarTileStore.isTilePNG(png) && !RadarTileStore.isTilePNG(png.dropLast()),
                    "truncated PNGs never enter the tile cache")
+        // A complete, transparent 2 × 1 PNG with valid checksums.
+        let rectangle = Data(base64Encoded:
+            "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAQAAABeK7cBAAAAC0lEQVR42mNgAAIAAAUAAen63NgAAAAASUVORK5CYII=")!
+        try expect(!RadarTileStore.isTilePNG(rectangle), "rectangular PNGs cannot be mistaken for MapKit tiles")
 
         let shared = DelayedTile()
         let sharedStore = RadarTileStore(transport: { await shared.fetch($0) })

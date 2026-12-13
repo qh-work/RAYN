@@ -36,17 +36,21 @@ extension CoreChecks {
         {
           "current":{"time":1786852800,"european_aqi":42},
           "hourly":{
-            "time":[1786849200,1786860000,1786852800,null,1786854600,1786860000,1786939200],
-            "european_aqi":[3,55,42,99,65,88,90],
-            "pm10":[1,2],"pm2_5":null,"ozone":[2,3,4,5,6,7,8]
+            "time":[1786849200,1786860000,1786852800,null,1786854600,1786860000,1786939200,1786950000],
+            "european_aqi":[3,55,42,99,65,88,90,100],
+            "pm10":[1,2],"pm2_5":null,"ozone":[2,3,4,5,6,7,8,9]
           }
         }
         """)
-        try expect(irregular.hourly?.map(\.value) == [42, 55] &&
-                   irregular.hourly?.map({ $0.time.timeIntervalSince(irregular.updatedAt) }) == [0, 7200],
-                   "out-of-order, invalid, duplicate, off-hour and past-24h points keep real UTC slots")
-        try expect(irregular.hourly?.map(\.concentrations) == [["o3": 4], ["o3": 3]],
+        try expect(irregular.hourly?.map(\.value) == [42, 55, 90] &&
+                   irregular.hourly?.map({ $0.time.timeIntervalSince(irregular.updatedAt) }) == [0, 7200, 86_400],
+                   "duplicate, off-grid and out-of-range air readings cannot shift the source timeline")
+        try expect(irregular.hourly?.map(\.concentrations) == [["o3": 4], ["o3": 3], ["o3": 8]],
                    "mismatched column is isolated from valid air forecasts")
+        let rolled = irregular.hours(from: irregular.updatedAt.addingTimeInterval(3_600))
+        try expect(rolled.count == 24 && rolled.first?.value == nil && rolled[1].value == 55 &&
+                   rolled.last?.value == 90 && rolled.last?.concentrations?["o3"] == 8,
+                   "the next air window keeps missing samples empty and draws from the extra hours")
         let current = try await fetch(#"{"current":{"time":1786852800,"european_aqi":0},"hourly":[]}"#)
         try expect(current.europeanAQI == 0 && current.hourly?.isEmpty == true,
                    "a malformed hourly block does not discard current air quality")

@@ -14,12 +14,16 @@ struct RadarPlayback: Equatable {
     private(set) var frames: [RadarFrame] = []
     private(set) var requestedIndex = 0
     private(set) var displayedIndex: Int?
-    private(set) var isPlaying = false
     private(set) var failed = false
     private(set) var generation = 0
     private(set) var buffering: Request?
     private var revision = 0
+    private var playbackEnabled: Bool?
+    // An untouched timeline follows the provider's latest observation. Once
+    // selected, keep the original instant across successive WMS resamplings.
+    private var selectedTime: Date?
 
+    var isPlaying: Bool { frames.count > 1 && playbackEnabled == true }
     var displayedFrame: RadarFrame? { displayedIndex.flatMap { frames[safe: $0] } }
     var request: Request? {
         guard let frame = frames[safe: requestedIndex] else { return nil }
@@ -43,13 +47,15 @@ struct RadarPlayback: Equatable {
 
     mutating func replace(with radar: RadarSnapshot, autoplay: Bool) {
         let previous = displayedFrame
-        let target = request?.frame
-        let wasPlaying = frames.count > 1 ? isPlaying : autoplay
         frames = radar.isAvailable ? radar.frames : []
+        if playbackEnabled == nil, !frames.isEmpty { playbackEnabled = autoplay }
         let retained = previous.flatMap { frames.firstIndex(of: $0) }
-        let requested = target.flatMap { frames.firstIndex(of: $0) }
-        requestedIndex = requested ?? retained ?? min(max(0, radar.selectedIndex), max(0, frames.count - 1))
-        isPlaying = wasPlaying && frames.count > 1
+        let nearest = selectedTime.flatMap { time in
+            frames.indices.min {
+                abs(frames[$0].date.timeIntervalSince(time)) < abs(frames[$1].date.timeIntervalSince(time))
+            }
+        }
+        requestedIndex = nearest ?? min(max(0, radar.selectedIndex), max(0, frames.count - 1))
         if let retained, !failed {
             // A periodic timeline refresh frequently reindexes the very
             // same visible image. Do not remount MapKit or flash a cover.
@@ -85,18 +91,21 @@ struct RadarPlayback: Equatable {
     mutating func timeout(_ request: Request) {
         guard pending == request else { return }
         failed = true
-        isPlaying = false
+        playbackEnabled = false
     }
 
-    mutating func pause() { isPlaying = false }
+    mutating func pause() {
+        playbackEnabled = false
+        if selectedTime == nil { selectedTime = request?.frame.date }
+    }
 
     mutating func toggle() {
         guard !failed, frames.count > 1 else { return }
-        isPlaying.toggle()
+        if isPlaying { pause() } else { playbackEnabled = true }
     }
 
     mutating func step(_ delta: Int) {
-        guard !failed, !frames.isEmpty else { return }
+        guard !failed, !frames.isEmpty, delta != 0 else { return }
         pause()
         let movement = min(frames.count - 1 - requestedIndex, max(-requestedIndex, delta))
         if movement != 0 { select(requestedIndex + movement) }
@@ -110,6 +119,7 @@ struct RadarPlayback: Equatable {
     private mutating func select(_ index: Int) {
         revision &+= 1
         requestedIndex = index
+        selectedTime = frames[index].date
         buffering = nil
     }
 }

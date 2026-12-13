@@ -249,6 +249,22 @@ private struct RadarMap: View {
     }
 
     var body: some View {
+        #if DEBUG
+        // Do not mount MapKit for a test timeline, even on a physical TV.
+        if UITestWeather.isEnabled {
+            Text(verbatim: frame.source)
+                .tvType(31, .medium)
+                .accessibilityIdentifier("ui-test-radar")
+                .task(id: frame) { _ = onPresentation(false) }
+        } else {
+            map
+        }
+        #else
+        map
+        #endif
+    }
+
+    @ViewBuilder private var map: some View {
         if !liveTiles {
             VStack(spacing: 20) {
                 Image(systemName: "map").tvType(59).foregroundStyle(Color.raynIce)

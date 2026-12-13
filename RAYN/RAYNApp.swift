@@ -3,7 +3,11 @@ import SwiftUI
 @main
 @MainActor
 struct RAYNApp: App {
+    #if DEBUG
+    @State private var appState = UITestWeather.makeAppState()
+    #else
     @State private var appState = AppState()
+    #endif
     @Environment(\.scenePhase) private var scenePhase
 
     private var hostingUnitTests: Bool {

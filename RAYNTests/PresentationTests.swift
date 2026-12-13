@@ -83,6 +83,81 @@ final class PresentationTests: XCTestCase {
         XCTAssertFalse(later.contains { ["strong-wind", "precipitation-chance"].contains($0.id) })
     }
 
+    func testMidnightExpiresTheObservedHoursChanceBeforeAnotherPoll() throws {
+        let observed = try utc("2026-08-13T15:45:00Z") // 23:45 Shanghai
+        let midnight = try utc("2026-08-13T16:00:00Z")
+        let received = midnight.addingTimeInterval(-15)
+        var fixture = ForecastFixture(epoch: Int(observed.timeIntervalSince1970))
+        fixture.hourly["precipitation_probability"] = [95] + Array(repeating: 0, count: 47)
+        let payload = try JSONDecoder().decode(OpenMeteoForecastPayload.self, from: fixture.data())
+        let snapshot = try OpenMeteoForecastProvider().makeSnapshot(
+            from: payload, location: WeatherSnapshot.testFixture.location, fetchedAt: received
+        )
+        let clock = AppSettings().clock(for: snapshot)
+        let umbrella = String(localized: "Rain is likely. Remember an umbrella.")
+        for (date, probability) in [(received, 95.0), (midnight, 0.0)] {
+            let conditions = snapshot.currentConditions(at: date)
+            let home = HomeForecast(snapshot: snapshot, at: date, clock: clock, limit: 9)
+            XCTAssertEqual(home.slots.first?.reading?.precipitationProbability, probability)
+            XCTAssertEqual(conditions.temperature, snapshot.current.temperature)
+            XCTAssertEqual(ClothingAdviceBuilder.make(from: conditions).detail.contains(umbrella), probability > 0)
+            let advisories = WeatherAdvisoryBuilder.make(from: snapshot, at: date)
+            XCTAssertEqual(advisories.contains { $0.id == "precipitation-chance" }, probability > 0)
+            XCTAssertEqual(WeatherSummaryBuilder.make(from: snapshot, at: date).hasAlert, probability > 0)
+        }
+        XCTAssertEqual(snapshot.current.precipitationProbability, 95, "Keep the source observation intact")
+        XCTAssertEqual(snapshot.hours(from: midnight).count, 24)
+    }
+
+    func testCurrentProbabilityFollowsARealSlotAndDoesNotBorrowFromTheFuture() {
+        var snapshot = WeatherSnapshot.testFixture
+        let start = snapshot.updatedAt
+        snapshot.hourly[1].precipitationProbability = 92
+        let next = start.addingTimeInterval(3_600)
+        XCTAssertEqual(snapshot.currentConditions(at: next).precipitationProbability, 92)
+        snapshot.hourly.remove(at: 1)
+        XCTAssertNil(snapshot.currentConditions(at: next).precipitationProbability)
+        XCTAssertEqual(snapshot.peakPrecipitationProbability(at: next), 72)
+        XCTAssertNil(snapshot.peakPrecipitationProbability(at: start.addingTimeInterval(86_400)))
+    }
+
+    func testAirWindowRollsAtMidnightAndRetainsTheChosenInstantAndGaps() throws {
+        var air = try XCTUnwrap(WeatherSnapshot.testFixture.airQuality)
+        let source = try utc("2026-08-13T15:00:00Z") // 23:00 Shanghai
+        air.updatedAt = source
+        air.fetchedAt = source.addingTimeInterval(3_585)
+        air.hourly = (0..<27).filter { $0 != 1 }.map { index in
+            let date = source.addingTimeInterval(Double(index) * 3_600)
+            return AirQualityPoint(time: date, value: Double(index), concentrations: ["o3": Double(index)])
+        }
+        let prior = air.hours(from: source.addingTimeInterval(3_599))
+        let next = air.hours(from: source.addingTimeInterval(3_600))
+        XCTAssertEqual(next.count, 24)
+        XCTAssertEqual(next.first?.time, source.addingTimeInterval(3_600))
+        XCTAssertNil(next.first?.value)
+        XCTAssertEqual(next[5], prior[6])
+        XCTAssertEqual(next.last?.value, 24)
+        XCTAssertEqual(next.last?.concentrations?["o3"], 24)
+        let delayed = air.hours(from: source.addingTimeInterval(2 * 3_600 + 44 * 60))
+        XCTAssertEqual(delayed.first?.value, 2)
+        XCTAssertEqual(delayed.last?.value, 25)
+        XCTAssertEqual(air.updatedAt, source)
+    }
+
+    func testAirAxisKeepsBothOccurrencesOfTheRepeatedHour() throws {
+        var air = try XCTUnwrap(WeatherSnapshot.testFixture.airQuality)
+        air.updatedAt = try utc("2026-11-01T04:00:00Z")
+        let first = try utc("2026-11-01T05:00:00Z")
+        let second = try utc("2026-11-01T06:00:00Z")
+        air.hourly = [AirQualityPoint(time: first, value: 20), AirQualityPoint(time: second, value: 72)]
+        let points = air.hours(from: first)
+        let clock = WeatherClock(timezoneIdentifier: "America/New_York", format: .twelveHour)
+        XCTAssertEqual(clock.time(points[0].time), clock.time(points[1].time))
+        XCTAssertNotEqual(clock.spokenTime(points[0].time), clock.spokenTime(points[1].time))
+        XCTAssertEqual(air.hours(from: second).first, points[1])
+        XCTAssertEqual(Set(points.map(\.time)).count, 24)
+    }
+
     func testWarningsUseRequestedMeasurementSystem() throws {
         var snapshot = WeatherSnapshot.testFixture
         snapshot.current.windGust = 96

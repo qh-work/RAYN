@@ -18,13 +18,14 @@ struct BroadcastView: View {
     @State private var sceneTransitionTask: Task<Void, Never>?
     @State private var transitionGeneration = 0
     @State private var transitionInterval: OSSignpostIntervalState?
-    @State private var initialHour: Date?
+    @State private var initialHour: (city: SavedLocation, time: Date)?
     @State private var radarPlaybackCommand = 0
     @State private var showLocationPicker = shouldOpenLocationPickerForCapture
     @State private var openSettingsAfterLocationPicker = false
     @Namespace private var broadcastFocusScope
 
     private var effectiveReduceMotion: Bool { appState.settings.reduceMotion || systemReduceMotion }
+    private var isAtRoot: Bool { appState.snapshot == nil || appState.currentScene == appState.navigator.home }
 
     var body: some View {
         @Bindable var state = appState
@@ -99,7 +100,7 @@ struct BroadcastView: View {
                 appState.togglePause()
             }
         }
-        .onExitCommand(perform: appState.currentScene == appState.navigator.home ? nil : { goHome() })
+        .onExitCommand(perform: isAtRoot ? nil : { goHome() })
         .task {
             presentedScene = appState.currentScene
             sceneOpacity = 1
@@ -111,6 +112,9 @@ struct BroadcastView: View {
             if !Task.isCancelled { resetFocus(in: broadcastFocusScope) }
         }
         .onChange(of: appState.currentScene) { _, nextScene in present(nextScene) }
+        .onChange(of: appState.weather.location) { _, place in
+            if let initialHour, place?.matchesSelection(initialHour.city) != true { self.initialHour = nil }
+        }
         .onChange(of: showLocationPicker, initial: true) { _, visible in
             appState.navigator.setOverlay(.cities, presented: visible)
         }
@@ -144,11 +148,14 @@ struct BroadcastView: View {
         switch scene {
         case .current:
             CurrentWeatherScene(snapshot: snapshot) { time in
-                initialHour = time
+                initialHour = time.map { (snapshot.location, $0) }
                 appState.select(scene: .hourly)
             }
         case .hourly:
-            HourlyForecastScene(snapshot: snapshot, initialHour: initialHour)
+            // A different city can have a sample at exactly the same UTC
+            // instant. Only the originating place should inherit that choice.
+            let time = initialHour.flatMap { $0.city.matchesSelection(snapshot.location) ? $0.time : nil }
+            HourlyForecastScene(snapshot: snapshot, initialHour: time)
         case .daily:
             DailyForecastScene(snapshot: snapshot)
         case .radar:
@@ -414,6 +421,33 @@ private struct BroadcastFooter: View {
     let snapshot: WeatherSnapshot
     @Environment(AppState.self) private var appState
 
+    @ViewBuilder private var status: some View {
+        #if DEBUG
+        if UITestWeather.isEnabled {
+            Text(verbatim: "UI TEST").accessibilityIdentifier("ui-test-weather")
+        } else {
+            liveStatus
+        }
+        #else
+        liveStatus
+        #endif
+    }
+
+    @ViewBuilder private var liveStatus: some View {
+        Circle().fill(Color.raynMint).frame(width: 10, height: 10)
+        Text("Live")
+    }
+
+    private func sourceLabel(showingAir: Bool) -> String {
+        #if DEBUG
+        if UITestWeather.isEnabled { return AppConfiguration.displayName }
+        #endif
+        if showingAir || (appState.currentScene == .current && snapshot.airQuality != nil && snapshot.source == "Open-Meteo") {
+            return "CAMS ENSEMBLE  ·  Open-Meteo.com  ·  CC BY 4.0"
+        }
+        return snapshot.source == "Open-Meteo" ? "Open-Meteo.com  ·  CC BY 4.0" : snapshot.source
+    }
+
     var body: some View {
         let air = appState.currentScene == .airQuality ? snapshot.airQuality : nil
         HStack(spacing: 25) {
@@ -422,8 +456,7 @@ private struct BroadcastFooter: View {
                     Image(systemName: "location.slash")
                     Text("Location was unavailable, so the saved location was used.")
                 } else {
-                    Circle().fill(Color.raynMint).frame(width: 10, height: 10)
-                    Text("Live")
+                    status
                 }
             }
             .foregroundStyle(.white.opacity(0.92))
@@ -434,11 +467,7 @@ private struct BroadcastFooter: View {
                     .accessibilityIdentifier("rotation-paused")
             }
             Spacer(minLength: 18)
-            if air != nil || (appState.currentScene == .current && snapshot.airQuality != nil && snapshot.source == "Open-Meteo") {
-                Text(verbatim: "CAMS ENSEMBLE   ·   Open-Meteo   ·   CC BY 4.0")
-            } else {
-                Text(verbatim: snapshot.source == "Open-Meteo" ? "Open-Meteo   ·   CC BY 4.0" : snapshot.source)
-            }
+            Text(verbatim: sourceLabel(showingAir: air != nil))
             Rule(vertical: true).frame(height: 23)
             Text(verbatim: appState.settings.temperatureUnit == .celsius ? "°C" : "°F")
         }
@@ -451,6 +480,7 @@ private struct BroadcastFooter: View {
 private struct WeatherPlaceholder: View {
     let openSearch: () -> Void
     @Environment(AppState.self) private var appState
+    @FocusState private var searchFocused: Bool
     private var needsCity: Bool { !appState.settings.useCurrentLocation && appState.weather.location == nil }
     private var unavailable: Bool { appState.dataState == .unavailable }
 
@@ -463,9 +493,15 @@ private struct WeatherPlaceholder: View {
                 Text("Search for a city, or let RAYN use this Apple TV’s approximate location.")
                     .tvType(29).foregroundStyle(.white.opacity(0.8))
             } else {
-                if !unavailable { ProgressView().controlSize(.large) }
-                Text(unavailable ? String(localized: "Live weather is temporarily unavailable") : String(localized: "Loading live weather"))
-                    .tvType(44, .medium)
+                if appState.locationDeniedWithoutFallback {
+                    Text("Location access was not granted.")
+                        .tvType(44, .medium).accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("location-denied")
+                } else {
+                    if !unavailable { ProgressView().controlSize(.large) }
+                    Text(unavailable ? String(localized: "Live weather is temporarily unavailable") : String(localized: "Loading live weather"))
+                        .tvType(44, .medium)
+                }
                 Text(detail).tvType(27).foregroundStyle(.white.opacity(0.78))
             }
             HStack(spacing: 28) {
@@ -473,6 +509,7 @@ private struct WeatherPlaceholder: View {
                     Button(action: openSearch) {
                         ActionLabel(title: String(localized: "Search Cities"), symbol: "magnifyingglass")
                     }
+                    .focused($searchFocused)
                     .accessibilityIdentifier("welcome-search")
                 }
                 if needsCity {
@@ -480,7 +517,7 @@ private struct WeatherPlaceholder: View {
                         ActionLabel(title: String(localized: "Use Current Location"), symbol: "location")
                     }
                     .accessibilityIdentifier("welcome-location")
-                } else if unavailable {
+                } else if unavailable && !appState.locationDeniedWithoutFallback {
                     Button { appState.refresh(force: true) } label: {
                         ActionLabel(title: String(localized: "Try Again"), symbol: "arrow.clockwise")
                     }
@@ -496,6 +533,10 @@ private struct WeatherPlaceholder: View {
         }
         .frame(maxWidth: 1440)
         .multilineTextAlignment(.center)
+        .defaultFocus($searchFocused, true)
+        .onChange(of: appState.locationDeniedWithoutFallback) { _, denied in
+            if denied && !appState.showSettings { searchFocused = true }
+        }
     }
 
     private var detail: String {

@@ -14,7 +14,7 @@ struct CurrentConditions: Codable, Equatable {
     var windDirection: Double
     var windGust: Double
     var uvIndex: Double?
-    var precipitationProbability: Double
+    var precipitationProbability: Double?
     var precipitation: Double
     var weatherCode: Int
     var isDay: Bool
@@ -63,6 +63,26 @@ struct DailyForecastPoint: Codable, Identifiable, Equatable {
     var daylightDuration: Double? = nil
     var moonrise: Date? = nil
     var moonset: Date? = nil
+    // Optional for older snapshots, partial forecast horizons and providers
+    // that do not publish hourly readings for this particular day.
+    var hours: [HourlyForecastPoint]? = nil
+}
+
+extension Array where Element == DailyForecastPoint {
+    /// Calendar boundaries, never a fixed count of 24 samples. Keep both
+    /// occurrences of 01:00 in autumn, and leave a missing hour missing.
+    func withForecastHours(_ hourly: [HourlyForecastPoint], in zone: TimeZone) -> [DailyForecastPoint] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        var seen = Set<Date>()
+        let unique = hourly.filter { seen.insert($0.time).inserted }
+        let groups = Dictionary(grouping: unique) { calendar.startOfDay(for: $0.time) }
+        return map { point in
+            var day = point
+            day.hours = groups[calendar.startOfDay(for: day.date)]?.sorted { $0.time < $1.time }
+            return day
+        }
+    }
 }
 
 struct PollutantValue: Codable, Identifiable, Equatable {
@@ -317,7 +337,8 @@ enum ClothingAdviceBuilder {
         var extra = detail
         // Open-Meteo includes snow, ice and thunderstorms in this value.
         let unsuitable = [56, 57, 66, 67, 71, 73, 75, 77, 85, 86, 95, 96, 99]
-        if current.precipitationProbability >= 60, current.temperature > 1, current.windGust < 60,
+        if let probability = current.precipitationProbability, probability >= 60,
+           current.temperature > 1, current.windGust < 60,
            (current.snowfall ?? 0) == 0, !unsuitable.contains(current.weatherCode) {
             extra += " " + String(localized: "Rain is likely. Remember an umbrella.")
         }
@@ -575,11 +596,7 @@ enum WeatherAdvisoryBuilder {
             )
         }
 
-        let peakProbability = max(
-            current.precipitationProbability,
-            snapshot.hours(from: now).map(\.precipitationProbability).max() ?? current.precipitationProbability
-        )
-        if peakProbability >= 80 {
+        if let peakProbability = snapshot.peakPrecipitationProbability(at: now), peakProbability >= 80 {
             advisories.append(
                 WeatherAdvisory(
                     id: "precipitation-chance",
@@ -642,7 +659,6 @@ enum WeatherSummaryBuilder {
     static func make(from snapshot: WeatherSnapshot, unit: TemperatureUnit = .celsius, at now: Date = Date()) -> WeatherSummary {
         let current = snapshot.current
         let nextDay = snapshot.hours(from: now)
-        let peakProbability = max(nextDay.map(\.precipitationProbability).max() ?? 0, current.precipitationProbability)
         let maxGust = max(nextDay.compactMap(\.windGust).max() ?? current.windGust, current.windGust)
         let range = current.high - current.low
         let condition = WeatherCodeMapper.description(for: current.weatherCode, isDay: current.isDay, visibility: current.visibility)
@@ -669,7 +685,7 @@ enum WeatherSummaryBuilder {
             let formattedRange = displayRange.formattedNumber(decimals: 0)
             insights.append(String(localized: "The day–night temperature range is about \(formattedRange)\(unitSymbol), so mornings and evenings will feel cooler."))
         }
-        if peakProbability >= 60 {
+        if let peakProbability = snapshot.peakPrecipitationProbability(at: now), peakProbability >= 60 {
             insights.append(L10n.format("The chance of precipitation reaches %@ in the next 24 hours.", peakProbability.percent))
         }
         if maxGust >= 30, let gust = Int(exactly: maxGust.rounded()) {

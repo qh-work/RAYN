@@ -30,4 +30,5 @@ let package = Package(
     swiftLanguageModes: [.v5]
 )
 SWIFT
+export RAYN_TEST_ATLAS="${RAYN_TEST_ATLAS:-$PWD/RAYN/Resources/Assets.xcassets/WeatherAtlas.dataset/WeatherAtlas.bin}"
 swift test --package-path "$root" --jobs 4

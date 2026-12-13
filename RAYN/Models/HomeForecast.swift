@@ -8,7 +8,7 @@ struct HomeForecast {
         let visibility: Double?
         let isDay: Bool
         let temperature: Double
-        let precipitationProbability: Double
+        let precipitationProbability: Double?
     }
 
     struct Slot: Identifiable {
@@ -43,7 +43,7 @@ struct HomeForecast {
     let headline: String
 
     init(snapshot: WeatherSnapshot, at now: Date, clock: WeatherClock, limit: Int) {
-        let current = snapshot.current
+        let current = snapshot.currentConditions(at: now)
         let forecast = snapshot.hours(from: now, limit: max(7, limit), includeCurrent: false)
         let message = Trend(current: current, forecast: forecast, now: now)
         headline = message.text(clock: clock)

@@ -19,7 +19,7 @@ final class AppState {
     private let store: SettingsStore
     private var places: SavedPlaces
     private(set) var settings: AppSettings
-    private(set) var locationFailed = false
+    private var locationFailure: LocationServiceError?
     private(set) var hasStarted = false
     var showSettings = false {
         didSet {
@@ -100,6 +100,10 @@ final class AppState {
     var controlsVisible: Bool { navigator.controlsVisible }
     var isPaused: Bool { navigator.isPaused }
     var isRefreshing: Bool { weather.isRefreshing || locationTask != nil }
+    var locationFailed: Bool { locationFailure != nil }
+    var locationDeniedWithoutFallback: Bool {
+        locationFailure == .authorizationDenied && weather.location == nil
+    }
 
     var dataState: WeatherDataState {
         if snapshot != nil { return .live }
@@ -116,7 +120,7 @@ final class AppState {
 
     var dataAttributions: [DataAttribution] {
         DataAttribution.unique((snapshot?.sourceAttributions ?? []) + weather.dataAttributions
-                               + search.dataAttributions + [.lunar])
+                               + search.dataAttributions + [.naturalEarth, .lunar])
     }
 
     func start() {
@@ -233,7 +237,7 @@ final class AppState {
 
     private func switchLocation(to location: SavedLocation?) {
         cancelLocation()
-        locationFailed = false
+        locationFailure = nil
         navigator.interact()
         if let location {
             loadWeather(for: location)
@@ -257,22 +261,31 @@ final class AppState {
 
     private func requestCurrentLocation() {
         guard locationTask == nil else { return }
-        if weather.location == nil { locationFailed = false }
+        if weather.location == nil { locationFailure = nil }
         locationTask = Task { [weak self, locationService] in
             guard !Task.isCancelled else { return }
-            let candidate = try? await locationService.currentLocation()
+            let result: Result<SavedLocation, LocationServiceError>
+            do { result = .success(try await locationService.currentLocation()) }
+            catch { result = .failure(error as? LocationServiceError ?? .unavailable) }
             guard !Task.isCancelled, let self, self.isActive, self.settings.useCurrentLocation else { return }
             self.locationTask = nil
-            if let candidate, candidate.hasValidCoordinates, candidate.id != SavedLocation.currentPlaceholder.id,
-               locationService.canReuseCurrentLocation {
-                self.locationFailed = false
+            switch result {
+            case .success(let candidate) where candidate.hasValidCoordinates
+                && candidate.id != SavedLocation.currentPlaceholder.id && locationService.canReuseCurrentLocation:
+                self.locationFailure = nil
                 // Apply the same privacy boundary to injected location providers.
                 self.loadWeather(for: candidate.approximateDeviceLocation)
-            } else {
-                self.locationFailed = true
-                if let saved = self.places.selected { self.loadWeather(for: saved) }
-                else { self.weather.select(nil) }
+                return
+            case .success:
+                self.locationFailure = .unavailable
+            case .failure(let reason):
+                self.locationFailure = reason
             }
+            // A saved city still has a working forecast and refresh command.
+            // With no city, permission denial requires a different action than
+            // a temporary failure. Foreground activation rechecks both cases.
+            if let saved = self.places.selected { self.loadWeather(for: saved) }
+            else { self.weather.select(nil) }
         }
     }
 

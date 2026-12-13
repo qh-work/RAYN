@@ -129,6 +129,75 @@ extension CoreChecks {
         try expect(session.snapshot?.alerts.isEmpty == true, "warning removed exactly at its expiry")
 
         try await checkSupplementaryExpiry(fixture: fixture, alerts: alerts, radar: radar, now: now)
+        try await checkHourlyExpiry(fixture: fixture, radar: radar, now: now)
+        try await checkLocationPermission(fixture: fixture, alerts: alerts, radar: radar)
+    }
+
+    private static func checkLocationPermission(fixture: WeatherSnapshot, alerts: AlertSnapshot,
+                                                radar: RadarSnapshot) async throws {
+        let api = SessionAPI(forecast: fixture, radar: radar, alerts: alerts)
+        let coordinator = RefreshCoordinator(providers: WeatherProviderSuite(
+            forecast: api, airQuality: api, radar: api, marine: api, alerts: api
+        ))
+        let service = LocationPermissionStub()
+        let app = AppState(refreshCoordinator: coordinator, locationService: service, settingsStore: SettingsStore(defaults: nil))
+        app.start()
+        defer { app.setActive(false) }
+
+        app.chooseCurrentLocation()
+        try await eventually("waiting for denied access") { !app.isRefreshing }
+        let counts = await api.counts
+        try expect(app.locationDeniedWithoutFallback && app.dataState == .unavailable && counts.isEmpty,
+                   "denied permission with no city is distinct from a failed weather request")
+
+        app.setActive(false)
+        service.result = .success(fixture.location)
+        app.setActive(true)
+        try await eventually("waiting for permission recovery") { !app.isRefreshing }
+        try expect(!app.locationFailed && app.settings.useCurrentLocation &&
+                   app.snapshot?.location == fixture.location.approximateDeviceLocation,
+                   "restoring permission in system settings recovers the device forecast on return")
+
+        service.result = .failure(.unavailable)
+        app.chooseCurrentLocation()
+        try await eventually("waiting for a transient positioning error") { !app.isRefreshing }
+        try expect(app.locationFailed && !app.locationDeniedWithoutFallback && app.weather.location == nil,
+                   "a temporary positioning failure still offers a retry")
+
+        service.result = .failure(.authorizationDenied)
+        app.refresh(force: true)
+        try await eventually("waiting for the new permission status") { !app.isRefreshing }
+        try expect(app.locationDeniedWithoutFallback, "a retry respects a newly denied location permission")
+        app.chooseLocation(fixture.location)
+        await app.weather.waitUntilIdle()
+        try expect(!app.locationFailed && !app.settings.useCurrentLocation && app.snapshot?.location == fixture.location,
+                   "manual selection after a denial clears the notice and loads the chosen city")
+
+        app.chooseCurrentLocation()
+        try await eventually("waiting for the saved city") { !app.isRefreshing }
+        try expect(app.locationFailed && !app.locationDeniedWithoutFallback && app.snapshot?.location == fixture.location,
+                   "denied access does not block a saved city's forecast")
+    }
+
+    private static func checkHourlyExpiry(fixture: WeatherSnapshot, radar: RadarSnapshot, now: Date) async throws {
+        let clock = WallTime(now.addingTimeInterval(3_599))
+        var wet = fixture
+        wet.fetchedAt = clock.date
+        for index in wet.hourly.indices.dropFirst() { wet.hourly[index].precipitationProbability = 0 }
+        let clear = AlertSnapshot(alerts: [], availability: .available, checkedAt: clock.date)
+        let api = SessionAPI(forecast: wet, radar: radar, alerts: clear)
+        let session = WeatherSession(coordinator: RefreshCoordinator(providers: WeatherProviderSuite(
+            forecast: api, airQuality: api, radar: api, marine: api, alerts: api
+        )), now: { clock.date })
+        session.select(fixture.location)
+        session.refresh([.forecast])
+        await session.waitUntilIdle()
+        try expect(session.snapshot?.summary.hasAlert == true, "the current hour can carry a precipitation advisory")
+        clock.date = clock.date.addingTimeInterval(1)
+        session.prepareForForeground()
+        let calls = await api.counts
+        try expect(session.snapshot?.summary.hasAlert == false && calls == [.forecast: 1],
+                   "resuming after the hour expires a spent advisory without a network refresh")
     }
 
     private static func checkSupplementaryExpiry(fixture: WeatherSnapshot, alerts: AlertSnapshot,
@@ -214,6 +283,12 @@ extension CoreChecks {
 @MainActor private final class WallTime {
     var date: Date
     init(_ date: Date) { self.date = date }
+}
+
+@MainActor private final class LocationPermissionStub: CurrentLocationProviding {
+    var result: Result<SavedLocation, LocationServiceError> = .failure(.authorizationDenied)
+
+    func currentLocation() async throws -> SavedLocation { try result.get() }
 }
 
 private actor SessionAPI: ForecastProvider, AirQualityProvider, RadarProvider, MarineWeatherProvider, WeatherAlertProvider {

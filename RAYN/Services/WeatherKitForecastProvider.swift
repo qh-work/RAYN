@@ -43,13 +43,15 @@ struct AppleWeatherKitProvider: ForecastProvider {
 
     func makeSnapshot(from weather: Weather, location: SavedLocation, now: Date = Date()) throws -> WeatherSnapshot {
         let currentWeather = weather.currentWeather
-        let hourlyForecast = Array(weather.hourlyForecast.lazy
-            .filter { $0.date > currentWeather.date.addingTimeInterval(-3600) }.prefix(48))
+        let hourlyForecast = Array(weather.hourlyForecast.prefix(264))
         let dailyForecast = Array(weather.dailyForecast.prefix(10))
-        guard hourlyForecast.count >= 24, let nearestHour = hourlyForecast.first,
-              dailyForecast.count == 10, let currentDay = dailyForecast.first else {
+        guard let start = hourlyForecast.firstIndex(where: { $0.date > currentWeather.date.addingTimeInterval(-3600) }),
+              hourlyForecast.count - start >= 24,
+              dailyForecast.count == 10, let currentDay = dailyForecast.first,
+              let zone = TimeZone(identifier: location.timezoneIdentifier) else {
             throw WeatherProviderError.invalidResponse
         }
+        let nearestHour = hourlyForecast[start]
         let currentCode = WeatherKitConditionMapper.wmoCode(for: currentWeather.condition)
         let currentPrecipitation = nearestHour.precipitationAmount.converted(to: .millimeters).value
         let currentSnowfall = nearestHour.snowfallAmount.converted(to: .centimeters).value
@@ -85,7 +87,7 @@ struct AppleWeatherKitProvider: ForecastProvider {
             moonset: currentDay.moon.moonset
         )
 
-        let hourly = hourlyForecast.map { hour in
+        let timeline = hourlyForecast.map { hour in
             HourlyForecastPoint(
                 time: hour.date,
                 temperature: hour.temperature.converted(to: .celsius).value,
@@ -103,6 +105,7 @@ struct AppleWeatherKitProvider: ForecastProvider {
             )
         }
 
+        let hourly = Array(timeline.dropFirst(start).prefix(48))
         let daily = dailyForecast.map { day in
             DailyForecastPoint(
                 date: day.date,
@@ -120,7 +123,7 @@ struct AppleWeatherKitProvider: ForecastProvider {
                 moonrise: day.moon.moonrise,
                 moonset: day.moon.moonset
             )
-        }
+        }.withForecastHours(timeline, in: zone)
 
         var snapshot = WeatherSnapshot(
             location: location,

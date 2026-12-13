@@ -14,6 +14,20 @@ struct DataAttribution: Identifiable, Hashable, Codable {
     urlString: "https://open-meteo.com/"
   )
 
+  static let geoNames = DataAttribution(
+    id: "geonames",
+    title: "GeoNames",
+    detail: "GeoNames  ·  Open-Meteo  ·  CC BY 4.0",
+    urlString: "https://www.geonames.org/"
+  )
+
+  static let naturalEarth = DataAttribution(
+    id: "natural-earth",
+    title: "Natural Earth",
+    detail: "Natural Earth  ·  1:10m  ·  Public Domain",
+    urlString: "https://www.naturalearthdata.com/about/terms-of-use/"
+  )
+
   static let lunar = DataAttribution(
     id: "nasa-gsfc-lro",
     title: "NASA · Goddard Space Flight Center",

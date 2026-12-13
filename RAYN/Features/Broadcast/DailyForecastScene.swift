@@ -146,8 +146,28 @@ private struct DayOverview: View {
 struct DayDetail: View {
     @Binding var selection: Date?
     @Environment(AppState.self) private var appState
+    @State private var hourlyDate: Date?
+    @State private var returningFromHours = false
+    @FocusState private var hoursFocused: Bool
 
     var body: some View {
+        // Retain the existing daily-detail presentation and its rotation
+        // suspension while moving between the two levels of detail.
+        ZStack {
+            if let hourlyDate, let snapshot = appState.snapshot {
+                DayHoursView(snapshot: snapshot, date: hourlyDate) {
+                    let days = snapshot.days(from: .now)
+                    selection = days.first(where: { $0.date == hourlyDate })?.date ?? days.first?.date
+                    returningFromHours = selection == hourlyDate
+                    self.hourlyDate = nil
+                }
+            } else {
+                overview
+            }
+        }
+    }
+
+    private var overview: some View {
         DetailPage(title: String(localized: "10-Day Forecast"), subtitle: appState.snapshot?.location.name) {
             if let snapshot = appState.snapshot {
                 let days = snapshot.days(from: .now)
@@ -156,6 +176,8 @@ struct DayDetail: View {
                     let point = days[index]
                     let settings = appState.settings
                     let clock = settings.clock(for: snapshot)
+                    let canInspect = appState.visibleScenes.contains(.hourly)
+                        && !DayHourSeries(date: point.date, hours: point.hours, clock: clock).points.isEmpty
                     VStack(spacing: 30) {
                         HStack(spacing: 66) {
                             DayOverview(point: point, clock: clock).frame(maxWidth: 600)
@@ -196,6 +218,13 @@ struct DayDetail: View {
                             }
                             .disabled(index + 1 >= days.count)
                             .accessibilityIdentifier("day-next")
+                            if canInspect {
+                                Button { hourlyDate = point.date } label: {
+                                    ActionLabel(title: String(localized: "Hourly Forecast"), symbol: "clock")
+                                }
+                                .focused($hoursFocused)
+                                .accessibilityIdentifier("day-hours")
+                            }
                         }
                         .buttonStyle(FocusButtonStyle(radius: 32, inset: 0, filled: true))
                         .frame(maxWidth: .infinity)
@@ -203,6 +232,12 @@ struct DayDetail: View {
                     }
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("day-detail")
+                    .task {
+                        guard returningFromHours else { return }
+                        returningFromHours = false
+                        await Task.yield()
+                        if canInspect && !Task.isCancelled { hoursFocused = true }
+                    }
                 }
             }
         }

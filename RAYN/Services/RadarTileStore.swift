@@ -196,8 +196,11 @@ actor RadarTileStore {
             func word(_ offset: Int) -> UInt32 {
                 UInt32(bigEndian: bytes.loadUnaligned(fromByteOffset: offset, as: UInt32.self))
             }
+            // Both XYZ and WMS MapKit tiles are square. A provider may also
+            // serve a valid rectangular PNG, such as a legend or error panel.
+            let width = word(16), height = word(20)
             guard word(8) == 13, word(12) == 0x49484452, // IHDR
-                  (1...1024).contains(word(16)), (1...1024).contains(word(20)) else { return false }
+                  (1...1024).contains(width), height == width else { return false }
             var offset = 33
             var hasPixels = false
             while offset <= bytes.count - 12 {

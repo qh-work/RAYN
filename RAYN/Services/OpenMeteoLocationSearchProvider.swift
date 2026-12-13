@@ -9,7 +9,7 @@ struct OpenMeteoLocationSearchProvider: LocationSearchProvider {
   init(httpClient: HTTPClient = URLSessionHTTPClient()) {
     self.httpClient = httpClient
   }
-  let dataAttributions: [DataAttribution] = [.openMeteo]
+  let dataAttributions: [DataAttribution] = [.openMeteo, .geoNames]
 
   func search(query: String) async throws -> [SavedLocation] {
     let searchPlan = Self.searchRequest(for: query)

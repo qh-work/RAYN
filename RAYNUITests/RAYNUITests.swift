@@ -1,7 +1,7 @@
 import XCTest
 
 /// Exercise the focus engine with a Siri Remote. Element identifiers describe
-/// roles, so translated labels and today's conditions can change independently.
+/// roles. A separate Debug-only opt-in supplies the same weather on every run.
 final class RAYNUITests: XCTestCase {
     @MainActor
     func testWelcomeOffersCitySearchBeforeLocationAccess() throws {
@@ -17,6 +17,34 @@ final class RAYNUITests: XCTestCase {
             tv.press(.menu)
             tv.expectGone("city-query")
             tv.expect("welcome-search")
+
+            // The isolated location service denies permission without
+            // invoking a device prompt. Search must remain the next action.
+            tv.focus("welcome-location")
+            tv.press(.select)
+            tv.expectOnScreen("location-denied")
+            tv.expectFocus("welcome-search")
+            XCTAssertFalse(tv.element("weather-retry").exists)
+            tv.move(.select, to: "city-query")
+            XCTAssertFalse(tv.expect("refresh-button").isEnabled)
+            tv.press(.menu)
+            tv.expectGone("city-query")
+            tv.expectOnScreen("location-denied")
+            tv.openSettings()
+            tv.expect("location-mode")
+            tv.press(.menu)
+            tv.expectGone("settings-cities")
+            tv.expectOnScreen("welcome-search")
+        }
+        // No location and no saved row. The picker must still have a
+        // deterministic search target without triggering a permission prompt.
+        try withApp(scene: "current", city: nil, showCityPicker: true) { tv in
+            tv.expectFocus("city-search")
+            XCTAssertFalse(tv.element("saved-city").exists)
+            tv.move(.select, to: "city-query")
+            tv.press(.menu)
+            tv.expectGone("city-query")
+            tv.expectOnScreen("welcome-search")
         }
     }
 
@@ -65,12 +93,35 @@ final class RAYNUITests: XCTestCase {
 
     @MainActor
     func testMenuReturnsToHomeFromRoot() throws {
-        try withApp(scene: "current", allowUnavailable: true) { tv in
+        func expectExit(_ tv: TV) {
             tv.press(.menu)
             let left = NSPredicate(format: "state != %d", XCUIApplication.State.runningForeground.rawValue)
             let expectation = XCTNSPredicateExpectation(predicate: left, object: tv.app)
             XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed,
                            "Back on the root scene should let tvOS return to the Home Screen")
+        }
+        try withApp(scene: "current") { tv in expectExit(tv) }
+        // With no forecast the welcome screen is the root, even if a
+        // secondary page was active when the last city was removed.
+        try withApp(scene: "daily", city: nil) { tv in
+            tv.expectOnScreen("welcome-search")
+            expectExit(tv)
+        }
+    }
+
+    @MainActor
+    func testOfflineFailureOffersRetryAndKeepsSearchAvailable() throws {
+        try withApp(scene: "current", scenario: "unavailable") { tv in
+            XCTAssertFalse(tv.element("scene-current").exists)
+            XCTAssertFalse(tv.element("location-switcher").exists)
+            tv.focus("weather-retry")
+            tv.press(.select)
+            XCTAssertTrue(tv.expect("weather-retry").isEnabled)
+            tv.focus("welcome-search")
+            tv.move(.select, to: "city-query")
+            tv.press(.menu)
+            tv.expectGone("city-query")
+            tv.expectOnScreen("weather-retry")
         }
     }
 
@@ -120,26 +171,11 @@ final class RAYNUITests: XCTestCase {
     @MainActor
     func testHomeHeadingAndMetricCardsOpenTheMatchingDetails() throws {
         try withApp(scene: "current") { tv in
-            // A weather warning takes the place of the hourly headline.
-            // Only open the control that actually received focus.
-            let heading = tv.focusHomeHeading()
+            XCTAssertEqual(tv.focusHomeHeading(), "hourly-summary")
             tv.press(.select)
-            switch heading {
-            case "hourly-summary":
-                tv.expectScene("hourly")
-                tv.expect("hour-readout")
-            case "official-alerts":
-                tv.expect("official-alert-list")
-                tv.expectFocus("detail-close")
-            case "weather-advisory":
-                tv.expect("official-alerts")
-                tv.expectFocus("detail-close")
-            default:
-                XCTFail("Unexpected hourly header \(heading)")
-                return
-            }
+            tv.expectScene("hourly")
+            tv.expect("hour-readout")
             tv.press(.menu)
-            tv.expectGone("detail-close")
             tv.expectScene("current")
 
             for id in ["uv-summary", "wind-summary", "humidity-summary"] {
@@ -157,6 +193,75 @@ final class RAYNUITests: XCTestCase {
     }
 
     @MainActor
+    func testWeatherAdvisoryReplacesTheHourlyHeading() throws {
+        try withApp(scene: "current", scenario: "storm") { tv in
+            XCTAssertEqual(tv.focusHomeHeading(), "weather-advisory")
+            XCTAssertFalse(tv.element("hourly-summary").exists)
+            tv.press(.select)
+            tv.expect("official-alerts")
+            tv.expectFocus("detail-close")
+            let rows = ["conditions-moisture", "conditions-wind", "conditions-sky",
+                        "conditions-precipitation", "conditions-advisory"]
+            for row in rows {
+                tv.move(.down, to: row)
+                tv.expectOnScreen(row)
+            }
+            for row in rows.dropLast().reversed() { tv.move(.up, to: row) }
+            tv.move(.up, to: "detail-close")
+            tv.press(.menu)
+            tv.expectGone("detail-close")
+            tv.expectScene("current")
+            tv.expectFocus("weather-advisory")
+        }
+    }
+
+    @MainActor
+    func testLongAlertScrollsThroughEveryParagraphInBothDirections() throws {
+        try withApp(scene: "current", scenario: "alert") { tv in
+            tv.expect("official-alerts")
+            tv.changeDisplayOption("option-far")
+            XCTAssertEqual(tv.focusHomeHeading(), "official-alerts")
+            tv.press(.select)
+            tv.expect("official-alert-list")
+            tv.expectFocus("detail-close")
+            tv.move(.down, to: "official-alert-heading")
+            // Resolve the focused paragraph after each move. Offscreen
+            // paragraphs need not be present in the accessibility tree.
+            let section = tv.app.descendants(matching: .any)
+                .matching(NSPredicate(format: "identifier == %@ AND hasFocus == true", "official-alert-body"))
+                .firstMatch
+            var labels = [String]()
+            repeat {
+                tv.press(.down)
+                XCTAssertTrue(section.waitForExistence(timeout: 4))
+                if let last = labels.last { tv.expectLabelChange(section, from: last) }
+                let text = section.label
+                guard !text.isEmpty, !labels.contains(text) else {
+                    return XCTFail("Alert reading stalled after \(labels.count) sections")
+                }
+                labels.append(text)
+                XCTAssertTrue(tv.app.frame.contains(section.frame), "Alert text extends outside the TV frame")
+            } while labels.last?.contains("END") != true
+            XCTAssertGreaterThan(labels.count, 8)
+            let text = labels.joined()
+            for index in 1...8 { XCTAssertTrue(text.contains("段落\(index)")) }
+            XCTAssertTrue(text.contains((1...140).map { "无空格连续文本\($0)" }.joined()))
+            capture("alert-last-paragraph")
+            // Inspect the source link without opening an external URL.
+            tv.move(.down, to: "official-alert-source")
+            for label in labels.reversed() {
+                tv.press(.up)
+                XCTAssertTrue(section.waitForExistence(timeout: 4))
+                XCTAssertTrue(section.wait(for: \.label, toEqual: label, timeout: 4))
+            }
+            tv.move(.up, to: "official-alert-heading")
+            tv.press(.menu)
+            tv.expectGone("official-alert-list")
+            tv.expectFocus("official-alerts")
+        }
+    }
+
+    @MainActor
     func testNearHomeAdaptsToBothClockFormats() throws {
         try withApp(scene: "current") { tv in
             tv.changeDisplayOption("option-near")
@@ -166,8 +271,8 @@ final class RAYNUITests: XCTestCase {
         }
     }
 
-    // Each language is an independent XCTest so an unavailable city or a
-    // layout failure cannot mask the results for the other eight languages.
+    // Each language runs independently so a layout failure cannot mask
+    // the results for the other eight languages.
     @MainActor
     func testFarHomeEnglish() throws { try verifyFarHome("en", locale: "en_US", mapTitle: "Weather Map") }
     @MainActor
@@ -210,7 +315,7 @@ final class RAYNUITests: XCTestCase {
             tv.expectFocus("detail-close")
             tv.expect("official-alerts")
             capture("current-conditions")
-            // The advisory column can receive focus first when it has content.
+            // The reading column can receive focus before the alerts button.
             tv.press(.down)
             XCTAssertTrue(tv.element("detail-close").wait(for: \.hasFocus, toEqual: false, timeout: 3))
             if !tv.element("official-alerts").hasFocus { tv.move(.left, to: "official-alerts") }
@@ -256,43 +361,48 @@ final class RAYNUITests: XCTestCase {
             capture("hourly-remote-selection")
             tv.press(.menu)
             tv.expectScene("current")
-            if tv.buttons("solar-event").count > 0 {
-                tv.focus("solar-event", at: 0)
-                // The strip is under 24 hours long. In Beijing, an earlier
-                // clock reading can only mean tomorrow, regardless of locale.
-                let event = tv.button("solar-event", at: 0)
-                let date = try XCTUnwrap(event.value as? String)
-                XCTAssertFalse(date.isEmpty)
-                let time = try clockReading(event.label)
-                let now = try clockReading(tv.expect("local-clock").label)
-                let preview = tv.button("day-preview", at: time < now ? 1 : 0)
-                XCTAssertTrue(preview.label.hasPrefix(date), "The event and its forecast must name the same date")
+        }
+    }
+
+    @MainActor
+    func testHomeSolarEventOpensTheMatchingLocalDate() throws {
+        try withApp(scene: "current", scenario: "solar") { tv in
+            XCTAssertGreaterThan(tv.buttons("solar-event").count, 0)
+            tv.focus("solar-event", at: 0)
+            // The strip is under 24 hours long. In Beijing, an earlier
+            // clock reading can only mean tomorrow, regardless of locale.
+            let event = tv.button("solar-event", at: 0)
+            let date = try XCTUnwrap(event.value as? String)
+            XCTAssertFalse(date.isEmpty)
+            let time = try clockReading(event.label)
+            let now = try clockReading(tv.expect("local-clock").label)
+            let preview = tv.button("day-preview", at: time < now ? 1 : 0)
+            XCTAssertTrue(preview.label.hasPrefix(date), "The event and its forecast must name the same date")
+            tv.press(.select)
+            if time < now {
+                let detail = tv.expect("day-detail")
+                tv.expectFocus("detail-close")
+                let heading = detail.descendants(matching: .any)
+                    .matching(NSPredicate(format: "label == %@", date)).firstMatch
+                XCTAssertTrue(heading.waitForExistence(timeout: 3), "Expected the selected solar event's date")
+                let previous = tv.expect("day-previous")
+                XCTAssertTrue(previous.isEnabled)
+                // Going back exactly one day must land on today.
+                tv.focus("day-previous")
                 tv.press(.select)
-                if time < now {
-                    let detail = tv.expect("day-detail")
-                    tv.expectFocus("detail-close")
-                    let heading = detail.descendants(matching: .any)
-                        .matching(NSPredicate(format: "label == %@", date)).firstMatch
-                    XCTAssertTrue(heading.waitForExistence(timeout: 3), "Expected the selected solar event's date")
-                    let previous = tv.expect("day-previous")
-                    XCTAssertTrue(previous.isEnabled)
-                    // Going back exactly one day must land on today.
-                    tv.focus("day-previous")
-                    tv.press(.select)
-                    XCTAssertTrue(previous.wait(for: \.isEnabled, toEqual: false, timeout: 3))
-                } else {
-                    tv.expectScene("astronomy")
-                    tv.expect("sun-details")
-                }
-                tv.press(.menu)
-                tv.expectGone("day-detail")
-                tv.expectScene("current")
+                XCTAssertTrue(previous.wait(for: \.isEnabled, toEqual: false, timeout: 3))
+            } else {
+                tv.expectScene("astronomy")
+                tv.expect("sun-details")
             }
+            tv.press(.menu)
+            tv.expectGone("day-detail")
+            tv.expectScene("current")
         }
     }
 
     private func clockReading(_ label: String) throws -> String {
-        let range = try XCTUnwrap(label.range(of: #"[0-2][0-9]:[0-5][0-9]"#, options: .regularExpression),
+        let range = try XCTUnwrap(label.range(of: #"(?:[01][0-9]|2[0-3]):[0-5][0-9]"#, options: .regularExpression),
                                   "Missing 24-hour clock time in \(label)")
         return String(label[range])
     }
@@ -341,6 +451,89 @@ final class RAYNUITests: XCTestCase {
     }
 
     @MainActor
+    func testDayHoursFollowTheSelectedDateAndRestoreThePreviewRow() throws {
+        try withApp(scene: "current") { tv in
+            tv.focus("day-preview", at: 1)
+            let tomorrow = tv.button("day-preview", at: 1).label
+            tv.press(.select)
+            tv.expectFocus("detail-close")
+            tv.focus("day-hours")
+            tv.press(.select)
+            tv.expect("day-hours-detail")
+            tv.expectGone("day-detail")
+            let date = tv.expect("day-hours-date").label
+            XCTAssertTrue(!date.isEmpty && tomorrow.hasPrefix(date))
+
+            // Beijing has no repeated local hours. Use the times actually
+            // published for this date, including any gaps in the series.
+            let points = tv.buttons("day-hour-point").allElementsBoundByIndex
+            let times = try points.map { try clockReading($0.label) }
+            XCTAssertEqual(times, Set(times).sorted(), "Expected one day in ascending local time")
+            let offsets = try times.map { abs(try XCTUnwrap(Int($0.prefix(2))) - 12) }
+            let noon = try XCTUnwrap(offsets.indices.min { offsets[$0] < offsets[$1] })
+            tv.expectFocus("day-hour-point", at: noon)
+            XCTAssertTrue(points[noon].isSelected)
+            let readout = tv.expect("hour-readout")
+            let initial = readout.label
+            XCTAssertEqual(try clockReading(initial), times[noon])
+            XCTAssertEqual(points.count, 24)
+            let next = noon + 1 < points.count ? noon + 1 : noon - 1
+            tv.move(next > noon ? .right : .left, to: "day-hour-point", at: next)
+            tv.expectLabelChange(readout, from: initial)
+            XCTAssertEqual(try clockReading(readout.label), times[next])
+            XCTAssertTrue(points[next].isSelected)
+            XCTAssertFalse(points[noon].isSelected)
+            XCTAssertEqual(tv.expect("day-hours-date").label, date)
+            capture("tomorrow-hourly-selection")
+            tv.press(.menu)
+            tv.expectGone("day-hours-detail")
+            tv.expectFocus("day-hours")
+            let heading = tv.expect("day-detail").descendants(matching: .any)
+                .matching(NSPredicate(format: "label == %@", date)).firstMatch
+            XCTAssertTrue(heading.waitForExistence(timeout: 3))
+            tv.press(.menu)
+            tv.expectGone("day-detail")
+            tv.expectFocus("day-preview", at: 1)
+        }
+    }
+
+    @MainActor
+    func testHidingHourlyForecastAlsoRemovesTheDayHoursButton() throws {
+        try withApp(scene: "daily") { tv in
+            tv.expectFocus("day-row", at: 0)
+            tv.press(.select)
+            tv.expectFocus("detail-close")
+            tv.focus("day-hours")
+            tv.press(.select)
+            tv.expect("day-hours-detail")
+            let current = tv.buttons("day-hour-point").matching(NSPredicate(format: "hasFocus == true")).firstMatch
+            XCTAssertTrue(current.waitForExistence(timeout: 4) && current.isSelected,
+                          "Expected focus on today's selected hour")
+            XCTAssertEqual(try clockReading(tv.expect("hour-readout").label), try clockReading(current.label))
+            tv.move(.up, to: "day-hours-back")
+            tv.move(.select, to: "day-hours")
+            tv.expectGone("day-hours-detail")
+            tv.press(.menu)
+            tv.expectFocus("day-row", at: 0)
+
+            tv.openRotationSettings()
+            tv.focus("visible-hourly")
+            tv.expectSelected("visible-hourly")
+            tv.press(.select)
+            XCTAssertTrue(tv.expect("visible-hourly").wait(for: \.isSelected, toEqual: false, timeout: 3))
+            tv.press(.menu)
+            tv.expectGone("settings-rotation")
+            tv.expectScene("daily")
+            XCTAssertFalse(tv.element("nav-hourly").exists)
+            tv.focus("day-row", at: 0)
+            tv.press(.select)
+            tv.expectFocus("detail-close")
+            XCTAssertFalse(tv.element("day-hours").exists)
+            XCTAssertTrue(tv.expect("day-next").isEnabled)
+        }
+    }
+
+    @MainActor
     func testDailyForecastSupportsRemoteSelectionAndDetail() throws {
         try withApp(scene: "daily") { tv in
             tv.expect("daily-preview")
@@ -363,7 +556,7 @@ final class RAYNUITests: XCTestCase {
             tv.press(.select)
             tv.expect("day-detail")
             XCTAssertFalse(tv.expect("day-next").isEnabled)
-            tv.move(.down, to: "day-previous")
+            tv.focus("day-previous")
             tv.press(.select)
             XCTAssertTrue(tv.expect("day-next").wait(for: \.isEnabled, toEqual: true, timeout: 3))
             tv.press(.menu)
@@ -385,15 +578,17 @@ final class RAYNUITests: XCTestCase {
             tv.expect("day-row")
             tv.openScene("radar")
             XCTAssertFalse(tv.element("scene-airQuality").exists)
-            let state = tv.expectOne(["radar-play", "radar-retry"], timeout: 30)
-            if state == "radar-play" {
-                tv.expect("radar-timeline")
-                tv.expect("radar-frame-time")
-                tv.press(.playPause)
-                tv.expectScene("radar")
-            } else {
-                XCTAssertTrue(tv.expect("radar-retry").isEnabled)
-            }
+            let play = tv.expect("radar-play")
+            XCTAssertTrue(play.isEnabled)
+            tv.expect("radar-timeline")
+            tv.expect("ui-test-radar")
+            let time = tv.expect("radar-frame-time")
+            if time.label == "—" { tv.expectLabelChange(time, from: "—") }
+            XCTAssertFalse(time.label.isEmpty)
+            let before = play.label
+            tv.press(.playPause)
+            tv.expectLabelChange(play, from: before)
+            tv.expectScene("radar")
             capture("radar-scene")
             tv.press(.menu)
             tv.expectScene("current")
@@ -456,10 +651,7 @@ final class RAYNUITests: XCTestCase {
 
     @MainActor
     func testDisplayOptionsRemainSelectedWhenSettingsReopen() throws {
-        // Long labels and a non-default language also exercise the settings
-        // layout when a public forecast cannot be downloaded.
-        try withApp(scene: "current", language: "de", locale: "de_DE", allowUnavailable: true) { tv in
-            let hasForecast = tv.element("scene-current").exists
+        try withApp(scene: "current", language: "de", locale: "de_DE") { tv in
             tv.openSettings()
             tv.move(.down, to: "settings-display")
             tv.move(.select, to: "option-celsius")
@@ -476,10 +668,8 @@ final class RAYNUITests: XCTestCase {
             capture("display-settings-german")
             tv.press(.menu)
             tv.expectGone("settings-display")
-            if hasForecast {
-                tv.expectScene("current")
-                tv.expectHomeLayout(.standard, twelveHour: true)
-            }
+            tv.expectScene("current")
+            tv.expectHomeLayout(.standard, twelveHour: true)
             tv.openSettings()
             tv.move(.down, to: "settings-display")
             tv.move(.select, to: "option-fahrenheit")
@@ -570,11 +760,29 @@ final class RAYNUITests: XCTestCase {
             XCTAssertTrue(tv.button("saved-city", at: 0).isSelected)
             tv.expect("use-current-location")
             capture("public-city-picker")
+            tv.press(.menu)
+            tv.expectGone("city-search")
+
+            // Beijing and Shanghai share hourly timestamps. Switching cities
+            // must not select the old city's future preview in the new city.
+            tv.focusHomeHeading()
+            tv.move(.down, within: ["hour-now", "hour-preview", "solar-event"])
+            tv.focus("hour-preview", at: 2)
+            tv.press(.select)
+            tv.expectScene("hourly")
+            let future = tv.buttons("hour-point").matching(NSPredicate(format: "hasFocus == true")).firstMatch
+            XCTAssertTrue(future.waitForExistence(timeout: 4))
+            XCTAssertGreaterThan(try tv.focusedIndex("hour-point"), 0)
+            tv.focus("location-switcher")
+            tv.move(.select, to: "saved-city", at: 0)
 
             tv.move(.down, to: "saved-city", at: 1)
             tv.press(.select)
             tv.expectGone("city-search")
-            try tv.waitForWeather(scene: "current")
+            tv.expectScene("hourly")
+            tv.expectSelected("hour-point")
+            tv.press(.menu)
+            tv.expectScene("current")
             let second = try XCTUnwrap(tv.expect("location-switcher").value as? String)
             XCTAssertNotEqual(first, second)
             XCTAssertEqual(tv.expect("home-city-name").label, second)
@@ -600,35 +808,26 @@ final class RAYNUITests: XCTestCase {
         try withApp(scene: "current") { tv in
             XCTAssertFalse(tv.element("nav-airQuality").exists)
             tv.openScene("airQuality")
-            let state = tv.expectOne(["air-index", "air-retry"], timeout: 30)
-            if state == "air-index" {
-                tv.expectOnScreen("air-index")
-                XCTAssertFalse(tv.element("air-retry").exists)
-                tv.expectSelected("air-index")
-                for pollutant in ["pm25", "pm10", "o3", "no2", "so2", "co"] {
-                    tv.expectOnScreen("air-pollutant-" + pollutant)
-                }
-                tv.focus("nav-current")
-                tv.move(.down, to: "air-index")
-                tv.press(.right)
-                if tv.element("air-pollutant-no2").hasFocus { tv.press(.up) }
-                tv.expectFocus("air-pollutant-pm25")
-                tv.press(.select)
-                tv.expectSelected("air-pollutant-pm25")
-                XCTAssertFalse(tv.element("air-index").isSelected)
-                tv.move(.down, to: "air-pollutant-no2")
-                if tv.expectOne(["air-hour", "air-hour-unavailable"], timeout: 5) == "air-hour" {
-                    tv.press(.down)
-                    let index = try tv.focusedIndex("air-hour")
-                    let count = tv.buttons("air-hour").count
-                    if count > 1 {
-                        let step = index + 1 < count ? 1 : -1
-                        tv.move(step > 0 ? .right : .left, to: "air-hour", at: index + step)
-                    }
-                }
-            } else {
-                XCTAssertTrue(tv.expect("air-retry").isEnabled)
+            tv.expectOnScreen("air-index")
+            XCTAssertFalse(tv.element("air-retry").exists)
+            tv.expectSelected("air-index")
+            for pollutant in ["pm25", "pm10", "o3", "no2", "so2", "co"] {
+                tv.expectOnScreen("air-pollutant-" + pollutant)
             }
+            tv.focus("nav-current")
+            tv.move(.down, to: "air-index")
+            let pollutant = tv.move(.right, within: ["air-pollutant-pm25", "air-pollutant-no2"])
+            if pollutant == "air-pollutant-no2" { tv.move(.up, to: "air-pollutant-pm25") }
+            tv.press(.select)
+            tv.expectSelected("air-pollutant-pm25")
+            XCTAssertFalse(tv.element("air-index").isSelected)
+            tv.move(.down, to: "air-pollutant-no2")
+            tv.move(.down, within: ["air-hour"])
+            let index = try tv.focusedIndex("air-hour")
+            let count = tv.buttons("air-hour").count
+            XCTAssertEqual(count, 24)
+            let step = index + 1 < count ? 1 : -1
+            tv.move(step > 0 ? .right : .left, to: "air-hour", at: index + step)
             capture("air-quality")
             tv.press(.menu)
             tv.expectScene("current")
@@ -668,32 +867,30 @@ final class RAYNUITests: XCTestCase {
             tv.expectGone("lunar-day")
             tv.expectFocus("moon-details")
 
-            if tv.element("marine-details").exists {
-                XCTAssertFalse(tv.element("marine-retry").exists)
-                tv.expectOnScreen("marine-details")
-                capture("astronomy-with-marine")
-                tv.move(.down, to: "marine-details")
-                tv.press(.select)
-                tv.expectFocus("detail-close")
-                tv.press(.menu)
-                tv.expectGone("detail-close")
-            } else {
-                capture("astronomy-without-marine")
-            }
+            tv.expectOnScreen("marine-details")
+            XCTAssertFalse(tv.element("marine-retry").exists)
+            capture("astronomy-with-marine")
+            tv.move(.down, to: "marine-details")
+            tv.press(.select)
+            tv.expectFocus("detail-close")
+            tv.press(.menu)
+            tv.expectGone("detail-close")
             tv.expectScene("astronomy")
         }
     }
 
     @MainActor
     private func withApp(scene: String, city: String? = "beijing", language: String = "zh-Hans",
-                         locale: String = "zh_CN", allowUnavailable: Bool = false,
+                         locale: String = "zh_CN", scenario: String = "standard", showCityPicker: Bool = false,
                          _ body: (TV) throws -> Void) throws {
         #if DEBUG
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale, "--rayn-scene=\(scene)"]
-        // An unrecognized public key also enables the isolated, in-memory
-        // store, with no selected city and no request for the owner's location.
+        if showCityPicker { app.launchArguments.append("--rayn-location-picker") }
+        // Both flags are required. A normal public-city run keeps live data.
+        app.launchEnvironment["RAYN_UI_TEST_WEATHER"] = "1"
+        app.launchEnvironment["RAYN_UI_TEST_SCENARIO"] = scenario
         app.launchEnvironment["RAYN_CAPTURE_LOCATION"] = city ?? "unselected"
         app.launchEnvironment["RAYN_CAPTURE_FAVORITES"] = city.map { "\($0),shanghai,london" } ?? "unselected"
         app.launchEnvironment["RAYN_INITIAL_SCENE"] = scene
@@ -702,7 +899,12 @@ final class RAYNUITests: XCTestCase {
         defer { app.terminate() }
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
         let tv = TV(app: app)
-        if city != nil { try tv.waitForWeather(scene: scene, allowUnavailable: allowUnavailable) }
+        if scenario == "unavailable" {
+            tv.expect("weather-retry")
+        } else if city != nil {
+            tv.expectScene(scene)
+            tv.expect("ui-test-weather")
+        }
         try body(tv)
         #else
         // Release ignores the public-city arguments and would use the owner's settings.
@@ -745,7 +947,8 @@ private struct TV {
     }
 
     func expectOne(_ ids: [String], timeout: TimeInterval, file: StaticString = #filePath, line: UInt = #line) -> String {
-        let choices = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ids)).firstMatch
+        let choices = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier IN %@", argumentArray: [ids])).firstMatch
         XCTAssertTrue(choices.waitForExistence(timeout: timeout), "Expected one of \(ids)", file: file, line: line)
         return choices.identifier
     }
@@ -788,7 +991,9 @@ private struct TV {
     func move(_ direction: XCUIRemote.Button, within ids: [String],
               file: StaticString = #filePath, line: UInt = #line) -> String {
         press(direction)
-        let next = app.buttons.matching(NSPredicate(format: "identifier IN %@ AND hasFocus == true", ids)).firstMatch
+        let next = app.buttons.matching(
+            NSPredicate(format: "identifier IN %@ AND hasFocus == true", argumentArray: [ids])
+        ).firstMatch
         guard next.waitForExistence(timeout: 4) else {
             XCTFail("Expected focus in \(ids)", file: file, line: line)
             return ""
@@ -799,18 +1004,6 @@ private struct TV {
     func focusedIndex(_ id: String, file: StaticString = #filePath, line: UInt = #line) throws -> Int {
         try XCTUnwrap(buttons(id).allElementsBoundByIndex.firstIndex { $0.hasFocus },
                       "No focused \(id)", file: file, line: line)
-    }
-
-    func waitForWeather(scene: String, allowUnavailable: Bool = false) throws {
-        let state = expectOne(["scene-" + scene, "weather-retry"], timeout: 40)
-        if state == "weather-retry" {
-            XCTAssertEqual(app.state, .runningForeground)
-            XCTAssertFalse(element("location-switcher").exists)
-            XCTAssertTrue(expect("weather-retry").isEnabled)
-            if allowUnavailable { return }
-            throw XCTSkip("The app reported that the public city's live forecast is unavailable and offered Retry.")
-        }
-        expectScene(scene)
     }
 
     func expectScene(_ scene: String, file: StaticString = #filePath, line: UInt = #line) {
@@ -979,7 +1172,7 @@ private struct TV {
     }
 
     /// Follow the actual focused control. Header order, number of icons and
-    /// forecast columns can all change with preferences or live observations.
+    /// forecast columns can all change with preferences and local time.
     func focus(_ id: String, at index: Int? = nil, file: StaticString = #filePath, line: UInt = #line) {
         let goal = index.map { button(id, at: $0) } ?? element(id)
         guard goal.waitForExistence(timeout: 5), goal.isEnabled else {

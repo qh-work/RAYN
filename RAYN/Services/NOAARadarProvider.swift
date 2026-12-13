@@ -156,7 +156,10 @@ struct NOAARadarProvider: RadarProvider {
 
     private static func samples(_ count: Int) -> [Int] {
         guard count > 13 else { return Array(0..<count) }
-        return (0..<13).map { Int((Double($0) * Double(count - 1) / 12).rounded()) }
+        // At most 7,201 advertised seconds fit the two-hour window. Round
+        // half steps up so playback agrees with the browser's Math.round.
+        let last = count - 1
+        return (0...12).map { position in (position * last + 6) / 12 }
     }
 
     private static func duration(_ value: String) -> TimeInterval? {

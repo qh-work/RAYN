@@ -11,14 +11,15 @@ usage() {
 
   bash Scripts/verify-mac.command
   bash Scripts/verify-mac.command --release
-  bash Scripts/verify-mac.command --live --ui
+  bash Scripts/verify-mac.command --ui
+  bash Scripts/verify-mac.command --live
   bash Scripts/verify-mac.command --run --city shanghai --scene astronomy
   bash Scripts/verify-mac.command --screenshot --city new-york --scene daily
 
 默认检查工程、本地化、核心逻辑与 tvOS 类型，然后在 Apple TV 4K 模拟器上构建并执行单元测试。
   --release       另用实体设备 SDK 编译完整 Release 应用，不签名、不安装
   --live          联网检查公开坐标的天气服务
-  --ui            联网运行 Siri Remote 界面测试
+  --ui            离线运行 Siri Remote 界面测试，使用隔离的测试数据
   --run           打开模拟器并用公开城市启动 Debug 应用
   --screenshot    在独立临时模拟器上运行并截图，文件写入 .build 下本次验证目录
   --city 名称     beijing、shanghai、shenzhen、new-york、london 或 vancouver
@@ -26,7 +27,7 @@ usage() {
   --wait 秒数     截图前等待 1 至 180 秒，默认 15 秒
   -h, --help      显示帮助
 
-联网服务、界面测试、运行和截图均需要联网。脚本不会给实体 Apple TV 安装应用，也不会发布代码或截图。
+只有 --live、--run 和 --screenshot 请求实时服务。脚本不会给实体 Apple TV 安装应用，也不会发布代码或截图。
 HELP
 }
 
@@ -46,23 +47,38 @@ run_check() {
     fi
 }
 
-summarize_tests() {
-    local bundle="$out/$1.xcresult" json="$out/$1.summary.json"
+run_tests() {
+    local suite="$1" title="$2" log="$out/$3.log" target="$4"
+    local bundle="$out/$suite.xcresult" json="$out/$suite.summary.json" summary_log="$out/$suite.summary.log"
     local counts passed failed skipped
+    printf '\n正在执行%s…\n' "$title"
+    if ! "${build[@]}" -resultBundlePath "$bundle" "-only-testing:$target" test >"$log" 2>&1; then
+        fail "$title。请查看 $log"
+    fi
+    [ -d "$bundle" ] || fail "未找到${title}结果包。请检查 $log 后重试。"
+
     # A successful xcodebuild invocation can still have zero executed tests.
     # Keep the complete xcresult and diagnostics local even on failure.
-    if ! xcrun xcresulttool get test-results summary --path "$bundle" >"$json" 2>"$out/$1.summary.log" ||
+    if ! xcrun xcresulttool get test-results summary --path "$bundle" >"$json" 2>"$summary_log" ||
        ! counts=$(ruby -rjson -e '
            summary = JSON.parse(File.read(ARGV.fetch(0)))
-           puts %w[passedTests failedTests skippedTests].map { |key| Integer(summary.fetch(key)) }.join(" ")
-       ' "$json" 2>>"$out/$1.summary.log"); then
-        printf '无法读取测试统计，请在 Xcode 中打开 %s 核对执行结果。\n' "$bundle" >&2
-        return 0
+           counts = %w[passedTests failedTests skippedTests].map do |key|
+             value = summary.fetch(key)
+             abort "Invalid count for #{key}" unless value.is_a?(Integer) && value >= 0
+             value
+           end
+           puts counts.join(" ")
+       ' "$json" 2>>"$summary_log"); then
+        fail "无法核实${title}结果。请用 Xcode 打开 $bundle，详情见 $summary_log"
     fi
     read -r passed failed skipped <<<"$counts"
     printf '测试结果  通过 %s  失败 %s  跳过 %s\n' "$passed" "$failed" "$skipped"
     [ "$failed" -eq 0 ] || fail "有失败的用例。请检查 $bundle"
     [ "$passed" -gt 0 ] || fail "没有实际通过的用例。请检查测试方案、跳过原因和 $bundle"
+    if [ "$suite" = UI ] && [ "$skipped" -ne 0 ]; then
+        fail "离线 UI 测试跳过了 $skipped 项。请检查 $bundle"
+    fi
+    printf '通过  %s\n' "$title"
 }
 
 open_simulator_viewer() {
@@ -195,8 +211,7 @@ build=(xcodebuild -project RAYN.xcodeproj -scheme RAYN -configuration Debug
        -destination "platform=tvOS Simulator,id=$udid"
        -derivedDataPath "$derived" CODE_SIGNING_ALLOWED=NO)
 run_check "构建模拟器应用" build "${build[@]}" build
-run_check "执行单元测试" tests "${build[@]}" -resultBundlePath "$out/Unit.xcresult" -only-testing:RAYNTests test
-summarize_tests Unit
+run_tests Unit "单元测试" tests RAYNTests
 
 if [ "$release" -eq 1 ]; then
     run_check "使用 tvOS 设备 SDK 构建未签名 Release 应用" release \
@@ -204,9 +219,7 @@ if [ "$release" -eq 1 ]; then
         -destination 'generic/platform=tvOS' -derivedDataPath "$derived" CODE_SIGNING_ALLOWED=NO build
 fi
 if [ "$ui" -eq 1 ]; then
-    run_check "执行 Siri Remote 界面测试" ui "${build[@]}" -resultBundlePath "$out/UI.xcresult" -only-testing:RAYNUITests test
-    summarize_tests UI
-    printf '请用 Xcode 查看 %s/UI.xcresult，确认需要联网的用例没有被跳过。\n' "$out"
+    run_tests UI "离线 Siri Remote 界面测试" ui RAYNUITests
 fi
 if [ "$live" -eq 1 ]; then
     run_check "检查联网服务" live bash Scripts/validate-live-providers.sh
@@ -220,6 +233,9 @@ if [ "$run" -eq 1 ] || [ "$capture" -eq 1 ]; then
     [ -n "$bundle" ] || fail "未能读取应用的 Bundle ID。"
     run_check "启动模拟器" boot xcrun simctl bootstatus "$udid" -b
     run_check "安装 Debug 应用到模拟器" install xcrun simctl install "$udid" "$app"
+    # A manual run always uses the public providers, even in a shell that
+    # previously launched a UI test through simctl.
+    unset SIMCTL_CHILD_RAYN_UI_TEST_WEATHER SIMCTL_CHILD_RAYN_UI_TEST_SCENARIO
     run_check "以公开城市 $city 打开 $scene" launch env \
         SIMCTL_CHILD_RAYN_CAPTURE_LOCATION="$city" \
         SIMCTL_CHILD_RAYN_CAPTURE_FAVORITES="$city,shanghai,beijing,new-york,london" \

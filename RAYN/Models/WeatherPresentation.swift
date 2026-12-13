@@ -112,6 +112,24 @@ extension DailyForecastPoint {
 }
 
 extension WeatherSnapshot {
+    /// The providers pair an observation with its hourly precipitation
+    /// probability. Retain the observation, but expire the hourly value on
+    /// the provider's time grid, even before the next network refresh.
+    func currentConditions(at date: Date) -> CurrentConditions {
+        let hour = hourly.first { (0..<3_600).contains(date.timeIntervalSince($0.time)) }
+        if let hour, current.precipitationProbability != nil,
+           (0..<3_600).contains(updatedAt.timeIntervalSince(hour.time)) { return current }
+        var result = current
+        result.precipitationProbability = hour?.precipitationProbability
+        return result
+    }
+
+    func peakPrecipitationProbability(at date: Date) -> Double? {
+        let end = date.addingTimeInterval(86_400)
+        let peak = hours(from: date).prefix { $0.time < end }.map(\.precipitationProbability).max()
+        return [currentConditions(at: date).precipitationProbability, peak].compactMap { $0 }.max()
+    }
+
     func activeAlerts(at date: Date) -> [WeatherAlertItem] {
         alerts.filter { $0.startDate <= date && $0.endDate > date }
     }
@@ -161,6 +179,18 @@ struct PlotScale: Equatable {
 }
 
 extension AirQualitySnapshot {
+    /// The timestamp is the provider's grid origin, which need not align
+    /// with a local clock hour. Preserve gaps and both instants at a DST fold.
+    func hours(from date: Date) -> [AirQualityPoint] {
+        let elapsedHours = max(0, floor(date.timeIntervalSince(updatedAt) / 3_600))
+        let start = updatedAt.addingTimeInterval(elapsedHours * 3_600)
+        let readings = Dictionary((hourly ?? []).map { ($0.time, $0) }, uniquingKeysWith: { first, _ in first })
+        return (0..<24).map { index in
+            let time = start.addingTimeInterval(TimeInterval(index * 3_600))
+            return readings[time] ?? AirQualityPoint(time: time, value: nil)
+        }
+    }
+
     static func colorCode(for value: Double) -> UInt {
         switch value {
         case ...20: return 0x8CDDBC
@@ -203,5 +233,71 @@ extension MarineSnapshot {
                             wavePeriod: wavePeriod, windWaveHeight: windWaveHeight, swellWaveHeight: swellWaveHeight,
                             seaSurfaceTemperature: seaSurfaceTemperature, oceanCurrentVelocity: oceanCurrentVelocity,
                             oceanCurrentDirection: oceanCurrentDirection, seaLevelHeight: seaLevelHeight)
+    }
+}
+
+/// Bounded reading stops for the remote. Preserve the publisher's text,
+/// including newlines and Unicode grapheme clusters. The conservative line
+/// budget leaves room for wrapping on a TV using Far distance and Bold Text.
+enum AlertTextLayout {
+    static func sections(_ text: String) -> [String] {
+        var sections: [String] = []
+        var start = text.startIndex
+        while start < text.endIndex {
+            guard let first = text[start...].firstIndex(where: { !$0.isWhitespace }) else {
+                if !sections.isEmpty { sections[sections.count - 1] += text[start...] }
+                break
+            }
+            let end = boundary(in: text, from: first)
+            sections.append(String(text[start..<end]))
+            start = end
+        }
+        return sections
+    }
+
+    private static func boundary(in text: String, from first: String.Index) -> String.Index {
+        let lines = 9
+        let columns = 72
+        var row = 0, width = 0
+        var index = first
+        var sentence: String.Index?
+        var space: String.Index?
+        var afterBreak = false
+        while index < text.endIndex && row < lines {
+            let character = text[index]
+            let next = text.index(after: index)
+            if character.isNewline {
+                if afterBreak { return next }
+                afterBreak = true
+                width = 0
+                row += 1
+                if row >= lines / 2 { sentence = next }
+            } else {
+                // CJK, emoji and unusually wide Latin capitals get extra room.
+                let units = switch character {
+                case "\t": 4
+                case "W", "M", "@": 2
+                default: character.isASCII ? 1 : 2
+                }
+                if width + units > columns {
+                    row += 1
+                    if row == lines { break }
+                    width = 0
+                }
+                width += units
+                if character.isWhitespace {
+                    if row >= lines / 2 { space = next }
+                } else {
+                    afterBreak = false
+                    if row >= lines / 2 {
+                        let ending = ".!?;".contains(character) && (next == text.endIndex || text[next].isWhitespace)
+                        if ending || "。！？；".contains(character) { sentence = next }
+                    }
+                }
+            }
+            index = next
+        }
+        if index == text.endIndex { return index }
+        return sentence ?? space ?? index
     }
 }

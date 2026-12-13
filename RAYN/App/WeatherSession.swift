@@ -226,9 +226,9 @@ final class WeatherSession {
            next.alerts.allSatisfy({ $0.endDate <= date }) {
             next.alertAvailability = nil
         }
-        if next != snapshot || next.alerts.contains(where: { $0.endDate <= date }) {
-            publish(next, at: date)
-        }
+        // A rolling advisory can expire before any source is due. Rebuild
+        // the text on resume and timer ticks, publishing only actual changes.
+        publish(next, at: date)
     }
 
     private func publish(_ next: WeatherSnapshot?, at date: Date) {

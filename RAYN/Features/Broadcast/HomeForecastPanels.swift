@@ -111,10 +111,10 @@ private struct HomeHour: View {
             if let reading = slot.reading {
                 WeatherSymbol(code: reading.weatherCode, isDay: reading.isDay, size: 34, visibility: reading.visibility)
                 if showsRain {
-                    Text(reading.precipitationProbability.percent)
+                    Text(reading.precipitationProbability?.percent ?? "")
                         .tvType(18, .medium).foregroundStyle(Color(hex: 0xC2ECFF))
                         .frame(height: 22 * scale)
-                        .opacity(reading.precipitationProbability >= 20 ? 1 : 0)
+                        .opacity((reading.precipitationProbability ?? 0) >= 20 ? 1 : 0)
                 }
                 Spacer(minLength: 0)
                 Text(reading.temperature.degrees(unit)).tvType(26, .medium).singleLine()
@@ -147,8 +147,9 @@ private struct HomeHour: View {
 
     private var value: String {
         guard let reading = slot.reading else { return slot.eventDay.map(clock.dateLabel) ?? "" }
-        return reading.temperature.degrees(unit) + ", " + String(localized: "Precipitation Chance") +
-            " " + reading.precipitationProbability.percent
+        let temperature = reading.temperature.degrees(unit)
+        guard let probability = reading.precipitationProbability else { return temperature }
+        return temperature + ", " + String(localized: "Precipitation Chance") + " " + probability.percent
     }
 }
 

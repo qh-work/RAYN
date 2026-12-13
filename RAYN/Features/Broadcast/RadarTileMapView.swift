@@ -175,7 +175,10 @@ private final class RadarTileRenderer: MKTileOverlayRenderer {
 
 /// MapKit may draw from multiple threads. Tile completion, draw receipts
 /// and teardown all share this lock. No call into MapKit holds the lock.
-private final class RadarTileOverlay: MKTileOverlay {
+/// Configure inherited properties before adding the overlay. Worker tasks
+/// access only immutable metadata and state protected by taskLock. The
+/// callback properties are read and written exclusively on the main actor.
+private final class RadarTileOverlay: MKTileOverlay, @unchecked Sendable {
     private let frameID: Int
     private let template: String
     private let taskLock = NSLock()
@@ -184,9 +187,9 @@ private final class RadarTileOverlay: MKTileOverlay {
     private var loadedRects: [MKMapRect] = []
     private var didReportDraw = false
     private var awaitingSettle = false
-    var onFirstTileLoaded: (@MainActor () -> Void)?
-    var onFirstDraw: (@MainActor (Bool) -> Void)?
-    var onSettled: (@MainActor () -> Void)?
+    @MainActor var onFirstTileLoaded: (@MainActor () -> Void)?
+    @MainActor var onFirstDraw: (@MainActor (Bool) -> Void)?
+    @MainActor var onSettled: (@MainActor () -> Void)?
 
     @MainActor init(_ view: RadarTileMapView) {
         frameID = view.frameID
@@ -250,7 +253,7 @@ private final class RadarTileOverlay: MKTileOverlay {
         pendingTasks[id] = nil
         guard !cancelled, awaitingSettle, pendingTasks.isEmpty else { return }
         awaitingSettle = false
-        if let callback = onSettled { DispatchQueue.main.async { callback() } }
+        DispatchQueue.main.async { [weak self] in self?.onSettled?() }
     }
 
     private func didLoad(_ rect: MKMapRect) -> Bool {
@@ -258,7 +261,9 @@ private final class RadarTileOverlay: MKTileOverlay {
         defer { taskLock.unlock() }
         guard !cancelled else { return false }
         if !didReportDraw {
-            if loadedRects.isEmpty, let callback = onFirstTileLoaded { DispatchQueue.main.async { callback() } }
+            if loadedRects.isEmpty {
+                DispatchQueue.main.async { [weak self] in self?.onFirstTileLoaded?() }
+            }
             loadedRects.append(rect)
         }
         return true
@@ -274,7 +279,7 @@ private final class RadarTileOverlay: MKTileOverlay {
         loadedRects.removeAll()
         let more = !pendingTasks.isEmpty
         awaitingSettle = more
-        if let callback = onFirstDraw { DispatchQueue.main.async { callback(more) } }
+        DispatchQueue.main.async { [weak self] in self?.onFirstDraw?(more) }
     }
 
     deinit { cancelPendingRequests() }

@@ -13,6 +13,7 @@
         B00103 /* RadarTileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00103; };
 		B00001 /* RAYNApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00001 /* RAYNApp.swift */; };
 		B00002 /* AppConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00002 /* AppConfiguration.swift */; };
+		B00122 /* UITestWeather.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00122 /* UITestWeather.swift */; };
 		B00003 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00003 /* AppState.swift */; };
 		B00108 /* BroadcastNavigator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00108 /* BroadcastNavigator.swift */; };
 		B00107 /* LocationSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00107 /* LocationSearch.swift */; };
@@ -23,6 +24,7 @@
 		B00114 /* RadarPlayback.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00114 /* RadarPlayback.swift */; };
 		B00110 /* WeatherPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00110 /* WeatherPresentation.swift */; };
 		B00116 /* HomeForecast.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00116 /* HomeForecast.swift */; };
+		B00120 /* WeatherAtlas.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00120 /* WeatherAtlas.swift */; };
 		B00109 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00109 /* AppSettings.swift */; };
 		B00020 /* ProviderContracts.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00020 /* ProviderContracts.swift */; };
 		B00021 /* HTTPClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00021 /* HTTPClient.swift */; };
@@ -41,6 +43,7 @@
 		B00117 /* HomeForecastPanels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00117 /* HomeForecastPanels.swift */; };
 		B00118 /* HomeMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00118 /* HomeMetrics.swift */; };
 		B00119 /* HomeWeatherMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00119 /* HomeWeatherMap.swift */; };
+		B00121 /* DayHoursView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00121 /* DayHoursView.swift */; };
 		B00113 /* MarineDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00113 /* MarineDetail.swift */; };
 		B00112 /* ConditionsDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00112 /* ConditionsDetail.swift */; };
 		B00111 /* SkyDials.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00111 /* SkyDials.swift */; };
@@ -66,6 +69,8 @@
 		BT001 /* RAYNTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FT001 /* RAYNTests.swift */; };
 		BT002 /* ForecastFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = FT002 /* ForecastFixture.swift */; };
 		BT003 /* PresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FT003 /* PresentationTests.swift */; };
+		BT004 /* WeatherAtlasTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FT004 /* WeatherAtlasTests.swift */; };
+		BT005 /* UITestWeatherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FT005 /* UITestWeatherTests.swift */; };
 		BU001 /* RAYNUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FU001 /* RAYNUITests.swift */; };
 /* End PBXBuildFile section */
 
@@ -93,6 +98,7 @@
         F00103 /* RadarTileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarTileStore.swift; sourceTree = "<group>"; };
 		F00001 /* RAYNApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RAYNApp.swift; sourceTree = "<group>"; };
 		F00002 /* AppConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfiguration.swift; sourceTree = "<group>"; };
+		F00122 /* UITestWeather.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestWeather.swift; sourceTree = "<group>"; };
 		F00003 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
 		F00108 /* BroadcastNavigator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BroadcastNavigator.swift; sourceTree = "<group>"; };
 		F00107 /* LocationSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationSearch.swift; sourceTree = "<group>"; };
@@ -103,6 +109,7 @@
 		F00114 /* RadarPlayback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarPlayback.swift; sourceTree = "<group>"; };
 		F00110 /* WeatherPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherPresentation.swift; sourceTree = "<group>"; };
 		F00116 /* HomeForecast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeForecast.swift; sourceTree = "<group>"; };
+		F00120 /* WeatherAtlas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherAtlas.swift; sourceTree = "<group>"; };
 		F00109 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		F00020 /* ProviderContracts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderContracts.swift; sourceTree = "<group>"; };
 		F00021 /* HTTPClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTPClient.swift; sourceTree = "<group>"; };
@@ -121,6 +128,7 @@
 		F00117 /* HomeForecastPanels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeForecastPanels.swift; sourceTree = "<group>"; };
 		F00118 /* HomeMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeMetrics.swift; sourceTree = "<group>"; };
 		F00119 /* HomeWeatherMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeWeatherMap.swift; sourceTree = "<group>"; };
+		F00121 /* DayHoursView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayHoursView.swift; sourceTree = "<group>"; };
 		F00113 /* MarineDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarineDetail.swift; sourceTree = "<group>"; };
 		F00112 /* ConditionsDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConditionsDetail.swift; sourceTree = "<group>"; };
 		F00111 /* SkyDials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkyDials.swift; sourceTree = "<group>"; };
@@ -146,6 +154,8 @@
 		FT001 /* RAYNTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RAYNTests.swift; sourceTree = "<group>"; };
 		FT002 /* ForecastFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForecastFixture.swift; sourceTree = "<group>"; };
 		FT003 /* PresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresentationTests.swift; sourceTree = "<group>"; };
+		FT004 /* WeatherAtlasTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherAtlasTests.swift; sourceTree = "<group>"; };
+		FT005 /* UITestWeatherTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestWeatherTests.swift; sourceTree = "<group>"; };
 		FU001 /* RAYNUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RAYNUITests.swift; sourceTree = "<group>"; };
 		P00001 /* RAYN.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RAYN.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		P00002 /* RAYNTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RAYNTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -189,6 +199,7 @@
 			isa = PBXGroup;
 			children = (
 				F00002 /* AppConfiguration.swift */,
+				F00122 /* UITestWeather.swift */,
 				F00003 /* AppState.swift */,
 				F00108 /* BroadcastNavigator.swift */,
 				F00107 /* LocationSearch.swift */,
@@ -206,6 +217,7 @@
 				F00114 /* RadarPlayback.swift */,
 				F00110 /* WeatherPresentation.swift */,
 				F00116 /* HomeForecast.swift */,
+				F00120 /* WeatherAtlas.swift */,
 				F00109 /* AppSettings.swift */,
 			);
 			path = Models;
@@ -289,6 +301,8 @@
 				FT001 /* RAYNTests.swift */,
 				FT002 /* ForecastFixture.swift */,
 				FT003 /* PresentationTests.swift */,
+				FT004 /* WeatherAtlasTests.swift */,
+				FT005 /* UITestWeatherTests.swift */,
 			);
 			path = RAYNTests;
 			sourceTree = "<group>";
@@ -302,6 +316,7 @@
 				F00117 /* HomeForecastPanels.swift */,
 				F00118 /* HomeMetrics.swift */,
 				F00119 /* HomeWeatherMap.swift */,
+				F00121 /* DayHoursView.swift */,
 				F00113 /* MarineDetail.swift */,
 				F00112 /* ConditionsDetail.swift */,
 				F00111 /* SkyDials.swift */,
@@ -486,6 +501,7 @@
 			files = (
 				B00001 /* RAYNApp.swift in Sources */,
 				B00002 /* AppConfiguration.swift in Sources */,
+				B00122 /* UITestWeather.swift in Sources */,
 				B00003 /* AppState.swift in Sources */,
 				B00108 /* BroadcastNavigator.swift in Sources */,
 				B00107 /* LocationSearch.swift in Sources */,
@@ -496,6 +512,7 @@
 				B00114 /* RadarPlayback.swift in Sources */,
 				B00110 /* WeatherPresentation.swift in Sources */,
 				B00116 /* HomeForecast.swift in Sources */,
+				B00120 /* WeatherAtlas.swift in Sources */,
 				B00109 /* AppSettings.swift in Sources */,
 				B00020 /* ProviderContracts.swift in Sources */,
 				B00021 /* HTTPClient.swift in Sources */,
@@ -520,6 +537,7 @@
 				B00117 /* HomeForecastPanels.swift in Sources */,
 				B00118 /* HomeMetrics.swift in Sources */,
 				B00119 /* HomeWeatherMap.swift in Sources */,
+				B00121 /* DayHoursView.swift in Sources */,
 				B00113 /* MarineDetail.swift in Sources */,
 				B00112 /* ConditionsDetail.swift in Sources */,
 				B00111 /* SkyDials.swift in Sources */,
@@ -544,6 +562,8 @@
 				BT001 /* RAYNTests.swift in Sources */,
 				BT002 /* ForecastFixture.swift in Sources */,
 				BT003 /* PresentationTests.swift in Sources */,
+				BT004 /* WeatherAtlasTests.swift in Sources */,
+				BT005 /* UITestWeatherTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
