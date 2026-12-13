@@ -230,8 +230,8 @@ function cloudSheet(cover, mist, daylight, rain, snow) {
     return css;
 }
 
-// The wide layout centres a 16:9 stage. Anchor the light and text
-// protection to that same stage on a 4:3 tablet or an ultrawide display.
+// Only full-screen details centre a 16:9 stage. The forecast fills the
+// viewport, so a 4:3 tablet and a laptop share the same vertical anchors.
 function stageLength(h) {
     return 'min(' + ((h * 9) / 16).toFixed(4) + 'vw,' + h.toFixed(4) + 'vh)';
 }
@@ -285,6 +285,56 @@ function nightSky(alpha) {
     return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '") center top/cover no-repeat';
 }
 
+// A few bright clouds can sit directly behind a label. Add contrast early
+// as cloud cover rises, while leaving the open sky around the sun bright.
+function skyShading({ detailMode, portrait, day, twilight, cloud, mist, position }) {
+    const tint = Math.max(twilight, 0.65 * mist, detailMode ? cloud : Math.sqrt(cloud));
+    const shade = 0.55 + 0.45 * Math.max(day, twilight);
+    const safeY = (px) => `calc(env(safe-area-inset-top,0px) + ${px}px)`;
+    const layers = [];
+    let upper;
+    if (detailMode) {
+        const backing = paint([4, 20, 40], 0.28 + 0.34 * Math.max(day, twilight));
+        layers.push(`linear-gradient(${backing},${backing})`);
+        const top = portrait ? safeY(54) : position(10.5);
+        const edge = portrait ? safeY(106) : position(18);
+        const taper = portrait ? safeY(95) : position(16);
+        upper = `rgba(6,23,50,.615),rgba(5,23,50,.585) ${top},rgba(5,23,50,.045) ${taper},transparent ${edge}`;
+    } else {
+        // A long, faint fade with local shading under the two tool groups.
+        // The sun clears their lower edge, even in a short landscape window.
+        const fade = portrait ? safeY(135) : position(23);
+        upper = `${paint([6, 23, 50], (0.21 + 0.24 * tint) * shade)},transparent ${fade}`;
+        const height = portrait
+            ? 'calc(env(safe-area-inset-top,0px) + clamp(102px,14vh,120px))'
+            : 'max(101px,17.5vh)';
+        const ink = paint([6, 23, 50], (0.4 + 0.2 * tint) * shade);
+        for (const x of ['14%', '86%']) {
+            layers.push(`radial-gradient(ellipse 42% ${height} at ${x} 0%,${ink} 40%,transparent 100%)`);
+        }
+    }
+    const floor = paint([6, 24, 54], 0.53 + 0.13 * mist);
+    layers.push(
+        `linear-gradient(180deg,${upper},transparent ${position(35)},rgba(6,34,64,.14) ${position(61)},${floor} ${position(100)})`
+    );
+    const mask = portrait
+        ? `max(42vw,174px) 312px at 50% ${safeY(150)}`
+        : detailMode
+          ? `${stageLength(43 + 14 * tint)} ${stageLength(52)} at 50% ${position(19)}`
+          : `${(24 + 9 * tint).toFixed(1)}% 52% at 50% 19%`;
+    const center = detailMode ? 0.49 + 0.15 * tint : 0.45 + 0.2 * tint;
+    const shoulder = detailMode ? 0.47 + 0.17 * tint : 0.41 + 0.25 * tint;
+    const inner = paint([3, 30, 63], center * shade);
+    const outer = paint([4, 36, 75], shoulder * shade);
+    layers.push(`radial-gradient(ellipse ${mask},${inner},${outer} 39%,transparent 100%)`);
+    if (portrait) {
+        // The range is below the temperature, even in a landscape phone window.
+        const range = paint([8, 36, 66], ((detailMode ? 0.15 : 0.17) + 0.14 * tint) * shade);
+        layers.push(`radial-gradient(ellipse 245px 94px at 50% ${safeY(225)},${range} 40%,transparent 100%)`);
+    }
+    return layers;
+}
+
 function skyWash(snapshot, { detailMode = false, portrait = false } = {}) {
     const { theme, elevation, east, cover, mist, daylight: day, twilight } = raynSkyState(snapshot);
     const snow = theme === 'snow';
@@ -306,58 +356,15 @@ function skyWash(snapshot, { detailMode = false, portrait = false } = {}) {
     // A short arc beside the central reading. The compact layout scrolls
     // so its light stays anchored to the safe area of the header.
     const arc = smooth01(elevation / 44);
-    const sx = portrait ? (88 + 1.8 * east).toFixed(2) + '%' : stagePosition(22.5 + 2.65 * east, 16 / 9);
+    const position = detailMode && !portrait ? stagePosition : (n) => Number(n.toFixed(2)) + '%';
+    const sx = portrait ? (88 + 1.8 * east).toFixed(2) + '%' : position(22.5 + 2.65 * east, 16 / 9);
     const sy = portrait
         ? 'calc(env(safe-area-inset-top,0px) + ' + (112 - 10 * arc).toFixed(1) + 'px + min(5vw,32px))'
-        : stagePosition(25 - 7 * arc);
+        : 'max(122px,' + position(25 - 7 * arc) + ')';
     const at = sx + ' ' + sy;
-    const radius = (h) => (portrait ? h + 'vmin' : stageLength(h));
+    const radius = (h) => h + 'vmin';
     const beam = (1 - cloud) * (1 - mist);
-    const tint = Math.max(twilight, 0.65 * mist, cloud);
-    const shade = 0.55 + 0.45 * Math.max(day, twilight);
-    const mask = portrait
-        ? 'max(42vw,174px) 312px at 50% calc(env(safe-area-inset-top,0px) + 150px)'
-        : stageLength(43 + 14 * tint) + ' ' + stageLength(52) + ' at 50% ' + stagePosition(19);
-    const top = portrait ? 'calc(env(safe-area-inset-top,0px) + 54px)' : stagePosition(10.5);
-    const edge = portrait ? 'calc(env(safe-area-inset-top,0px) + 106px)' : stagePosition(18);
-    const taper = portrait ? 'calc(env(safe-area-inset-top,0px) + 95px)' : stagePosition(16);
-    const lower = (n) => (portrait ? n + '%' : stagePosition(n));
-    const layers = [
-        'linear-gradient(180deg,rgba(6,23,50,.615),rgba(5,23,50,.585) ' +
-            top +
-            ',rgba(5,23,50,.045) ' +
-            taper +
-            ',transparent ' +
-            edge +
-            ',transparent ' +
-            lower(35) +
-            ',rgba(6,34,64,.14) ' +
-            lower(61) +
-            ',' +
-            paint([6, 24, 54], 0.53 + 0.13 * mist) +
-            ' ' +
-            lower(100) +
-            ')',
-        'radial-gradient(ellipse ' +
-            mask +
-            ',' +
-            paint([3, 30, 63], (0.49 + 0.15 * tint) * shade) +
-            ',' +
-            paint([4, 36, 75], (0.47 + 0.17 * tint) * shade) +
-            ' 39%,transparent 100%)'
-    ];
-    if (portrait) {
-        // The range is below the temperature, even in a landscape phone window.
-        const range = paint([8, 36, 66], (0.15 + 0.14 * tint) * shade);
-        const center = 'calc(env(safe-area-inset-top,0px) + 225px)';
-        layers.push(
-            'radial-gradient(ellipse 245px 94px at 50% ' + center + ',' + range + ' 40%,transparent 100%)'
-        );
-    }
-    if (detailMode) {
-        const backing = paint([4, 20, 40], 0.28 + 0.34 * Math.max(day, twilight));
-        layers.unshift('linear-gradient(' + backing + ',' + backing + ')');
-    }
+    const layers = skyShading({ detailMode, portrait, day, twilight, cloud, mist, position });
     const texture = cloudSheet(cover, mist, day, rain, snow);
     if (texture) layers.push(texture);
     const stars = smooth01((-elevation - 6) / 9) * smooth01(1 - cover / 0.4) * (1 - mist);

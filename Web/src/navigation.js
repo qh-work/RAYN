@@ -1,6 +1,6 @@
 // Tab order stays native. Only the large-screen arrow keys use geometry.
 const arrows = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
-const focusables = 'button:not(:disabled),a[href],input:not(:disabled),[tabindex="0"]';
+const focusables = 'button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),[tabindex="0"]';
 
 export function nextControl(origin, controls, key) {
     const a = origin.getBoundingClientRect();

@@ -1,5 +1,6 @@
-// Open-Meteo adapters. All public times are Unix seconds. Temperature is °C,
-// speeds km/h, visibility km, precipitation mm and snowfall cm.
+// Open-Meteo adapters. All public times are Unix seconds. Temperatures are °C,
+// speeds km/h, visibility km, precipitation mm, snowfall cm, humidity % and
+// mean sea-level pressure hPa.
 const HOUR = 3600;
 const DAY = 24 * HOUR;
 const forecastURL = 'https://api.open-meteo.com/v1/forecast';
@@ -94,7 +95,7 @@ const forecastFields = {
     precipitation_unit: 'mm',
     current:
         'temperature_2m,relative_humidity_2m,apparent_temperature,dew_point_2m,is_day,precipitation,rain,snowfall,weather_code,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,uv_index',
-    hourly: 'temperature_2m,apparent_temperature,precipitation_probability,precipitation,snowfall,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,uv_index,is_day',
+    hourly: 'temperature_2m,apparent_temperature,precipitation_probability,precipitation,snowfall,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,uv_index,is_day,relative_humidity_2m,pressure_msl,dew_point_2m',
     daily: 'temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,sunrise,sunset,moonrise,moonset,uv_index_max,daylight_duration'
 };
 
@@ -115,27 +116,52 @@ function conditions(row) {
     };
 }
 
-function hourlyForecast(table, observed) {
-    const series = rows(table);
-    const start = series.findIndex((row) => instant(row.time) && row.time > observed - HOUR);
-    validate(start >= 0 && series[start].time <= observed && series.length - start >= 24);
-    return series.slice(start, start + 48).map((row, i) => {
-        validate(row.time === series[start].time + i * HOUR);
-        const distance = optional(row.visibility, 0);
-        return {
-            ...conditions(row),
-            time: row.time,
-            apparentTemperature: required(row.apparent_temperature),
-            precipitationProbability: required(row.precipitation_probability, 0, 100),
-            snowfall: required(row.snowfall, 0),
-            windGust: optional(row.wind_gusts_10m, 0),
-            visibility: distance === null ? null : distance / 1000,
-            uvIndex: optional(row.uv_index, 0)
-        };
-    });
+function hourlyPoint(row) {
+    const distance = optional(row.visibility, 0);
+    const pressure = optional(row.pressure_msl);
+    return {
+        ...conditions(row),
+        time: row.time,
+        apparentTemperature: required(row.apparent_temperature),
+        precipitationProbability: required(row.precipitation_probability, 0, 100),
+        snowfall: required(row.snowfall, 0),
+        windGust: optional(row.wind_gusts_10m, 0),
+        visibility: distance === null ? null : distance / 1000,
+        uvIndex: optional(row.uv_index, 0),
+        relativeHumidity: optional(row.relative_humidity_2m, 0, 100),
+        pressure: pressure > 0 ? pressure : null,
+        dewPoint: optional(row.dew_point_2m)
+    };
 }
 
-function dailyForecast(table, observed, timeZone) {
+function hourlyForecast(table, observed) {
+    const series = rows(table);
+    const start = series.findIndex(
+        (row) => instant(row.time) && row.time > observed - HOUR && row.time <= observed
+    );
+    validate(start >= 0 && series.length - start >= 24);
+    const anchor = series[start].time;
+    // Preserve the rolling forecast's strict, contiguous window and the
+    // observed hour used to supply the current precipitation probability.
+    const hourly = series.slice(start, start + 48).map((row, i) => {
+        validate(row.time === anchor + i * HOUR);
+        return hourlyPoint(row);
+    });
+    // Day charts can also use earlier hours today and the rest of the
+    // response. A bad optional row leaves a gap at its actual instant.
+    const points = new Map(hourly.map((point) => [point.time, point]));
+    for (const row of series) {
+        if (!instant(row.time) || (row.time - anchor) % HOUR || points.has(row.time)) continue;
+        try {
+            points.set(row.time, hourlyPoint(row));
+        } catch {
+            // Incomplete measurements outside the required forecast window.
+        }
+    }
+    return { hourly, timeline: [...points.values()].sort((a, b) => a.time - b.time) };
+}
+
+function dailyForecast(table, observed, timeZone, timeline) {
     validate(typeof timeZone === 'string' && timeZone);
     const date = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric' });
     // A sortable civil-day key only. Never apply the current UTC offset to
@@ -161,7 +187,7 @@ function dailyForecast(table, observed, timeZone) {
     const today = dayKey(observed);
     const series = rows(table);
     validate(series.length >= 10);
-    return series.slice(0, 10).map((row, i) => {
+    const days = series.slice(0, 10).map((row, i) => {
         const low = required(row.temperature_2m_min);
         const daylightDuration = optional(row.daylight_duration, 0, DAY);
         // At the poles Open-Meteo also uses midnight / midnight+24h as
@@ -169,6 +195,7 @@ function dailyForecast(table, observed, timeZone) {
         const polar = daylightDuration === 0 || daylightDuration === DAY;
         return {
             date: midnight(row.time, today + i * DAY),
+            hours: [],
             low,
             high: required(row.temperature_2m_max, low),
             weatherCode: weatherCode(row.weather_code),
@@ -184,6 +211,13 @@ function dailyForecast(table, observed, timeZone) {
             daylightDuration
         };
     });
+    // Group by civil date in the provider's zone. An autumn clock change
+    // can put two distinct instants under the same local hour label.
+    for (const point of timeline) {
+        const index = (dayKey(point.time) - today) / DAY;
+        days[index]?.hours.push(point);
+    }
+    return days;
 }
 
 function currentConditions(row, today, hour) {
@@ -255,8 +289,8 @@ export async function fetchForecast(place, options = {}) {
     const fetchedAt = Date.now() / 1000;
     const updatedAt = instant(data.current?.time);
     validate(updatedAt);
-    const hourly = hourlyForecast(data.hourly, updatedAt);
-    const daily = dailyForecast(data.daily, updatedAt, data.timezone);
+    const { hourly, timeline } = hourlyForecast(data.hourly, updatedAt);
+    const daily = dailyForecast(data.daily, updatedAt, data.timezone, timeline);
     const current = currentConditions(data.current, daily[0], hourly[0]);
     const theme = weatherTheme(current);
     return {
@@ -292,12 +326,15 @@ const pollutants = {
     co: 'carbon_monoxide'
 };
 
+// Two spare hours keep a 24-slot chart available while a refresh is pending.
+const airHours = 26;
+
 export async function fetchAir(place, options = {}) {
     const fields = ['european_aqi', ...Object.values(pollutants)].join(',');
     const data = await weatherRequest(
         airURL,
         place,
-        { forecast_hours: 24, current: fields, hourly: fields },
+        { forecast_hours: airHours, current: fields, hourly: fields },
         options
     );
     const fetchedAt = Date.now() / 1000;
@@ -307,8 +344,9 @@ export async function fetchAir(place, options = {}) {
     const seen = new Set();
     const hourly = [];
     for (const row of rows(data.hourly)) {
+        if (!instant(row.time) || seen.has(row.time)) continue;
         const offset = row.time - updatedAt;
-        if (!instant(row.time) || offset < 0 || offset >= DAY || offset % HOUR || seen.has(row.time)) continue;
+        if (offset < 0 || offset >= airHours * HOUR || offset % HOUR) continue;
         seen.add(row.time);
         // A missing AQI needn't remove valid pollutant readings in this slot.
         const concentrations = {};

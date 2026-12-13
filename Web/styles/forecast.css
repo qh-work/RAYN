@@ -1,12 +1,10 @@
 .hourly,
 .daily,
-.day-detail,
 .conditions {
     flex: 1;
     min-height: 0;
 }
-.hourly,
-.day-detail {
+.hourly {
     display: flex;
     flex-direction: column;
 }
@@ -20,7 +18,6 @@
 .legend span,
 .day-row,
 .day-description,
-.day-actions,
 .condition-temp {
     display: flex;
     align-items: center;
@@ -224,8 +221,7 @@
     font-weight: 650;
 }
 .daily,
-.conditions,
-.selected-day {
+.conditions {
     display: grid;
     align-items: center;
     grid-template-columns: 1.72fr 1fr;
@@ -331,35 +327,6 @@
 }
 .day-overview .stat:nth-child(n + 3) .icon {
     color: var(--gold);
-}
-.day-detail {
-    justify-content: space-evenly;
-}
-.selected-day {
-    grid-template-columns: 1fr 1.45fr;
-}
-.selected-day .details-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.day-actions {
-    justify-content: space-between;
-    color: var(--muted);
-    font-size: 26px;
-    font-variant-numeric: tabular-nums;
-}
-.day-actions button:first-child .chevron {
-    transform: rotate(180deg);
-}
-.mini-phase {
-    border-top: 1px solid var(--line);
-    justify-content: flex-start;
-    gap: 32px;
-    padding-top: 33px;
-    grid-column: span 2;
-}
-.mini-phase .chevron {
-    margin-left: auto;
-    font-size: 26px;
 }
 .conditions {
     grid-template-columns: 1fr 1.65fr;
@@ -582,10 +549,6 @@
     .compact .daily .day-overview {
         display: none;
     }
-    .compact .day-actions {
-        font-size: 15px;
-        margin-top: 28px;
-    }
     .compact .day-overview > p {
         font-size: 20px;
     }
@@ -608,8 +571,7 @@
         grid-template-columns: 1fr 1fr;
         gap: 20px 10px;
     }
-    .compact .conditions,
-    .compact .selected-day {
+    .compact .conditions {
         display: flex;
         flex-direction: column;
         gap: 24px;
@@ -647,15 +609,5 @@
         padding: 20px 0 0;
         border: 0;
         border-top: 1px solid var(--line);
-    }
-    .compact .mini-phase {
-        gap: 18px;
-        padding: 18px 0 0;
-    }
-    .compact .mini-phase .moon-disk {
-        width: 52px;
-    }
-    .compact .mini-phase .chevron {
-        font-size: 19px;
     }
 }

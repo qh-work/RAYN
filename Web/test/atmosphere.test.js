@@ -22,6 +22,24 @@ test('direct sunlight and stars follow the sun and visibility', () => {
     }
 });
 
+test('home sunlight stays beside the reading and below the controls as the viewport changes', () => {
+    const day = { current: clear, altitude: 60, azimuth: 180 };
+    const stage = /calc\(50% [+-] min\(/;
+    const landscape = skyWash(day);
+    assert.doesNotMatch(landscape, stage);
+    assert.match(skyWash(day, { detailMode: true }), stage);
+    const anchor = /circle at ([\d.]+)% max\(([\d.]+)px,([\d.]+)%\)/;
+    for (const scene of [day, { ...day, altitude: 1, azimuth: 90 }, { ...day, altitude: 1, azimuth: 270 }]) {
+        const match = skyWash(scene).match(anchor);
+        assert.ok(match);
+        const [x, clearance, y] = match.slice(1).map(Number);
+        assert.ok(x > 15 && x < 30);
+        assert.ok(clearance > 100 && y >= 16 && y <= 26);
+    }
+    const compact = skyWash(day, { portrait: true });
+    assert.match(compact, /circle at 8[\d.]+% calc\(env\(safe-area-inset-top/);
+});
+
 test('the sky stays deterministic without a canvas and uses the local solar bearing at twilight', () => {
     const dawn = { current: clear, altitude: 1, azimuth: 90 };
     assert.notEqual(skyWash(dawn), skyWash({ ...dawn, azimuth: 270 }));

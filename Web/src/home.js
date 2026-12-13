@@ -129,17 +129,20 @@ function weatherHeadline(ctx) {
             : c.windGust >= 60
               ? `阵风可达 ${f.velocity(c.windGust)}，外出请留意。`
               : '';
-    const title = alert
-        ? escape(alert.title)
-        : alertLink
-          ? '美国国家气象局预警暂时无法更新'
-          : danger ||
-            trend(
-                c,
-                hours.filter((h) => h.time > now),
-                now,
-                f
-            );
+    const title =
+        alertState === 'failed'
+            ? alert
+                ? '上次预警暂未核实，请查询最新信息'
+                : '美国国家气象局预警暂时无法更新'
+            : alert
+              ? escape(alert.title)
+              : danger ||
+                trend(
+                    c,
+                    hours.filter((h) => h.time > now),
+                    now,
+                    f
+                );
     const action = alertLink ? 'alerts' : danger ? 'conditions' : 'hourly';
     return { action, title };
 }
@@ -175,7 +178,13 @@ function hourStrip(ctx) {
               : name + ' (' + f.unit + ')';
     const normal = action === 'hourly';
     const headline = normal && metric !== 'temperature' ? desc : title;
-    const titleCompact = normal ? '天气状况' : action === 'alerts' ? '官方预警' : '天气提醒';
+    const titleCompact = normal
+        ? '天气状况'
+        : action === 'alerts'
+          ? ctx.alertState === 'failed'
+              ? '预警待核实'
+              : '官方预警'
+          : '天气提醒';
     const picker = modes
         .map(
             ([id, label, graphic]) => `<button data-go="hour-metric" data-key="${id}"
@@ -256,7 +265,7 @@ function nextDays({ days, d, f, now }) {
     </section>`;
 }
 
-function mapCard(ctx) {
+export function mapCard(ctx) {
     if (ctx.drawAtlas) {
         try {
             return ctx.drawAtlas(ctx);

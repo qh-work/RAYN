@@ -4,6 +4,16 @@ const palette = [10, 30, 50, 70, 90, 110].map((x) => airBand(x).color);
 const grade = (n) => airBand(n).label;
 const valid = (n) => Number.isFinite(n) && n >= 0;
 const unit = 'μg/m³';
+const hour = 3600;
+
+// Advance the provider's absolute grid, including empty hours. The app uses
+// the same start to keep the selected instant in view when the chart rolls.
+export function airStart(quality, now) {
+    const anchor = quality?.updatedAt ?? quality?.hourly?.[0]?.time;
+    if (!valid(anchor)) return null;
+    if (!valid(now) || now < anchor) return anchor;
+    return anchor + Math.floor((now - anchor) / hour) * hour;
+}
 
 // When clocks move back, two consecutive observations can have the same
 // local time. Include the UTC offset only on those ambiguous readings.
@@ -23,7 +33,7 @@ function localTimes(slots, zone, time) {
 
 // Render the air page. All dates are seconds since 1970. The shell owns focus,
 // data-go navigation and the footer's CAMS ENSEMBLE / Open-Meteo attribution.
-export function air(d, selected, metric, time) {
+export function air(d, selected, metric, time, now) {
     const a = d?.airQuality;
     if (!valid(a?.europeanAQI)) return '<div class="air-empty" role="status">当前无法获得空气质量数据。</div>';
     const columns = [
@@ -48,9 +58,9 @@ export function air(d, selected, metric, time) {
 
     // A missing timestamp creates a hole, not a one-hour shift of all later values.
     const source = Array.isArray(a.hourly) ? a.hourly : [];
-    const start = a.updatedAt ?? source[0]?.time;
-    const slots = Array.from({ length: 24 }, (_, i) => {
-        const t = start + 3600 * i,
+    const start = airStart(a, now);
+    const slots = Array.from({ length: start === null ? 0 : 24 }, (_, i) => {
+        const t = start + hour * i,
             item = source.find((p) => p?.time === t);
         return { time: t, point: item };
     });

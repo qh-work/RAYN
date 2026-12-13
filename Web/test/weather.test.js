@@ -33,7 +33,7 @@ function series(n, interval, first, columns) {
     };
 }
 
-function forecast(first = start, timezone = 'Asia/Shanghai') {
+function forecast(first = start, timezone = 'Asia/Shanghai', hours = 60) {
     const measurements = {
         temperature_2m: -2.3,
         apparent_temperature: -5,
@@ -61,7 +61,7 @@ function forecast(first = start, timezone = 'Asia/Shanghai') {
             cloud_cover_mid: 43,
             cloud_cover_high: 19
         },
-        hourly: series(60, HOUR, first, { ...measurements, precipitation_probability: 80 }),
+        hourly: series(hours, HOUR, first, { ...measurements, precipitation_probability: 80 }),
         daily: series(10, DAY, first, {
             temperature_2m_min: -3,
             temperature_2m_max: 6.7,
@@ -132,6 +132,93 @@ test('forecast uses the provider clock, preserves units and exposes the native s
     assert.equal(snapshot.hourly[1].uvIndex, null);
     assert.equal(snapshot.daily.length, 10);
     assert.equal(snapshot.daily[0].date, start);
+    assert.deepEqual(
+        snapshot.daily.map((day) => day.hours.length),
+        [24, 24, 12, 0, 0, 0, 0, 0, 0, 0]
+    );
+    assert.equal(snapshot.daily[0].hours[0].precipitationProbability, 15);
+    assert.equal(snapshot.daily[0].hours[2].visibility, null);
+    assert.equal(snapshot.hourly[0].relativeHumidity, null);
+    assert.equal(snapshot.hourly[0].pressure, null);
+    assert.equal(snapshot.hourly[0].dewPoint, null);
+});
+
+test('one forecast request supplies all ten civil days and the original rolling 48 hours', async () => {
+    const data = forecast(start, 'Asia/Shanghai', 240);
+    data.current.time = start + 23 * HOUR + 45 * 60;
+    const table = data.hourly;
+    table.relative_humidity_2m = table.time.map((_, i) => i % 101);
+    table.pressure_msl = table.time.map((_, i) => 1000 + i / 10);
+    table.dew_point_2m = table.time.map((_, i) => ((i % 48) - 24) / 3);
+    let requests = 0;
+    const snapshot = await fetchForecast(
+        place,
+        serves(data, (url) => {
+            requests++;
+            const variables = url.searchParams.get('hourly').split(',');
+            for (const key of ['relative_humidity_2m', 'pressure_msl', 'dew_point_2m'])
+                assert.ok(variables.includes(key));
+        })
+    );
+    assert.equal(requests, 1);
+    assert.equal(snapshot.hourly.length, 48);
+    assert.equal(snapshot.hourly[0].time, start + 23 * HOUR);
+    assert.equal(snapshot.hourly[1].time, start + DAY);
+    assert.deepEqual(
+        snapshot.daily.map((day) => day.hours.length),
+        Array(10).fill(24)
+    );
+    const hours = snapshot.daily.flatMap((day) => day.hours);
+    assert.deepEqual(
+        hours.map((h) => h.time),
+        table.time
+    );
+    assert.deepEqual(hours.slice(23, 71), snapshot.hourly);
+    assert.equal(hours[0].relativeHumidity, 0);
+    assert.equal(hours[0].dewPoint, -8);
+    assert.equal(hours[24].dewPoint, 0);
+    assert.equal(hours.at(-1).pressure, 1023.9);
+    assert.equal(snapshot.current.pressure, 1003);
+    assert.equal(snapshot.current.relativeHumidity, 91);
+});
+
+test('bad optional chart hours leave gaps and missing channels never shift another metric', async () => {
+    const data = forecast(start, 'Asia/Shanghai', 120);
+    data.current.time = start + 9 * HOUR + 30 * 60;
+    const table = data.hourly;
+    table.relative_humidity_2m = table.time.map((_, i) => i % 100);
+    table.pressure_msl = table.time.map(() => 1012);
+    table.dew_point_2m = table.time.slice(1).map(() => -4);
+    table.temperature_2m[2] = null;
+    table.time[3] = null;
+    table.pressure_msl[9] = 0;
+    table.relative_humidity_2m[10] = 105;
+    table.pressure_msl[11] = { toString: null };
+    table.relative_humidity_2m[72] = null;
+    table.apparent_temperature[73] = null;
+    table.time[74] = table.time[72];
+    table.time[75] += 123;
+    table.time[76] = null;
+    table.is_day[77] = 2;
+    table.pressure_msl[78] = -1;
+    const { current, hourly, daily } = await fetchForecast(place, serves(data));
+    assert.equal(current.dewPoint, -3);
+    assert.equal(hourly[0].dewPoint, null);
+    assert.equal(hourly[0].pressure, null);
+    assert.equal(hourly[1].relativeHumidity, null);
+    assert.equal(hourly[2].relativeHumidity, 11);
+    assert.equal(hourly[2].pressure, null);
+    assert.equal(daily[0].hours[2].time, start + 4 * HOUR);
+    const day = daily[3].hours;
+    assert.equal(day.length, 19);
+    assert.equal(day[0].time, start + 72 * HOUR);
+    assert.equal(day[0].relativeHumidity, null);
+    assert.equal(day[1].time, start + 78 * HOUR);
+    assert.equal(day[1].relativeHumidity, 78);
+    assert.equal(day[1].pressure, null);
+    assert.equal(day[2].pressure, 1012);
+    assert.equal(day[2].dewPoint, null);
+    assert.equal(daily[4].hours.length, 24);
 });
 
 test('fixed grid over DST keeps local midnights and both New York 01:00 instants', async () => {
@@ -149,6 +236,10 @@ test('fixed grid over DST keeps local midnights and both New York 01:00 instants
         assert.equal(snapshot.daily[0].date, epoch);
         assert.equal(snapshot.daily[1].date, epoch + hours * HOUR);
         assert.equal(snapshot.daily[2].date, epoch + hours * HOUR + DAY);
+        assert.equal(snapshot.daily[0].hours.length, hours);
+        assert.equal(snapshot.daily[0].hours.at(-1).time, epoch + (hours - 1) * HOUR);
+        assert.equal(snapshot.daily[1].hours[0].time, epoch + hours * HOUR);
+        assert.deepEqual(snapshot.daily[0].hours.slice(1, 3), snapshot.hourly.slice(0, 2));
         assert.equal(snapshot.hourly[0].time, epoch + HOUR);
         assert.equal(snapshot.hourly[1].time, epoch + 2 * HOUR);
         if (hours === 25) {
@@ -156,6 +247,39 @@ test('fixed grid over DST keeps local midnights and both New York 01:00 instants
             assert.equal(hour.format(1000 * snapshot.hourly[0].time), hour.format(1000 * snapshot.hourly[1].time));
         }
     }
+});
+
+test('the final day uses its own local date across DST, ignoring the next day', async () => {
+    for (const [first, length] of [
+        ['2026-02-27T05:00:00Z', 23],
+        ['2026-10-23T04:00:00Z', 25]
+    ]) {
+        const epoch = Date.parse(first) / 1000;
+        const data = forecast(epoch, 'America/New_York', 242);
+        const { daily } = await fetchForecast(place, serves(data));
+        const last = daily.at(-1);
+        assert.equal(last.hours.length, length);
+        assert.equal(last.hours.at(-1).time, last.date + (length - 1) * HOUR);
+    }
+});
+
+test('hour grids may start at half past local midnight and cross a 30-minute clock change', async () => {
+    const india = Date.parse('2026-01-01T00:00:00+05:30') / 1000;
+    const data = forecast(india, 'Asia/Kolkata');
+    data.current.time = india + 15 * 60;
+    data.hourly.time = data.hourly.time.map((time) => time - HOUR / 2);
+    const { hourly, daily } = await fetchForecast(place, serves(data));
+    assert.equal(hourly[0].time, india - HOUR / 2);
+    assert.equal(daily[0].hours.length, 24);
+    assert.equal(daily[0].hours[0].time, india + HOUR / 2);
+    assert.equal(daily[0].hours.at(-1).time, india + DAY - HOUR / 2);
+    assert.equal(daily[1].hours[0].time, india + DAY + HOUR / 2);
+
+    const island = Date.parse('2026-10-04T00:00:00+10:30') / 1000;
+    const snapshot = await fetchForecast(place, serves(forecast(island, 'Australia/Lord_Howe')));
+    const tomorrow = snapshot.daily[1];
+    assert.equal(tomorrow.date, island + 23.5 * HOUR);
+    assert.equal(tomorrow.hours[0].time, tomorrow.date + HOUR / 2);
 });
 
 test('the native sky vocabulary distinguishes frozen precipitation, low visibility and measured rain', async () => {
@@ -209,10 +333,19 @@ test('no fabricated zeroes, shifted columns, duplicate hours or invented days', 
             data.current.relative_humidity_2m = 110;
         },
         (data) => {
+            data.current.dew_point_2m = null;
+        },
+        (data) => {
+            data.current.pressure_msl = 0;
+        },
+        (data) => {
             data.current.is_day = 2;
         },
         (data) => {
             data.hourly.precipitation.pop();
+        },
+        (data) => {
+            data.hourly.temperature_2m[42] = null;
         },
         (data) => {
             data.hourly.time[2] = data.hourly.time[1];
@@ -261,7 +394,7 @@ test('air quality keeps six independent channels, valid zeroes, missing slots an
         place,
         serves({ current, hourly }, (url) => {
             assert.equal(url.hostname, 'air-quality-api.open-meteo.com');
-            assert.equal(url.searchParams.get('forecast_hours'), '24');
+            assert.equal(url.searchParams.get('forecast_hours'), '26');
             assert.equal(url.searchParams.get('current'), url.searchParams.get('hourly'));
             assert.equal(url.searchParams.get('hourly').split(',').length, 7);
         })
@@ -270,7 +403,7 @@ test('air quality keeps six independent channels, valid zeroes, missing slots an
     assert.equal(air.carbonMonoxide, 234);
     assert.deepEqual(
         air.hourly.map((point) => point.time),
-        [start, start + HOUR, start + 3 * HOUR]
+        [start, start + HOUR, start + 3 * HOUR, start + DAY]
     );
     assert.deepEqual(air.hourly[0].concentrations, { pm25: 3, pm10: 4, o3: 5, no2: 6, so2: 0, co: 234 });
     assert.equal(air.hourly[1].value, null);
@@ -286,6 +419,20 @@ test('air quality keeps six independent channels, valid zeroes, missing slots an
     await assert.rejects(fetchAir(place, serves({ current })));
     current.european_aqi = null;
     await assert.rejects(fetchAir(place, serves({ current })));
+});
+
+test('air quality retains exactly two spare hours for a rolling 24-hour forecast', async () => {
+    const anchor = start + HOUR / 2;
+    const current = { time: anchor, european_aqi: 30 };
+    const hourly = series(28, HOUR, anchor - HOUR, { european_aqi: 30, pm2_5: 16 });
+    hourly.european_aqi[26] = 0;
+    hourly.pm2_5[26] = null;
+    const air = await fetchAir(place, serves({ current, hourly }));
+    assert.equal(air.hourly.length, 26);
+    assert.equal(air.hourly[0].time, anchor);
+    assert.equal(air.hourly.at(-1).time, anchor + 25 * HOUR);
+    assert.equal(air.hourly.at(-1).value, 0);
+    assert.equal(air.hourly.at(-1).concentrations.pm25, null);
 });
 
 test('marine allows a calm sea and negative sea level but never substitutes future or stale waves', async () => {

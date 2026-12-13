@@ -1,4 +1,4 @@
-import { airBand, bearing, clamp, number, percent, valid } from './format.js';
+import { airBand, bearing, clamp, number, percent, scaled, valid } from './format.js';
 import { drop, icon, sunrise, tabIcons, wind } from './icons.js';
 
 const particles = icon(
@@ -55,7 +55,7 @@ export function uvBand(uvi) {
 function uvCard({ d, days }) {
     const n = d.current.uvIndex;
     const maximum = days[0]?.uvIndex;
-    return `<button class="glass uv-link" data-go="conditions" data-key="uv">
+    return `<button class="glass uv-link" data-go="day" data-key="uv">
         ${heading(tabIcons.home, '紫外线指数')}
         ${value(number(n))}
         <span class="measure-label">${uvBand(n)}</span>
@@ -73,7 +73,7 @@ export function dayArc(day, end, now) {
     )
         return '';
     const { date, sunrise: rise, sunset: set } = day;
-    const x = (t) => (200 * (t - date)) / (end - date);
+    const x = (t) => 7 + (186 * (t - date)) / (end - date);
     const y = (t) =>
         t < rise
             ? 34 + 25 * Math.cos(((Math.PI / 2) * (t - date)) / (rise - date))
@@ -149,7 +149,7 @@ const compass = (direction) => `<svg class="wind-dial" viewBox="0 0 120 120" ari
 function windCard({ d, f }) {
     const c = d.current;
     const label = valid(c.windDirection) ? bearing(c.windDirection) + '风' : '风向不详';
-    return `<button class="glass wind-link" data-go="conditions" data-key="wind">
+    return `<button class="glass wind-link" data-go="day" data-key="wind">
         ${heading(wind, '风')}
         <span class="wind-rose">${compass(c.windDirection)}<strong>${f.speed(c.windSpeed)}</strong><small>${f.speedUnit}</small></span>
         ${note(label + (valid(c.windGust) ? ' · 阵风 ' + f.velocity(c.windGust) : ''))}
@@ -161,10 +161,59 @@ function withUnit(text) {
     return value(unit ? `${n}<small>${unit}</small>` : n);
 }
 
-function measurement(symbol, title, key, display, caption, detail = '') {
-    return `<button class="glass reading-card ${key}-link" data-go="conditions" data-key="${key}">
+// Each mark represents one forecast hour. The large value above is the
+// observation and is deliberately not connected to the forecast line.
+const previews = {
+    feels: ['apparentTemperature', 4, '#ffdb97'],
+    humidity: ['relativeHumidity', 12, '#9ce9ff'],
+    visibility: ['visibility', 3, '#b1e1fb'],
+    pressure: ['pressure', 5, '#c3ceff']
+};
+export function miniature(hours, key) {
+    const rules = previews[key];
+    if (!rules || !hours?.length) return '';
+    const [field, span, tint] = rules;
+    const start = hours[0].time;
+    if (!valid(start)) return '';
+    const values = Array(24).fill(null);
+    for (const point of hours) {
+        const i = (point.time - start) / 3600;
+        if (Number.isInteger(i) && i >= 0 && i < 24 && valid(point[field])) values[i] = point[field];
+    }
+    const samples = values.filter(valid);
+    if (samples.length < 2) return '';
+    const scale = scaled(samples, span);
+    const x = (i) => (1 + (i * 198) / 23).toFixed(1);
+    const y = (v) => (31 - 27 * scale(v)).toFixed(1);
+    const paths = [];
+    for (let i = 0; i < values.length; i++) {
+        if (!valid(values[i])) continue;
+        const first = i;
+        let path = `M${x(i)} ${y(values[i])}`;
+        while (valid(values[i + 1])) {
+            ++i;
+            path += `L${x(i)} ${y(values[i])}`;
+        }
+        if (first === i) continue;
+        paths.push(`<path d="${path}V40H${x(first)}Z" fill="url(#mini-${key})"/>
+            <path d="${path}" fill="none" vector-effect="non-scaling-stroke" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>`);
+    }
+    if (!paths.length) return '';
+    return `<svg class="reading-trend" viewBox="0 0 200 40" preserveAspectRatio="none" style="color:${tint}" role="img" aria-label="未来 24 小时预报趋势">
+        <title>未来 24 小时预报趋势</title>
+        <defs><linearGradient id="mini-${key}" x2="0" y2="1">
+            <stop stop-color="currentColor" stop-opacity=".22"/>
+            <stop offset="1" stop-color="currentColor" stop-opacity="0"/>
+        </linearGradient></defs>
+        ${paths.join('')}
+    </svg>`;
+}
+
+function measurement(symbol, title, key, display, caption, detail = '', hours) {
+    return `<button class="glass reading-card ${key}-link" data-go="day" data-key="${key}">
         ${heading(symbol, title)}${display}
         ${detail ? `<span class="measure-label">${detail}</span>` : ''}
+        ${miniature(hours, key)}
         ${note(caption)}
     </button>`;
 }
@@ -173,7 +222,8 @@ export function readings(ctx) {
     const {
         d: { current: c },
         f,
-        days
+        days,
+        hours
     } = ctx;
     const today = days[0];
     const chance = today?.precipitationProbability;
@@ -199,8 +249,16 @@ export function readings(ctx) {
             valid(chance) ? '降水概率 ' + percent(chance) : '暂无预报',
             '今日预计'
         ) +
-        measurement(thermometer, '体感温度', 'feels', value(f.degree(c.feelsLike)), relative) +
-        measurement(drop, '湿度', 'humidity', value(percent(c.relativeHumidity)), '露点 ' + f.degree(c.dewPoint)) +
+        measurement(thermometer, '体感温度', 'feels', value(f.degree(c.feelsLike)), relative, '', hours) +
+        measurement(
+            drop,
+            '湿度',
+            'humidity',
+            value(percent(c.relativeHumidity)),
+            '露点 ' + f.degree(c.dewPoint),
+            '',
+            hours
+        ) +
         measurement(
             eye,
             '能见度',
@@ -212,8 +270,10 @@ export function readings(ctx) {
                     : c.visibility < 5
                       ? '能见度较低'
                       : '水平能见度'
-                : '暂无数据'
+                : '暂无数据',
+            '',
+            hours
         ) +
-        measurement(gauge, '气压', 'pressure', withUnit(f.pressure(c.pressure)), '海平面气压')
+        measurement(gauge, '气压', 'pressure', withUnit(f.pressure(c.pressure)), '海平面气压', '', hours)
     );
 }

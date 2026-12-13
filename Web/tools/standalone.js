@@ -33,7 +33,8 @@ if (snapshot && (!snapshot.cities?.shanghai || !snapshot.radar?.frames?.length))
 const seed = snapshot ? 'window.__RAYN_REVIEW__=' + JSON.stringify(snapshot).replaceAll('<', '\\u003c') + ';' : '';
 const destination = resolve(root, 'dist', snapshot ? 'RAYN-Preview.html' : 'RAYN.html');
 const result = html
-    .replace(/<link rel="stylesheet"[^>]*>\s*/g, '')
+    // Installation metadata only applies to a website with a stable origin.
+    .replace(/<link rel="(?:stylesheet|manifest|apple-touch-icon)"[^>]*>\s*/g, '')
     .replace('./assets/icon.svg', 'data:image/svg+xml;base64,' + Buffer.from(icon).toString('base64'))
     .replace('</head>', () => `<style>${css.outputFiles[0].text}</style>\n</head>`)
     .replace(
@@ -48,6 +49,8 @@ const result = html
 if (
     result.includes('type="module"') ||
     result.includes('<link rel="stylesheet"') ||
+    result.includes('rel="manifest"') ||
+    result.includes('rel="apple-touch-icon"') ||
     !result.includes('<script>') ||
     !result.includes('<style>')
 ) {

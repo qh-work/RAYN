@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { home, homeSlots, rangeBar, temperatureTint, trend } from '../src/home.js';
 import { makeFormat, scaled } from '../src/format.js';
+import { miniature } from '../src/instruments.js';
 
 const f = makeFormat('Asia/Shanghai');
 const now = Date.parse('2026-12-13T16:12:00Z') / 1000;
@@ -103,6 +104,24 @@ test('the current scene prioritizes weather, alerts and AQ over astronomy', () =
     const view = home({ now, d, f, days, hours });
     assert.equal((view.match(/class="outlook-row"/g) || []).length, 10);
     assert.match(view, /重要预警/);
+    const stale = home({ now, d, f, days, hours, alertState: 'failed' });
+    assert.doesNotMatch(stale, /重要预警/);
+    assert.match(stale, /上次预警暂未核实/);
+    assert.match(stale, /预警待核实/);
     assert.match(view, /欧洲 AQI/);
     assert.doesNotMatch(view, /moon-|月相|home-dial|NaN|undefined/);
+});
+
+test('home mini charts use true hourly slots and break each line at missing observations', () => {
+    const points = schedule(Array.from({ length: 24 }, (_, i) => ({ relativeHumidity: 50 + i })));
+    const svg = miniature(points, 'humidity');
+    assert.match(svg, /未来 24 小时预报趋势/);
+    assert.equal((svg.match(/vector-effect/g) || []).length, 1);
+    points[5].relativeHumidity = null;
+    points.splice(13, 1);
+    const sparse = miniature(points, 'humidity');
+    assert.equal((sparse.match(/vector-effect/g) || []).length, 3);
+    assert.doesNotMatch(sparse, /NaN|Infinity|undefined/);
+    assert.equal(miniature(points, 'pressure'), '');
+    assert.equal(miniature(points.slice(0, 1), 'humidity'), '');
 });

@@ -1,11 +1,11 @@
 import { fetchForecast, fetchAir, fetchMarine } from './weather.js';
 import { fetchAlerts } from './alerts.js';
 import { samePlace } from './preferences.js';
+import { fresh } from './snapshot.js';
 
 // Short-lived, per-tab city forecasts. Never cache a device fix, an alert
 // or a supplement. Cache keys are exact, including the weather grid point.
 const cacheKey = (place) => JSON.stringify([place.id, place.latitude, place.longitude, place.timezoneIdentifier]);
-const cacheLifetime = 2 * 3600;
 const methods = { forecast: fetchForecast, air: fetchAir, alerts: fetchAlerts, marine: fetchMarine };
 
 // One generation per city and one cancellable task per data source. A slow
@@ -17,6 +17,7 @@ export class WeatherSession {
         this.providers = providers;
         this.now = now;
         this.jobs = new Map();
+        this.afterFailure = new Set();
         this.recent = new Map();
         this.last = {};
         this.extra = {};
@@ -27,6 +28,7 @@ export class WeatherSession {
         ++this.generation;
         for (const controller of this.jobs.values()) controller.abort();
         this.jobs.clear();
+        this.afterFailure.clear();
     }
     select(place) {
         if (this.place && this.place.id === place.id && samePlace(this.place, place) && this.d) {
@@ -50,8 +52,7 @@ export class WeatherSession {
         }
         const now = this.now();
         for (const [key, value] of this.recent) {
-            const age = now - value.updatedAt;
-            if (age < -300 || age > cacheLifetime) this.recent.delete(key);
+            if (!fresh(value, now)) this.recent.delete(key);
         }
         const cached = place.id !== 'device' && this.recent.get(cacheKey(place));
         if (cached) this.d = { ...cached, location: place };
@@ -65,14 +66,24 @@ export class WeatherSession {
             ['air', 1800],
             ['alerts', 600]
         ]) {
-            const wait = this[this.statusKey(key)] === 'failed' ? 120 : interval;
-            if (force || this.now() - (this.last[key] ?? -Infinity) >= wait) void this.fetch(key);
+            const status = this[this.statusKey(key)];
+            const observation = key === 'forecast' ? this.d : key === 'air' ? this.extra.airQuality : null;
+            const now = this.now();
+            const expired = status === 'ready' && observation && !fresh(observation, now);
+            const elapsed = now - (this.last[key] ?? -Infinity);
+            const wait = status === 'failed' ? 120 : interval;
+            if (force && this.jobs.has(key)) this.afterFailure.add(key);
+            if (force || expired || elapsed < 0 || elapsed >= wait) void this.fetch(key);
         }
     }
-    marine() {
+    marine(reconnected = false) {
         const wait = this.marineState === 'failed' ? 120 : 1800;
-        if (!this.sample && this.place && this.d && this.now() - (this.last.marine ?? -Infinity) >= wait)
-            void this.fetch('marine');
+        if (this.sample || !this.place || !this.d) return;
+        if (reconnected && this.jobs.has('marine')) this.afterFailure.add('marine');
+        const retry = reconnected && this.marineState === 'failed';
+        const expired = this.marineState === 'ready' && !fresh(this.extra.marine, this.now());
+        const elapsed = this.now() - (this.last.marine ?? -Infinity);
+        if (retry || expired || elapsed < 0 || elapsed >= wait) void this.fetch('marine');
     }
     statusKey(key) {
         return key === 'alerts' ? 'alertState' : key + 'State';
@@ -89,8 +100,8 @@ export class WeatherSession {
             const response = await this.providers[key](this.place, { signal: controller.signal });
             if (generation !== this.generation) return;
             if (key !== 'alerts' && response) {
-                const age = response.fetchedAt - response.updatedAt;
-                if (!Number.isFinite(age) || age > 7200 || age < -300) throw new Error('无效的观测时间');
+                if (!fresh(response, response.fetchedAt) || !fresh(response, this.now()))
+                    throw new Error('无效的观测时间');
             }
             if (key === 'forecast') {
                 this.d = { ...response, ...this.extra };
@@ -120,7 +131,11 @@ export class WeatherSession {
             if (generation === this.generation) {
                 this.jobs.delete(key);
                 this.last[key] = this.now();
+                const retry = this.afterFailure.delete(key) && this[status] === 'failed';
                 this.changed(key);
+                // Connectivity can return before an outstanding offline request
+                // rejects. Coalesce any number of online events into one retry.
+                if (retry && generation === this.generation) void this.fetch(key);
             }
         }
     }

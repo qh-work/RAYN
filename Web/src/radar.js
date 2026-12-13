@@ -486,12 +486,25 @@ function renderShell(scene) {
 }
 
 export function closestFrame(frames, timestamp) {
+    if (!frames.length) return -1;
     let nearest = 0;
     for (let i = 1; i < frames.length; i++) {
         if (Math.abs(frames[i].timestamp - timestamp) < Math.abs(frames[nearest].timestamp - timestamp))
             nearest = i;
     }
     return nearest;
+}
+
+// Keep an explicit selection anchored to its original instant across WMS
+// resamplings. An untouched player follows the latest, even in reduced motion.
+// Only the bundled historical sample has no live observation window.
+export function radarWindow(frames, selectedTime = null, at = now()) {
+    const current =
+        at === null ? frames : frames.filter(({ timestamp }) => timestamp >= at - 7200 && timestamp <= at);
+    return {
+        frames: current,
+        index: selectedTime === null ? current.length - 1 : closestFrame(current, selectedTime)
+    };
 }
 
 // Decode away from the visible layer. The old image, time and selector stay
@@ -597,7 +610,7 @@ export function mountRadar(root, snapshot, options = {}) {
     const dot = find('.radar-dot'),
         target = find('.radar-target');
     const map = basemap(scene, place, region, sample);
-    let source = null,
+    let provider = null,
         frames = [],
         displayed = -1,
         requested = -1;
@@ -609,7 +622,7 @@ export function mountRadar(root, snapshot, options = {}) {
         refreshAt = 0,
         destroyed = false;
     let refocus = false,
-        retryTime = null,
+        selectedTime = null,
         renewing = false;
 
     function stop() {
@@ -671,7 +684,7 @@ export function mountRadar(root, snapshot, options = {}) {
         clearTimeout(playTimer);
         if (destroyed || !playing || job || frames.length < 2 || document.hidden) return;
         playTimer = setTimeout(
-            () => present((requested + 1) % frames.length),
+            () => select((requested + 1) % frames.length),
             requested === frames.length - 1 ? 1600 : 950
         );
     }
@@ -681,7 +694,7 @@ export function mountRadar(root, snapshot, options = {}) {
     function scheduleRefresh() {
         if (sample || destroyed || document.hidden) return;
         clearTimeout(refreshTimer);
-        const interval = source?.provider === 'rain' ? 600000 : 300000;
+        const interval = provider === 'rain' ? 600000 : 300000;
         refreshAt = Date.now() + interval;
         refreshTimer = setTimeout(() => load(), interval);
     }
@@ -694,10 +707,9 @@ export function mountRadar(root, snapshot, options = {}) {
         refocus = false;
     }
 
-    function fail(message, timestamp = null) {
+    function fail(message) {
         stop();
         playing = false;
-        retryTime = timestamp;
         requested = displayed;
         error.hidden = false;
         find('.radar-error p').textContent = message;
@@ -705,16 +717,17 @@ export function mountRadar(root, snapshot, options = {}) {
         restoreFocus(find('[data-radar=retry]'));
     }
 
-    async function present(index) {
-        if (destroyed || document.hidden || !frames[index]) return;
+    async function present() {
+        if (destroyed || document.hidden) return;
         const active = begin();
-        retryTime = null;
-        requested = index;
+        replaceFrames();
+        if (!frames.length) return load();
+        const index = requested;
         update();
         const frame = frames[index];
         try {
             if (index !== displayed) {
-                const image = await decodeFrame(frame, active, source.provider);
+                const image = await decodeFrame(frame, active, provider);
                 if (job !== active) return;
                 image.alt = place.name + ' ' + time(frame.timestamp) + ' 雷达反射率';
                 imageLayer.replaceChildren(image);
@@ -727,7 +740,7 @@ export function mountRadar(root, snapshot, options = {}) {
                         longitude,
                         blob: frame.blob,
                         timestamp: frame.timestamp,
-                        provider: source.provider
+                        provider
                     };
                 }
             }
@@ -737,12 +750,26 @@ export function mountRadar(root, snapshot, options = {}) {
             schedule();
         } catch {
             if (job !== active) return;
-            if (source.provider === 'noaa' && displayed < 0) return load(true);
-            fail('这帧雷达图暂时无法加载', frame.timestamp);
+            if (provider === 'noaa' && displayed < 0) return load(true);
+            fail('这帧雷达图暂时无法加载');
         }
     }
 
     function timeline() {
+        if (!frames.length) {
+            for (const selector of [
+                '.radar-title span',
+                '.radar-start',
+                '.radar-end',
+                '.radar-ticks',
+                '.radar-source',
+                '.radar-scale'
+            ])
+                find(selector).replaceChildren();
+            range.min = range.max = 0;
+            range.removeAttribute('aria-valuetext');
+            return;
+        }
         const start = frames[0].timestamp,
             end = frames.at(-1).timestamp;
         const minutes = Math.floor((end - start) / 60);
@@ -760,37 +787,45 @@ export function mountRadar(root, snapshot, options = {}) {
         );
     }
 
-    function install(result) {
+    // Revalidate the cached list before a tab restore or a catalog retry,
+    // even when the new request fails. Never replay an expired image.
+    function replaceFrames(incoming = frames) {
+        const current = radarWindow(incoming, selectedTime, sample ? null : now());
+        requested = current.index;
+        const nextFrames = current.frames;
+        if (incoming === frames && frames.length === nextFrames.length) return;
+        if (nextFrames.length < 2 && [previous, play, next, range].includes(document.activeElement))
+            refocus = true;
         const existing = frames[displayed];
-        const nextFrames = result.frames;
+        const matches = (a, b) => a && a.timestamp === b.timestamp && a.src === b.src;
         for (const old of frames) {
             if (!old.cached) continue;
-            const replacement = nextFrames.find((frame) => frame.src === old.src);
+            const replacement = nextFrames.find((frame) => matches(old, frame));
             if (replacement) {
                 replacement.cached = old.cached;
                 replacement.blob = old.blob;
             } else URL.revokeObjectURL(old.cached);
         }
-        source = result;
         frames = nextFrames;
-        displayed = frames.findIndex((frame) => frame.src === existing?.src);
+        displayed = frames.findIndex((frame) => matches(existing, frame));
         if (displayed < 0) imageLayer.replaceChildren();
         timeline();
-        renderSource(scene, source);
+    }
+
+    function install(result) {
+        replaceFrames(result.frames);
+        if (!frames.length) throw new Error('没有可用的雷达观测');
+        provider = result.provider;
+        renderSource(scene, result);
         scheduleRefresh();
-        // Retry the failed observation, even if a catalog refresh moved
-        // it to a different index. Keep the old image until that succeeds.
-        const retained = displayed >= 0 ? displayed : frames.length - 1;
-        present(retryTime === null ? retained : closestFrame(frames, retryTime));
+        present();
     }
 
     async function load(forceRain = false) {
         if (destroyed || document.hidden) return;
-        // A catalog renewal may interrupt an in-flight seek. Its timestamp
-        // remains meaningful when the source has dropped an older frame.
-        if (requested !== displayed && frames[requested]) retryTime = frames[requested].timestamp;
         scheduleRefresh();
         const active = begin(true);
+        replaceFrames();
         const preferNOAA = !sample && !forceRain && inMainlandUS(place);
         update();
         try {
@@ -808,14 +843,18 @@ export function mountRadar(root, snapshot, options = {}) {
         } catch {
             if (job !== active) return;
             if (preferNOAA) return load(true);
-            fail('雷达观测暂时不可用', retryTime);
+            fail('雷达观测暂时不可用');
         }
     }
 
-    function seek(index) {
+    function select(index) {
         if (!frames.length) return;
+        selectedTime = frames[Math.min(frames.length - 1, Math.max(0, index))].timestamp;
+        present();
+    }
+    function seek(index) {
         playing = false;
-        present(Math.min(frames.length - 1, Math.max(0, index)));
+        select(index);
     }
     function action(event) {
         const button = event.target.closest('button[data-radar]');
@@ -829,6 +868,7 @@ export function mountRadar(root, snapshot, options = {}) {
                 break;
             case 'play':
                 playing = !playing;
+                if (!playing) selectedTime ??= frames[requested]?.timestamp ?? null;
                 if (!error.hidden && playing) load();
                 else {
                     update();
@@ -870,7 +910,7 @@ export function mountRadar(root, snapshot, options = {}) {
         if (!frames.length || requested < 0 || (!sample && (!error.hidden || Date.now() >= refreshAt)))
             return load();
         if (!sample) refreshTimer = setTimeout(() => load(), refreshAt - Date.now());
-        present(requested);
+        present();
     }
     scene.addEventListener('click', action);
     range.addEventListener('keydown', move);

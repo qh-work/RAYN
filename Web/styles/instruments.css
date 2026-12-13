@@ -132,3 +132,29 @@
         font-size: 0.7em;
     }
 }
+
+.reading-trend {
+    flex: 1;
+    min-height: 0;
+    max-height: 2.7em;
+    width: 100%;
+    margin: auto 0;
+}
+@media (max-width: 999px) {
+    .air-link .aq-scale {
+        order: 2;
+        margin-top: auto;
+        margin-bottom: auto;
+    }
+    .air-link .measure-note {
+        order: 3;
+        margin-top: 0;
+    }
+}
+@media (max-width: 365px) {
+    .pressure-link .measure,
+    .visibility-link .measure,
+    .precipitation-link .measure {
+        font-size: 1.41em;
+    }
+}

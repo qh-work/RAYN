@@ -10,6 +10,8 @@ const types = {
     html: 'text/html; charset=utf-8',
     css: 'text/css; charset=utf-8',
     js: 'text/javascript; charset=utf-8',
+    webmanifest: 'application/manifest+json; charset=utf-8',
+    png: 'image/png',
     jpg: 'image/jpeg',
     svg: 'image/svg+xml',
     woff2: 'font/woff2',
@@ -23,7 +25,7 @@ const app = createServer(async (req, res) => {
         const pathname = req.url.split('?')[0];
         const name = pathname === '/' ? '/index.html' : pathname;
         if (
-            !/^\/(?:index\.html|styles\/[\w-]+\.css|src\/[\w-]+\.js|assets\/[\w-]+\.(?:jpg|svg|woff2|txt))$/.test(
+            !/^\/(?:index\.html|manifest\.webmanifest|styles\/[\w-]+\.css|src\/[\w-]+\.js|assets\/[\w-]+\.(?:jpg|png|svg|woff2|txt))$/.test(
                 name
             )
         ) {
@@ -45,4 +47,4 @@ const app = createServer(async (req, res) => {
         finish(404, 'Not found');
     }
 });
-app.listen(port, host, () => console.log(`RAYN · http://${host}:${port}/`));
+app.listen(port, host, () => console.log(`RAYN · http://${host}:${app.address().port}/`));

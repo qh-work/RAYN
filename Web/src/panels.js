@@ -2,6 +2,7 @@ import { escape, makeFormat } from './format.js';
 import { close, chevron, cond, icon, pin, star } from './icons.js';
 import { presets, samePlace } from './preferences.js';
 import { searchCities } from './weather.js';
+import { fresh } from './snapshot.js';
 
 const credit = (url, name) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${name}</a>`;
 const group = (title, key, value, options) =>
@@ -48,7 +49,7 @@ function about(sample) {
     const license = credit('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0');
     return `<article class="about">
         <h3>天气和空气质量</h3>
-        <p>天气、日出日落、月出月落及海况来自 ${om}。空气质量采用 CAMS ENSEMBLE 的欧洲 AQI 标准。预报与浓度来自模型，可能与当地监测站不同。数据按所选时区和单位处理，许可为 ${license}。</p>
+        <p>天气、日出日落、月出月落及海况来自 ${om}。空气质量由 Open-Meteo 提供，使用 CAMS ENSEMBLE 等数据，按欧洲 AQI 显示。预报与浓度来自模型，可能与当地监测站不同。数据按所选时区和单位处理，许可为 ${license}。</p>
         <p>${credit('https://open-meteo.com/en/docs/marine-weather-api', 'Open-Meteo 海况模型')}由 E.U. Copernicus Marine Service / Météo-France、ECMWF、NOAA/NCEP 和 DWD 提供。</p>
         <p>城市检索由 Open-Meteo 和 ${credit('https://www.geonames.org/', 'GeoNames')} 提供。${sample ? '样张不会请求设备位置或查询官方预警。' : '在城市列表中选定的美国城市接入 ' + credit('https://www.weather.gov/', 'NWS') + ' 生效预警，官方原文保留英文。请以当地官方发布为准。'}</p>
         <h3>地图和雷达</h3>
@@ -74,14 +75,12 @@ export function cityReading(state, place) {
     const sample = state.sample?.cities[place.id];
     const now = state.sample ? sample?.fetchedAt : state.now();
     function matches(d) {
-        const p = d?.location,
-            age = now - d?.updatedAt;
+        const p = d?.location;
         return (
             p?.id === place.id &&
             p.latitude === place.latitude &&
             p.longitude === place.longitude &&
-            age >= -300 &&
-            age <= 7200 &&
+            fresh(d, now) &&
             Number.isFinite(d.fetchedAt) &&
             Number.isFinite(d.current?.temperature)
         );
@@ -132,26 +131,40 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         pending?.abort();
         pending = null;
     }
-    function renderList(rows, title, cards = false) {
+    function placeRow(p, i, cards) {
         const { place, saved, sample, prefs } = state;
-        return `<section>${title ? `<h3>${title}</h3>` : ''}${rows
-            .map((p) => {
-                const i = list.push(p) - 1;
-                const on = saved.some((s) => samePlace(s, p));
-                const current = p.id === place.id && samePlace(place, p);
-                const detail = [p.administrativeArea, p.country].filter((v) => v && v !== p.name).join(' · ');
-                const reading = cards && cityReading(state, p);
-                const card = reading && cityCard(reading, prefs);
-                const name = escape(p.name);
-                return `<div class="place-row${card ? ' place-weather ' + card.tone : ''}">
+        const on = saved.some((s) => samePlace(s, p));
+        const current = p.id === place.id && samePlace(place, p);
+        const detail = [p.administrativeArea, p.country].filter((v) => v && v !== p.name).join(' · ');
+        const reading = cards && cityReading(state, p);
+        const card = reading && cityCard(reading, prefs);
+        const name = escape(p.name);
+        return `<div class="place-row${card ? ' place-weather ' + card.tone : ''}">
                     <button data-select="${i}" aria-current="${current}" title="${name}${detail ? ' · ' + escape(detail) : ''}">
                         <strong><bdi>${name}</bdi>${current ? check : ''}</strong>
                         ${card ? card.body : detail ? `<small>${escape(detail)}</small>` : ''}
                     </button>
                     ${sample || p.id === 'device' ? '' : `<button class="save-star" aria-label="${on ? '取消收藏' : '收藏'}${name}" aria-pressed="${on}" data-save="${i}">${star(on)}</button>`}
                 </div>`;
-            })
+    }
+    function renderList(rows, title, cards = false) {
+        return `<section>${title ? `<h3>${title}</h3>` : ''}${rows
+            .map((p) => placeRow(p, list.push(p) - 1, cards))
             .join('')}</section>`;
+    }
+    // A newly loaded forecast should appear in an already open drawer.
+    // Preserve the actual controls, native text selection and scroll offset.
+    function updateCurrent() {
+        if (state.sample || page !== 'city' || !dialog.open || query('#city-search').value.trim()) return;
+        const button = query('button[data-select][aria-current=true]');
+        const i = Number(button?.dataset.select);
+        if (!button || !list[i]) return;
+        const template = document.createElement('template');
+        template.innerHTML = placeRow(list[i], i, true);
+        const row = template.content.firstElementChild;
+        button.parentElement.className = row.className;
+        const label = row.firstElementChild.innerHTML;
+        if (button.innerHTML !== label) button.innerHTML = label;
     }
     function initialList() {
         list = [];
@@ -421,6 +434,7 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
     });
     return {
         open,
+        updateCurrent,
         close: () => {
             cancel();
             dialog.close();

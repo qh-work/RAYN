@@ -4,16 +4,17 @@ body.weather-home {
     overflow: auto;
     overflow-x: clip;
     --side: max(4.4vw, (100% - 1520px)/2, env(safe-area-inset-left), env(safe-area-inset-right));
-    --panel-space: clamp(14px, 1.4vw, 24px);
+    --panel-space: clamp(14px, min(1.4vw, 2.15svh), 24px);
 }
 .weather-home #frame {
-    --head: clamp(36px, 3.25vw, 50px);
-    --pad: clamp(14px, 1.35vw, 24px);
+    --head: clamp(34px, min(3.25vw, 4.86svh), 50px);
+    --pad: clamp(14px, min(1.35vw, 2.04svh), 24px);
     --radius: clamp(16px, 1.35vw, 23px);
     --divider: rgb(227 242 255 / 0.22);
-    --caption: rgb(237 245 255 / 0.82);
+    --caption: rgb(239 247 255 / 0.95);
+    --low: rgb(238 246 255 / 0.86);
     --rain: #a5e5ff;
-    --surface: rgb(14 60 106 / 0.46);
+    --surface: rgb(14 60 106 / 0.56);
     --toolbar: rgb(21 52 86 / 0.3);
     --frost: blur(22px) saturate(116%);
     position: relative;
@@ -29,10 +30,12 @@ body.weather-home {
     overflow: visible;
     transform: none;
     color: #fff;
-    font-size: clamp(16px, 1.34vw, 22px);
+    font-size: clamp(16px, min(1.34vw, 2.2svh), 22px);
 }
 .weather-home #frame[data-light='night'] {
     --surface: rgb(34 64 97 / 0.5);
+    --caption: rgb(237 245 255 / 0.82);
+    --low: rgb(238 246 255 / 0.72);
     --toolbar: rgb(10 36 63 / 0.41);
 }
 .weather-home main {
@@ -303,7 +306,7 @@ body:not(.weather-home) .freshness {
 /* Six units in landscape. The daily list continues down alongside two
    rows of instruments instead of compressing the rows to fit a height. */
 .forecast-panels {
-    --unit: clamp(162px, 14vw, 235px);
+    --unit: clamp(9.27em, min(14vw, 19.85svh), 235px);
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
     grid-auto-rows: var(--unit);
@@ -588,7 +591,7 @@ body:not(.weather-home) .freshness {
     display: none;
 }
 .range-low {
-    color: rgb(238 246 255 / 0.68);
+    color: var(--low);
 }
 .range-low,
 .range-high {
@@ -1097,4 +1100,10 @@ body:not(.weather-home) .freshness {
     padding: var(--pad);
     font-size: 0.9em;
     color: var(--caption);
+}
+
+@media (max-width: 679px) {
+    .weather-home header:has(.freshness:not([hidden])) .place-date {
+        display: none;
+    }
 }

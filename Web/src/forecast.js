@@ -13,6 +13,7 @@ import {
 import { chevron, cond, drop, sunrise, wind, wx } from './icons.js';
 import { moonDisk } from './sky.js';
 import { moonAt } from './ephemeris.js';
+import { dayChart } from './day-chart.js';
 
 import { rangeBar } from './home.js';
 export { home } from './home.js';
@@ -170,24 +171,50 @@ export function daily({ days, f, index, d, now }) {
         <div class="day-overview" aria-live="polite">${overview(days[pick], f)}</div></section>`;
 }
 
-export function dayDetail({ days, index, f }) {
+function dateStrip(days, selected, f) {
+    const cells = days
+        .map((day, i) => {
+            const weekday = i === 0 ? '今天' : f.weekday(day.date);
+            const date = f.md(day.date).split('/').pop();
+            return `<button data-go="calendar-day" data-index="${i}" data-instant="${day.date}" aria-pressed="${selected === i}"
+            aria-label="${f.date(day.date)}，${weather(day)}，${f.degree(day.low)} 至 ${f.degree(day.high)}">
+            <small>${weekday}</small><b>${date}</b></button>`;
+        })
+        .join('');
+    return `<div class="day-actions">
+        <button data-go="day-step" data-key="previous" aria-label="前一天" data-index="${selected - 1}" ${selected === 0 ? 'disabled' : ''}>${chevron}</button>
+        <div class="date-strip" role="group" aria-label="选择预报日期">${cells}</div>
+        <span class="sr-only">${selected + 1} / ${days.length}</span>
+        <button data-go="day-step" data-key="next" aria-label="后一天" data-index="${selected + 1}" ${selected === days.length - 1 ? 'disabled' : ''}>${chevron}</button>
+    </div>`;
+}
+
+export function dayDetail(ctx) {
+    const { days, index, f } = ctx;
     if (!days.length) return blank('每日预报已过期，请刷新天气。');
-    const i = clamp(index, 0, days.length - 1),
-        p = days[i];
+    const i = clamp(index, 0, days.length - 1);
+    const p = days[i];
     const moon = moonAt(noonSeries(p.date, f.zone, 1)[0]);
-    return `<section class="day-detail">
-        <div class="selected-day"><div class="day-overview">${overview(p, f)}</div>
-            <div class="details-grid">
-                ${stat('降水量', f.precip(p.precipitation))}${stat('最大阵风', f.velocity(p.windGust))}
+    const timeline = dayChart({ ...ctx, index: i });
+    return `<section class="day-detail${timeline ? '' : ' summary-only'}">
+        ${dateStrip(days, i, f)}
+        <div class="selected-day">
+            <div class="day-reading">
+                <p>${f.month(p.date)}　${f.day(p.date)}</p>
+                <div class="day-line">${glyph(p)}<strong>${f.degree(p.high)} <em>${f.degree(p.low)}</em></strong><span>${weather(p)}</span></div>
+            </div>
+            ${timeline}
+            <div class="day-data">
+                ${stat('降水概率', percent(p.precipitationProbability))}${stat('降水量', f.precip(p.precipitation))}
+                ${stat('最大风速', f.velocity(p.windSpeed))}${stat('最大阵风', f.velocity(p.windGust))}
                 ${stat('紫外线指数', number(p.uvIndex, 1))}${stat('昼长', duration(p.daylightDuration))}
-                ${stat('月出', f.time(p.moonrise))}${stat('月落', f.time(p.moonset))}
-                <button class="mini-phase" data-go="moon" data-index="${i}">${moonDisk(moon, false)}
-                    ${stat('正午月相', moon.title + ' · ' + percent(moon.illumination * 100))}${chevron}</button>
-            </div></div>
-        <div class="day-actions">
-            <button class="action" data-go="day-step" data-key="previous" data-index="${i - 1}" ${i === 0 ? 'disabled' : ''}>${chevron} 前一天</button>
-            <span>${i + 1} / ${days.length}</span>
-            <button class="action" data-go="day-step" data-key="next" data-index="${i + 1}" ${i === days.length - 1 ? 'disabled' : ''}>后一天 ${chevron}</button>
+                ${stat('日出', f.time(p.sunrise), sunrise(true))}${stat('日落', f.time(p.sunset), sunrise(false))}
+            </div>
+            <button class="day-moon" data-go="moon" data-index="${i}">
+                ${moonDisk(moon, false)}
+                <span>${moon.title} · ${percent(moon.illumination * 100)}
+                <small>月出 ${f.time(p.moonrise)}　月落 ${f.time(p.moonset)}</small></span>${chevron}
+            </button>
         </div>
     </section>`;
 }

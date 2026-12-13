@@ -6,6 +6,7 @@ import {
     noaaTimes,
     observeRadarLifecycle,
     radarRegion,
+    radarWindow,
     rainHistory
 } from '../src/radar.js';
 
@@ -108,6 +109,28 @@ test('scrubbing selects an actual observation for nonuniform time steps', () => 
     assert.equal(closestFrame(frames, 500), 1);
     assert.equal(closestFrame(frames, 1790), 2);
     assert.equal(closestFrame(frames, 3000), 3);
+    assert.equal(closestFrame([], 3000), -1);
+});
+
+test('catalog refresh follows the latest unless playback explicitly selected a time', () => {
+    const timeline = (...times) => times.map((time) => ({ timestamp: at + time }));
+    const recent = timeline(-1200, -600, 0);
+    assert.equal(radarWindow(recent, null, at).index, 2);
+    assert.equal(radarWindow(recent, at - 600, at).index, 1);
+    const selection = at - 1200;
+    const first = radarWindow(timeline(-1410, -1050, -400), selection, at);
+    const second = radarWindow(timeline(-1260, -1010, 0), selection, at);
+    assert.equal(first.frames[first.index].timestamp, at - 1050);
+    assert.equal(second.frames[second.index].timestamp, at - 1260);
+});
+
+test('resuming offline drops expired frames, clamps an old selection and exempts bundled samples', () => {
+    const frames = [-7200, -600, 0, 30].map((offset) => ({ timestamp: at + offset }));
+    assert.deepEqual(radarWindow(frames, null, at), { frames: frames.slice(0, 3), index: 2 });
+    assert.deepEqual(radarWindow(frames, at - 7200, at + 1), { frames: frames.slice(1, 3), index: 0 });
+    assert.deepEqual(radarWindow(frames, at, at + 14400), { frames: [], index: -1 });
+    assert.deepEqual(radarWindow(frames, null, at + 14400), { frames: [], index: -1 });
+    assert.deepEqual(radarWindow(frames, at - 7200, null), { frames, index: 0 });
 });
 
 test('a hidden radar waits for visibility, coalesces reconnects and removes both listeners on exit', () => {

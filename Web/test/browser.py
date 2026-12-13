@@ -6,13 +6,16 @@ intercepted providers. The app, styles and media are read directly from disk.
 import mimetypes
 import os
 from pathlib import Path
-from time import time
+from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
 ORIGIN = "https://rayn.test"
+# Keep the fixture, the document and every intercepted provider on one clock.
+# Starting a real run just before the host's hour change cannot move a cursor.
+BASE = int(datetime.fromisoformat("2026-12-14T01:15:00+08:00").timestamp())
 
 
 def series(first, step, count, values):
@@ -20,8 +23,8 @@ def series(first, step, count, values):
             **{key: [value] * count for key, value in values.items()}}
 
 
-def weather():
-    hour = int(time() // 3600) * 3600
+def weather(at=BASE):
+    hour = at // 3600 * 3600
     start = (hour + 8 * 3600) // 86400 * 86400 - 8 * 3600
     daily = series(start, 86400, 10, {
         "temperature_2m_max": 3, "temperature_2m_min": -16, "weather_code": 73,
@@ -41,10 +44,10 @@ def weather():
                         "pressure_msl": 1014, "cloud_cover": 91, "uv_index": None}}
 
 
-def air():
+def air(at=BASE):
     values = {"european_aqi": 38, "pm2_5": 9, "pm10": 17, "ozone": 86,
               "nitrogen_dioxide": 12, "sulphur_dioxide": 4, "carbon_monoxide": 222.3}
-    hour = int(time() // 3600) * 3600
+    hour = at // 3600 * 3600
     return {"current": {"time": hour, **values}, "hourly": series(hour, 3600, 24, values)}
 
 
@@ -53,9 +56,11 @@ def exercise(browser, width, height):
     page = browser.new_page(viewport={"width": width, "height": height},
                             locale="zh-CN", timezone_id="America/Chicago", has_touch=mobile,
                             reduced_motion="reduce")
-    page.set_default_timeout(6000)
+    page.clock.set_fixed_time(BASE)
+    page.set_default_timeout(7000)
     failures, calls = [], []
     offline = False
+    provider_time = BASE
     page.on("pageerror", lambda e: failures.append(str(e)))
 
     def intercept(route):
@@ -71,9 +76,9 @@ def exercise(browser, width, height):
             if offline:
                 route.fulfill(status=503, json={"error": True})
                 return
-            data = weather()
+            data = weather(provider_time)
         elif url.hostname == "air-quality-api.open-meteo.com":
-            data = air()
+            data = air(provider_time)
         elif url.hostname == "marine-api.open-meteo.com":
             data = {"current": {"wave_height": None}}
         elif url.hostname == "geocoding-api.open-meteo.com":
@@ -107,15 +112,29 @@ def exercise(browser, width, height):
         expect(query(".hours button:visible")).to_have_count(26)
         # In the wide layout the hourly forecast uses four equal units.
         # Its lower edge stops just above the daily list and air panel.
-        city = query(".current-name").bounding_box()
-        temp = query(".degree").bounding_box()
+        expect(query(".atlas-map")).to_have_count(1)
+        # Read all six rectangles in the same layout pass. The fixture uses
+        # the real fonts and fluid breakpoints regardless of host locale.
+        page.evaluate("document.fonts.ready")
+        city, temp, hourly, outlook, air_panel, atlas = page.evaluate("""
+            () => ['.current-name','.degree','.next-hours','.next-days','.air-link','.map-link'].map(
+                sel => document.querySelector(sel).getBoundingClientRect().toJSON()
+            )
+        """)
+        if width in (1366, 390):
+            page.evaluate("""() => {
+                window.previousControls = ['.current-name','.hours','.air-link'].map(s=>document.querySelector(s));
+            }""")
+            page.clock.set_fixed_time(BASE + 60)
+            page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+            expect(query(".clock time")).to_have_text("01:16")
+            assert page.evaluate("window.previousControls.every(node => node.isConnected)")
+            page.clock.set_fixed_time(BASE)
+            page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+            expect(query(".clock time")).to_have_text("01:15")
         assert abs((city["x"] + city["width"] / 2) - width/2) < 3
         assert abs((temp["x"] + temp["width"] / 2) - width/2) < 3
         assert temp["y"] >= city["y"] + city["height"] - 1
-        hourly = query(".next-hours").bounding_box()
-        outlook = query(".next-days").bounding_box()
-        air_panel = query(".air-link").bounding_box()
-        atlas = query(".map-link").bounding_box()
         assert .28*height < hourly["y"] < .49*height
         assert outlook["y"] >= hourly["y"] + hourly["height"]
         if width >= 1000:
@@ -132,7 +151,6 @@ def exercise(browser, width, height):
         else:
             assert abs(air_panel["y"] - hourly["y"]) < 1
             assert abs(outlook["x"] - hourly["x"]) < 1
-        expect(query(".atlas-map")).to_have_count(1)
         assert query(".atlas-city").count() >= 3
         expect(query(".atlas-value")).to_contain_text("−12°")
         for metric, value in (("rain", "82%"), ("wind", "23"), ("temperature", "−12°")):
@@ -158,6 +176,9 @@ def exercise(browser, width, height):
         click('.outlook-row[data-index="3"]')
         view("day")
         expect(query(".day-actions span")).to_have_text("4 / 10")
+        # The fixture publishes only two days of hourly readings.
+        expect(query(".summary-only .day-data")).to_be_visible()
+        expect(query(".probe-input")).to_have_count(0)
         click(".back")
         view("home")
         expect(query('.outlook-row[data-index="3"]')).to_be_focused()
@@ -173,7 +194,45 @@ def exercise(browser, width, height):
         click("nav [data-go=home]")
         view("home")
         click(".wind-link")
-        view("conditions")
+        view("day")
+        expect(query(".metric-select select")).to_have_value("wind")
+        expect(query(".probe-value")).to_have_text("23 km/h")
+        click('.date-strip [data-index="1"]')
+        expect(query(".day-actions span")).to_have_text("2 / 10")
+        slider = query(".probe-input")
+        slider.focus()
+        key("End")
+        expect(slider).to_have_value("23")
+        key("ArrowLeft")
+        expect(slider).to_have_value("22")
+        expect(query(".probe-caption")).to_contain_text("22:00")
+        query(".metric-select select").select_option("precipitation")
+        expect(query(".probe-value")).to_have_text("82%")
+        expect(query(".plot-drawing rect")).to_have_count(24)
+        expect(slider).to_have_value("22")
+        if width == 390:
+            slider.evaluate("e=>{window.previousProbe=e}")
+            page.clock.set_fixed_time(BASE + 60)
+            page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+            expect(query(".clock time")).to_have_text("01:16")
+            assert slider.evaluate("e=>window.previousProbe===e")
+            page.clock.set_fixed_time(BASE)
+            page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+            expect(query(".clock time")).to_have_text("01:15")
+        box = slider.bounding_box()
+        x, y = box["x"] + .4 * box["width"], box["y"] + .5 * box["height"]
+        if mobile:
+            page.touchscreen.tap(x, y)
+        else:
+            page.mouse.move(x, y, steps=4)
+        expect(slider).to_have_value("9")
+        click(".day-moon")
+        view("moon")
+        key("Escape")
+        view("day")
+        expect(slider).to_have_value("9")
+        expect(query(".metric-select select")).to_have_value("precipitation")
+        expect(query(".day-moon")).to_be_focused()
         key("Escape")
         view("home")
         expect(query(".wind-link")).to_be_focused()
@@ -189,6 +248,20 @@ def exercise(browser, width, height):
         expect(query("[data-go=pollutant][data-key=pm25]")).to_have_attribute("aria-pressed", "true")
         click('[data-go=aqpoint][data-index="10"]')
         expect(query('[data-go=aqpoint][data-index="10"]')).to_have_attribute("aria-pressed", "true")
+        if width == 1366:
+            focus = query('[data-go=aqpoint][data-index="10"]')
+            focus.focus()
+            instant = focus.get_attribute("data-instant")
+            base = BASE
+            page.clock.set_fixed_time(base + 3600)
+            page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+            moved = query('[data-go=aqpoint][data-index="9"]')
+            expect(moved).to_be_focused()
+            expect(moved).to_have_attribute("aria-pressed","true")
+            expect(moved).to_have_attribute("data-instant",instant)
+            page.clock.set_fixed_time(base)
+            page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+            expect(focus).to_be_focused()
         click("nav [data-go=home]")
         if query(".hours").evaluate("e=>e.scrollWidth > e.clientWidth"):
             query('.hour[data-index="17"]').scroll_into_view_if_needed()
@@ -212,7 +285,7 @@ def exercise(browser, width, height):
                 point = query('[data-go=point][data-index="5"]')
                 instant = point.get_attribute('data-instant')
                 before = query('.hour-stamp').inner_text()
-                base = int(time())
+                base = BASE
                 page.clock.set_fixed_time(base + 3600)
                 page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
                 target = query('[data-go=point][data-index="4"]')
@@ -283,6 +356,53 @@ def exercise(browser, width, height):
         page.reload()
         expect(query(".city")).to_contain_text("厦门")
         expect(query(".unit")).to_have_text("°F")
+        if width == 390:
+            # Favourites change while the weather view is behind the drawer.
+            # No refresh or clock tick should be required to update the dots.
+            click(".city")
+            click('[aria-label="收藏北京"]')
+            click('[aria-label="收藏深圳"]')
+            click(".panel-close")
+            expect(query("#panel")).not_to_be_visible()
+            expect(query("#city-pages [data-go=city-page]")).to_have_count(3)
+            click(".city")
+            click('[aria-label="取消收藏北京"]')
+            click(".panel-close")
+            expect(query("#panel")).not_to_be_visible()
+            expect(query("#city-pages [data-go=city-page]")).to_have_count(2)
+            expect(query('#city-pages [aria-label="切换至北京"]')).to_have_count(0)
+            click('#city-pages [aria-label="切换至深圳"]')
+            expect(query(".current-name")).to_have_text("深圳")
+            assert any(params.get("latitude") == ["22.5431"] for host, params in calls)
+            # An offline tab should remember a network recovery that happened
+            # in the background. Only foregrounding the page may trigger a fetch.
+            offline = True
+            click(".refresh")
+            expect(query("footer .status")).to_contain_text("更新失败")
+            offline = False
+            page.evaluate("""() => {
+                Object.defineProperty(document, "hidden", {value: true, configurable:true});
+                document.dispatchEvent(new Event('visibilitychange'));
+                window.dispatchEvent(new Event('online'));
+                delete document.hidden;
+                document.dispatchEvent(new Event('visibilitychange'));
+            }""")
+            expect(query("footer .status")).to_contain_text("已更新")
+            # A stale copy may explain when a reading was obtained. It cannot
+            # serve as a current forecast or offer a present-tense advisory.
+            base = BASE
+            offline = True
+            page.clock.set_fixed_time(base + 49 * 3600)
+            page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+            expect(query("main")).to_contain_text("上次天气记录")
+            expect(query("footer .status")).to_contain_text("数据已过期")
+            expect(query(".hours")).to_have_count(0)
+            expect(query(".reading")).to_have_count(0)
+            assert query(".gear").evaluate("e=>e.getBoundingClientRect().right<=innerWidth")
+            page.clock.set_fixed_time(base)
+            offline = False
+            click("main .primary")
+            expect(query(".current-name")).to_have_text("深圳")
         if width in (390, 1366):
             for name in ("air", "alerts", "marine"):
                 offline = True
@@ -294,6 +414,95 @@ def exercise(browser, width, height):
                 expect(query("main .subhead")).to_be_visible()
                 view(name)
                 expect(query("main")).not_to_contain_text("暂时无法获取")
+        if width == 390:
+            def advance(seconds):
+                nonlocal provider_time
+                provider_time += seconds
+                page.clock.set_fixed_time(provider_time)
+                page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+                page.wait_for_function(
+                    "t => Date.parse(document.querySelector('.clock time').dateTime) === t * 1000",
+                    arg=provider_time)
+                expect(query("footer .status")).to_have_text("已更新")
+
+            # Back must follow the chosen instant even if the forecast window
+            # moved while another scene was in front.
+            for scene, link, point in [
+                ("hourly", '.hour[data-index="8"]', "point"),
+                ("air", ".air-link", "aqpoint")
+            ]:
+                click("nav [data-go=home]")
+                click(link)
+                view(scene)
+                if scene == "air":
+                    click("[data-go=pollutant][data-key=pm25]")
+                    click('.air-point[data-index="8"]')
+                chosen = query(f"[data-go={point}][aria-pressed=true]")
+                expect(chosen).to_have_attribute("data-index", "8")
+                instant = chosen.get_attribute("data-instant")
+                click("nav [data-go=daily]")
+                view("daily")
+                advance(3600)
+                page.go_back()
+                view(scene)
+                expect(chosen).to_have_attribute("data-instant", instant)
+                expect(chosen).to_have_attribute("data-index", "7")
+                expect(chosen).to_be_focused()
+
+            # An earlier city's air selection must not reappear for Beijing.
+            click("nav [data-go=daily]")
+            click(".logo")
+            click('[data-select]:has-text("北京")')
+            expect(query(".logo")).to_contain_text("北京")
+            page.go_back()
+            view("air")
+            expect(query(".air-index")).to_have_attribute("aria-pressed", "true")
+            expect(query(".air-point[aria-pressed=true]")).to_have_attribute("data-index", "0")
+
+            click("nav [data-go=home]")
+            click('.outlook-row[data-index="1"]')
+            view("day")
+            date = query('.date-strip [aria-pressed=true]')
+            instant = date.get_attribute("data-instant")
+            query(".metric-select select").select_option("wind")
+            query(".probe-input").focus()
+            key("End")
+            expect(query(".probe-input")).to_have_value("23")
+            # Touch-only WebKit can send a compatibility mouse move at the
+            # last tap position when the chart scrolls under that position.
+            query(".probe-input").evaluate("""e => {
+                const r = e.getBoundingClientRect();
+                e.dispatchEvent(new PointerEvent('pointermove', {
+                    bubbles: true, pointerType: 'mouse', clientX: r.left + r.width / 2
+                }));
+            }""")
+            expect(query(".probe-input")).to_have_value("23")
+            click(".day-moon")
+            view("moon")
+            advance(24 * 3600)
+            click(".back")
+            view("day")
+            expect(date).to_have_attribute("data-instant", instant)
+            expect(date).to_have_attribute("data-index", "0")
+            expect(query(".metric-select select")).to_have_value("wind")
+            expect(query(".probe-input")).to_have_value("23")
+
+            # On reload both the clock and the session counter can repeat.
+            # The new document starts in the newly saved city.
+            page.goto(ORIGIN)
+            click(".wind-link")
+            click('.date-strip [data-index="1"]')
+            click(".day-moon")
+            click(".logo")
+            click('[aria-label="收藏北京"]')
+            click('[data-select]:has-text("北京")')
+            expect(query(".logo")).to_contain_text("北京")
+            page.reload()
+            expect(query(".logo")).to_contain_text("北京")
+            page.go_back()
+            view("day")
+            expect(date).to_have_attribute("data-index", "0")
+            expect(query(".metric-select select")).to_have_value("temperature")
         assert not failures, failures
     finally:
         page.close()
@@ -306,7 +515,7 @@ if __name__ == "__main__":
             binary = os.environ.get(name.upper() + "_EXECUTABLE")
             browser = browser_type.launch(headless=True, executable_path=binary)
             try:
-                for size in [(1920, 1080), (1366, 768), (390, 844), (320, 640)]:
+                for size in [(1920, 1080), (1366, 768), (1024, 768), (768, 1024), (390, 844), (320, 640)]:
                     exercise(browser, *size)
                     print("PASS", name, *size, flush=True)
             finally:

@@ -70,8 +70,14 @@ export function makeFormat(zone, { fahrenheit = false, imperial = false, twelve 
     const velocity = (v) => (valid(v) ? speed(v) + ' ' + speedUnit : '—');
     const distance = (v) => (valid(v) ? number(imperial ? v * 0.621371 : v, 1) + (imperial ? ' mi' : ' km') : '—');
     const height = (v) => (valid(v) ? number(imperial ? v * 3.28084 : v, 1) + (imperial ? ' ft' : ' m') : '—');
-    const precip = (v) =>
-        valid(v) ? number(imperial ? v / 25.4 : v, imperial ? 2 : 1) + (imperial ? ' in' : ' mm') : '—';
+    const precip = (v) => {
+        if (!valid(v)) return '—';
+        const amount = imperial ? v / 25.4 : v;
+        const precision = imperial ? 2 : 1;
+        const display = number(amount, precision);
+        const measurement = amount > 0 && Number(display) === 0 ? (imperial ? '＜0.01' : '＜0.1') : display;
+        return measurement + (imperial ? ' in' : ' mm');
+    };
     const pressure = (v) =>
         valid(v) ? number(imperial ? v * 0.02953 : v, imperial ? 2 : 0) + (imperial ? ' inHg' : ' hPa') : '—';
     return {

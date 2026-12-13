@@ -444,3 +444,27 @@ footer .refresh:focus-visible {
         scroll-behavior: auto !important;
     }
 }
+footer .credits a {
+    color: inherit;
+    text-decoration-color: #deedff66;
+    text-decoration-thickness: 1px;
+}
+footer .credits a:hover {
+    color: white;
+}
+footer .source:has(.icon) {
+    display: flex;
+    flex: none;
+    min-width: 1.7em;
+    min-height: 2em;
+}
+footer .source .icon {
+    font-size: 1.28em;
+}
+footer .credits {
+    white-space: normal;
+    line-height: 1.44;
+}
+.compact footer .credits {
+    margin-right: auto;
+}

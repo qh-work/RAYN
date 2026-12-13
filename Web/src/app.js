@@ -1,10 +1,13 @@
 import { skyWash, installWeather } from './atmosphere.js';
 import { solarAt } from './ephemeris.js';
-import { escape, makeFormat, outlook, valid } from './format.js';
+import { escape, makeFormat, valid } from './format.js';
+import { snapshotAt } from './snapshot.js';
 import { down, gear, icon, refresh, chevron, tabIcons, cond } from './icons.js';
 import { home, hourly, hourReadout, daily, overview, dayDetail, conditions, alerts } from './forecast.js';
 import { lunarDetail, marineDetail, sky, solarDetail } from './sky.js';
-import { air, previewAirPoint } from './air.js';
+import { air, airStart, previewAirPoint } from './air.js';
+import { mapCard } from './home.js';
+import { fields, projection, moveProbe } from './day-chart.js';
 import { mountRadar } from './radar.js';
 import { defaults, presets, readStored, persist, samePlace } from './preferences.js';
 import { createPanels } from './panels.js';
@@ -17,6 +20,9 @@ const stage = $('#frame'),
     footer = $('footer'),
     nav = $('nav');
 const mark = $('.logo svg').outerHTML;
+const aboutIcon = icon(
+    '<circle cx="16" cy="16" r="12.5"/><path d="M16 14v9M14 14h2m-2 9h4M16 9h.1" stroke-width="2.5"/>'
+);
 const tabs = { home: '此刻', hourly: '24 小时', daily: '未来 10 天', radar: '降水雷达', sky: '天文' };
 const titles = {
     ...tabs,
@@ -62,7 +68,9 @@ const state = Object.assign(session, {
     page: route(),
     index: 0,
     metric: 'aqi',
-    hourMetric: 'temperature'
+    hourMetric: 'temperature',
+    dayMetric: 'temperature',
+    dayInstant: null
 });
 const sidebar = icon(
     '<rect x="2.5" y="5.5" width="27" height="21" rx="4"/><path d="M12 6v20M6 11h2m-2 5h2m-2 5h2"/>',
@@ -85,6 +93,7 @@ let skipFocus = false,
     pendingFocus = '',
     panelTrigger,
     navigating = false,
+    pendingInstant,
     pendingReturn;
 // Each scene controls its own scroll containers. Letting the browser
 // auto-restore the document before the scene is mounted jumps to the top.
@@ -111,7 +120,10 @@ window.addEventListener('resize', resize);
 compact.addEventListener('change', resize);
 const panels = createPanels({
     state,
-    save,
+    save: () => {
+        if (current?.page === 'home') renderPages(current);
+        return save();
+    },
     show: showPanel,
     dismiss: dismissPanel,
     choose: (place) => dismissPanel(true, place),
@@ -159,13 +171,13 @@ function signature(b) {
 }
 function focusToken(node) {
     if (!node?.dataset.go) return null;
-    const pool = [...stage.querySelectorAll('button[data-go]')];
+    const pool = [...stage.querySelectorAll('[data-go]')];
     const matches = pool.filter((b) => signature(b) === signature(node));
     return { key: signature(node), number: matches.indexOf(node) };
 }
 function restoreFocus(token) {
     if (!token) return;
-    const pool = [...stage.querySelectorAll('button[data-go]')];
+    const pool = [...stage.querySelectorAll('[data-go]')];
     let node = pool.filter((b) => signature(b) === token.key)[token.number];
     if (!node && /^(point|day|aqpoint)\//.test(token.key))
         node = main.querySelector('button[data-go="' + token.key.split('/')[0] + '"][aria-pressed=true]');
@@ -196,7 +208,16 @@ function prepareAtlas() {
         })
         .finally(() => {
             atlasPending = false;
-            if (state.page === 'home' && state.d) schedule('atlas');
+            // Only patch the map. Re-rendering every forecast button here
+            // would discard an in-progress gesture or a live focus target.
+            const card = main.querySelector('.map-link');
+            if (card && state.page === 'home' && current?.generation === state.generation) {
+                const template = document.createElement('template');
+                template.innerHTML = mapCard({ ...current, drawAtlas, atlasFailed });
+                const resolved = template.content.firstElementChild;
+                card.setAttribute('aria-label', resolved.getAttribute('aria-label'));
+                card.replaceChildren(...resolved.childNodes);
+            }
         });
 }
 
@@ -208,7 +229,7 @@ function context() {
     return {
         drawAtlas,
         atlasFailed,
-        d,
+        generation: state.generation,
         f,
         now,
         place,
@@ -217,10 +238,12 @@ function context() {
         metric,
         airState,
         hourMetric: state.hourMetric,
+        dayMetric: state.dayMetric,
+        dayInstant: state.dayInstant,
         sampleRadar: sample?.radar,
         alertState,
         marineState,
-        ...(d ? outlook(d, now) : { days: [], hours: [] })
+        ...snapshotAt(d, now)
     };
 }
 // The city page control only traverses places the user already chose.
@@ -229,10 +252,15 @@ function cityPages() {
     const items = sample ? source : state.saved;
     return items.some((p) => samePlace(p, state.place)) ? items : [state.place, ...items];
 }
+// Bind controls to the exact entries that produced their visible labels.
+// Avoid copying coordinates or location history into DOM attributes.
+const cityTargets = new WeakMap();
+let pageButtons = '';
 function renderPages(ctx) {
     const pages = $('#city-pages');
     if (ctx.page !== 'home') {
-        pages.replaceChildren();
+        if (pageButtons) pages.replaceChildren();
+        pageButtons = '';
         return;
     }
     const list = cityPages();
@@ -241,7 +269,7 @@ function renderPages(ctx) {
         list.findIndex((p) => samePlace(p, ctx.place))
     );
     const first = Math.max(0, Math.min(list.length - 6, index - 2));
-    pages.innerHTML =
+    const buttons =
         list.length < 2
             ? `<button class="next-sun" data-go="sky" data-key="toolbar">${tabIcons.sky}天文</button>`
             : list
@@ -251,6 +279,12 @@ function renderPages(ctx) {
                           `<button data-go="city-page" data-index="${first + i}" aria-label="切换至${escape(p.name)}" aria-pressed="${index === first + i}"><i></i></button>`
                   )
                   .join('');
+    if (buttons !== pageButtons) {
+        pages.innerHTML = buttons;
+        pageButtons = buttons;
+    }
+    for (const button of pages.querySelectorAll('[data-go=city-page]'))
+        cityTargets.set(button, list[Number(button.dataset.index)]);
 }
 function renderHeader(ctx) {
     const { page, place, f, now } = ctx,
@@ -290,7 +324,7 @@ function renderHeader(ctx) {
     stage.classList.toggle('has-weather', !!ctx.d);
     stage.dataset.sample = sample ? 'true' : 'false';
     renderPages(ctx);
-    const c = ctx.d?.current;
+    const c = ctx.expired ? null : ctx.d?.current;
     const compactLabel = $('#collapsed');
     compactLabel.innerHTML =
         home && c
@@ -299,7 +333,9 @@ function renderHeader(ctx) {
     compactLabel.hidden = !home || !c;
     const stamp = $('.freshness');
     const stale = ctx.d && (state.forecastState === 'failed' || now - ctx.d.fetchedAt > 1800);
-    stamp.textContent = sample ? '离线样张' : stale ? '上次更新 ' + f.time(ctx.d.fetchedAt) : '';
+    const last = ctx.d?.updatedAt;
+    const time = valid(last) && f.short(last) !== f.short(now) ? f.md(last) + ' ' + f.time(last) : f.time(last);
+    stamp.textContent = sample ? '离线样张' : ctx.expired ? '数据已过期' : stale ? '数据时间 ' + time : '';
     stamp.hidden = !home || !stamp.textContent;
 }
 function updateHourArrows() {
@@ -336,7 +372,8 @@ main.addEventListener(
     { capture: true, passive: true }
 );
 
-function renderSky({ d, now, page }) {
+function renderSky({ d: source, now, page, expired }) {
+    const d = expired ? null : source;
     const { prefs } = state;
     const signature = d
         ? [
@@ -367,7 +404,7 @@ function renderSky({ d, now, page }) {
         lightningEnabled: prefs.lightning
     });
 }
-function renderFooter({ d, f, now, page: scene }) {
+function renderFooter({ d, f, now, page: scene, expired, airExpired, marineExpired }) {
     // A direct link can fail before the first forecast arrives. The footer
     // and Retry must both describe that request, even inside a detail route.
     const page = d || scene === 'radar' ? scene : 'forecast';
@@ -394,22 +431,28 @@ function renderFooter({ d, f, now, page: scene }) {
     if (['sky', 'moon'].includes(page)) source = 'NASA / LRO　·　Open-Meteo · CC BY 4.0';
     if (radar) source = '雷达数据来源与说明';
     const stamp = (t) => (f.short(t) === f.short(now) ? f.time(t) : f.md(t) + ' ' + f.time(t));
+    const historical =
+        page === 'air' ? airExpired : page === 'marine' ? marineExpired : page !== 'alerts' && expired;
     const outdated =
-        status === 'failed' || (valid(data?.fetchedAt) && now - data.fetchedAt > (page === 'air' ? 7200 : 1800));
+        historical ||
+        status === 'failed' ||
+        (valid(data?.fetchedAt) && now - data.fetchedAt > (page === 'air' ? 7200 : 1800));
     const color = sample ? 'sample' : outdated ? 'stale' : status === 'loading' ? 'loading' : '';
     const label = sample
         ? '离线样张'
         : status === 'loading'
           ? '更新中'
-          : outdated
-            ? '更新失败'
-            : status === 'unsupported'
-              ? '暂无数据'
-              : page === 'alerts'
-                ? '已查询'
-                : data
-                  ? '已更新'
-                  : '正在连接';
+          : historical
+            ? '数据已过期'
+            : outdated
+              ? '更新失败'
+              : status === 'unsupported'
+                ? '暂无数据'
+                : page === 'alerts'
+                  ? '已查询'
+                  : data
+                    ? '已更新'
+                    : '正在连接';
     const statusLine = `<span class="status row ${color}"><i></i>${label}</span>`;
     let info = valid(data?.fetchedAt)
         ? `<span>${sample && (page !== 'home' || compact.matches) ? f.month(data.fetchedAt) + ' ' : outdated ? '上次成功 ' : ''}${stamp(data.fetchedAt)}</span>`
@@ -423,8 +466,13 @@ function renderFooter({ d, f, now, page: scene }) {
         ? `<span class="row status ${sample ? 'sample' : ''}"><i></i>${sample ? '离线样张' : '历史回波'} · ${escape(state.place.name)}</span>`
         : statusLine + info + button;
     const brand = page === 'home' ? `<span class="row brand" aria-hidden="true">${mark} RAYN</span>` : '';
+    const attribution = source.replace(
+        'Open-Meteo',
+        '<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>'
+    );
     footer.innerHTML = `<div class="row">${brand}${left}</div><div class="row meta">
-      <button class="source" data-go="about" aria-label="数据来源与隐私，${source}">${source}</button>
+      ${radar ? '' : `<span class="credits">${attribution}</span>`}
+      <button class="source" data-go="about" aria-label="数据来源与隐私，${source}" title="数据来源与隐私">${radar ? source : aboutIcon}</button>
       <button class="unit" data-go="unit" aria-label="切换温度单位，当前${f.unit}">${f.unit}</button></div>`;
 }
 
@@ -452,7 +500,31 @@ function renderView(ctx) {
         ? `<div class="subhead ${page === 'air' ? 'air-top' : ''}">
         <button class="back" data-go="back" aria-label="返回">${chevron}</button><h1>${titles[page]}</h1></div>`
         : '';
+    const dated = (t) => f.month(t) + ' ' + f.time(t);
+    if (ctx.expired && ['home', 'hourly', 'daily', 'day', 'conditions'].includes(page)) {
+        const c = d.current;
+        const summary =
+            dated(d.updatedAt) +
+            '　' +
+            f.degree(c.temperature) +
+            '　' +
+            cond(c.weatherCode, c.isDay, c.visibility);
+        return (
+            head +
+            empty(
+                place.name + ' · 上次天气记录',
+                summary,
+                state.forecastState === 'loading' ? null : 'refresh',
+                '刷新天气'
+            )
+        );
+    }
     if (page === 'air') {
+        if (ctx.airExpired && state.airState !== 'loading')
+            return (
+                head +
+                empty('空气质量数据已过期', '上次数据时间 ' + dated(state.d.airQuality.updatedAt), 'retry-air')
+            );
         if (!d.airQuality)
             return (
                 head +
@@ -460,38 +532,74 @@ function renderView(ctx) {
                     ? empty('正在读取空气质量')
                     : empty('暂无空气质量数据', '', 'retry-air'))
             );
-        return head + air(d, index, metric, f.time);
+        return head + air(d, index, metric, f.time, ctx.now);
     }
     return head + views[page](ctx);
 }
 
-const scrollAreas = ['.hours', '.plot-scroll', '.wave-scroll', '.air-hours', '.alerts'];
+const scrollAreas = ['.hours', '.date-strip', '.plot-scroll', '.wave-scroll', '.air-hours', '.alerts'];
+// Keep unchanged cards in the document during a clock tick or a late
+// supplement. Replacing them mid-gesture drops pointer capture and focus.
+function renderContent(ctx) {
+    const markup = renderView(ctx);
+    if (navigating || ctx.page !== 'home' || !main.querySelector('.forecast-panels')) {
+        main.innerHTML = markup;
+        return;
+    }
+    const fragment = document.createElement('template');
+    fragment.innerHTML = markup;
+    const currentCards = main.querySelectorAll('.hero,.forecast-panels > *');
+    const nextCards = fragment.content.querySelectorAll('.hero,.forecast-panels > *');
+    if (!nextCards.length || currentCards.length !== nextCards.length) {
+        main.replaceChildren(fragment.content);
+        return;
+    }
+    const track = main.querySelector('.hours-track');
+    const nextTrack = fragment.content.querySelector('.hours-track');
+    if (track && nextTrack) nextTrack.className = track.className;
+    nextCards.forEach((card, i) => {
+        if (!card.isEqualNode(currentCards[i])) currentCards[i].replaceWith(card);
+    });
+}
+
+// Both live refreshes and Back/Forward can move the forecast window. Keep
+// absolute instants so a clock change cannot silently change the selection.
+function selectionTime(ctx, page, index) {
+    if (!ctx?.d || ctx.generation !== state.generation) return;
+    if (page === 'hourly') return ctx.hours[index]?.time;
+    if (page === 'daily' || page === 'day') return ctx.days[index]?.date;
+    if (page === 'air') {
+        const first = airStart(ctx.d.airQuality, ctx.now);
+        if (valid(first)) return first + index * 3600;
+    }
+}
+function selectionIndex(ctx, instant) {
+    if (ctx.page === 'air') {
+        const first = airStart(ctx.d.airQuality, ctx.now);
+        const index = (instant - first) / 3600;
+        return valid(first) && Number.isInteger(index) ? Math.min(23, Math.max(0, index)) : 0;
+    }
+    const index =
+        ctx.page === 'hourly'
+            ? ctx.hours.findIndex((h) => h.time === instant)
+            : ctx.days.findIndex((day) => day.date === instant);
+    return Math.max(0, index);
+}
+
 function render(reason) {
     const previous = focusToken(document.activeElement);
     const offsets = scrollAreas.map((k) => [$(k)?.scrollLeft || 0, $(k)?.scrollTop || 0]);
     const prior = current;
     current = context();
     const { page, d, f } = current;
-    // A refresh can slide a forecast window even before the next timer tick.
-    // Restore both the readout and keyboard focus by time, never by column.
-    if (!navigating && d && prior?.d && prior.page === page) {
-        if (page === 'hourly' || page === 'day' || page === 'daily') {
-            const hourly = page === 'hourly';
-            const rows = hourly ? 'hours' : 'days',
-                key = hourly ? 'time' : 'date';
-            const value = prior[rows][state.index]?.[key];
-            if (valid(value))
-                state.index = Math.max(
-                    0,
-                    current[rows].findIndex((row) => row[key] === value)
-                );
-        } else if (page === 'air' && prior.d.airQuality && d.airQuality) {
-            const shift = (d.airQuality.updatedAt - prior.d.airQuality.updatedAt) / 3600;
-            if (Number.isInteger(shift)) state.index = Math.min(23, Math.max(0, state.index - shift));
-        }
-        current.index = state.index;
+    const instant = navigating ? pendingInstant : selectionTime(prior, page, state.index);
+    if (d && valid(instant)) state.index = current.index = selectionIndex(current, instant);
+    if (page === 'day' && current.days.length) {
+        state.index = current.index = Math.min(state.index, current.days.length - 1);
+        current.dayChart = projection(current, state.dayMetric);
     }
     renderHeader(current);
+    if (panels.active && panels.page === 'city') panels.updateCurrent();
     renderSky(current);
     renderFooter(current);
     const radar =
@@ -509,8 +617,30 @@ function render(reason) {
                 sample: sample?.radar
             });
     } else {
-        main.innerHTML = renderView(current);
+        // The daily slider uses native pointer capture. Late air, alert and
+        // clock events cannot change a dated curve, so leave it mounted.
+        const stableDay =
+            page === 'day' &&
+            !navigating &&
+            prior?.page === page &&
+            prior.d?.daily === d?.daily &&
+            prior.days[prior.index]?.date === current.days[current.index]?.date &&
+            current.dayChart?.cursor === prior.dayChart?.cursor &&
+            current.expired === prior.expired &&
+            [...reason].every((key) => ['air', 'marine', 'alerts', 'clock'].includes(key));
+        if (!stableDay) renderContent(current);
         if (!navigating) scrollAreas.forEach((k, i) => $(k)?.scrollTo(...offsets[i]));
+        if (page === 'day') {
+            const chip = $('.date-strip [aria-pressed=true]');
+            const strip = chip?.parentElement;
+            if (chip && strip) {
+                const offset = chip.offsetLeft - strip.scrollLeft;
+                if (offset < -0.5 || offset + chip.offsetWidth > strip.clientWidth + 0.5 || navigating) {
+                    const center = chip.offsetLeft - (strip.clientWidth - chip.offsetWidth) / 2;
+                    strip.scrollTo({ left: center, behavior: 'auto' });
+                }
+            }
+        }
     }
     if (!panels.active) {
         if (cityFocus && (d || state.forecastState === 'failed')) {
@@ -539,6 +669,7 @@ function render(reason) {
     skipFocus = false;
     navigating = false;
     pendingFocus = '';
+    pendingInstant = undefined;
     pendingReturn = null;
     if ((page === 'sky' || page === 'marine') && d) state.marine();
 }
@@ -554,10 +685,24 @@ function schedule(reason) {
         });
 }
 
+// Generations restart at page load. Scope them to this document so restoring
+// browser history never requires saving a location or query.
+const historyScope = crypto.getRandomValues(new Uint32Array(2)).join('.');
+const visit = () => historyScope + ':' + state.generation;
 function writeHistory(mode, from = null, position = null) {
     try {
         history[mode + 'State'](
-            { rayn: true, page: state.page, index: state.index, metric: state.metric, from, position },
+            {
+                rayn: true,
+                page: state.page,
+                visit: visit(),
+                index: state.index,
+                instant: selectionTime(current, state.page, state.index),
+                metric: state.metric,
+                from,
+                position,
+                ...(state.page === 'day' ? { dayMetric: state.dayMetric, dayInstant: state.dayInstant } : {})
+            },
             '',
             '#' + state.page
         );
@@ -587,10 +732,16 @@ function go(
     if (!Object.hasOwn(titles, page)) return;
     const previous = state.page;
     if (!back) rememberPosition(trigger);
+    pendingInstant = back ? entry?.instant : undefined;
     pendingReturn = back && page === 'home' ? entry?.position : null;
     state.page = page;
     state.index = Math.max(0, index || 0);
     state.metric = metric;
+    if (page === 'day') {
+        const key = entry?.dayMetric ?? trigger?.dataset.key;
+        state.dayMetric = Object.hasOwn(fields, key) ? key : 'temperature';
+        state.dayInstant = entry?.dayInstant ?? null;
+    }
     navigating = true;
     skipFocus = pointer;
     pendingFocus =
@@ -598,13 +749,16 @@ function go(
             ? '[data-go=point][aria-pressed=true]'
             : page === 'daily'
               ? '[data-go=day][aria-pressed=true]'
-              : page === 'home' && previous === 'air'
-                ? '.air-link'
-                : page === 'home' && previous === 'conditions'
-                  ? '.reading'
-                  : page === 'sky' && ['sun', 'moon', 'marine'].includes(previous)
-                    ? `.sky-summary [data-go="${previous}"]`
-                    : '';
+              : page === 'day' && previous === 'moon'
+                ? '.day-moon'
+                : page === 'home' && previous === 'air'
+                  ? '.air-link'
+                  : page === 'home' && previous === 'conditions'
+                    ? '.reading'
+                    : page === 'sky' && ['sun', 'moon', 'marine'].includes(previous)
+                      ? `.sky-summary [data-go="${previous}"]`
+                      : '';
+    if (page === 'air' && valid(pendingInstant)) pendingFocus = '[data-go=aqpoint][aria-pressed=true]';
     if (!back)
         writeHistory(
             replace || previous === page ? 'replace' : 'push',
@@ -625,10 +779,17 @@ function back(pointer = false) {
     }
 }
 function select(place, page = state.page) {
-    go(page, { pointer: true, replace: true, metric: state.metric });
+    if (page === state.page && state.d && place.id === state.place.id && samePlace(place, state.place)) return;
+    const keepDay = page === 'day' && state.page === 'day';
+    state.select(place);
+    go(page, {
+        pointer: true,
+        replace: true,
+        metric: state.metric,
+        ...(keepDay ? { index: state.index, entry: { dayMetric: state.dayMetric } } : {})
+    });
     panelTrigger = null;
     cityFocus = true;
-    state.select(place);
     save();
 }
 window.addEventListener('popstate', (event) => {
@@ -648,8 +809,13 @@ window.addEventListener('popstate', (event) => {
         }
         if (route() === state.page) return;
     }
-    const index = state.page === 'day' && route() === 'daily' ? state.index : entry?.index;
-    go(route(), { index, back: true, entry });
+    const page = route();
+    let restore = entry?.visit === visit() && entry.page === page ? entry : null;
+    if (restore && state.page === 'day' && page === 'daily') {
+        // Browsing dates inside a detail updates the parent list selection.
+        restore = { ...restore, index: state.index, instant: selectionTime(current, 'day', state.index) };
+    }
+    go(page, { index: restore?.index, back: true, entry: restore });
 });
 
 function selectPoint(button) {
@@ -669,13 +835,48 @@ function selectPoint(button) {
     state.index = i;
 }
 function preview(event) {
-    if (event.type === 'pointermove' && (event.pointerType !== 'mouse' || (!event.movementX && !event.movementY)))
-        return;
     const b = event.target.closest('button');
     if (b) selectPoint(b);
 }
+function updateProbe(index) {
+    if (state.page !== 'day' || !current?.dayChart) return;
+    const t = moveProbe(main, current.dayChart, index, current.f);
+    if (valid(t)) {
+        state.dayInstant = t;
+        current.dayChart.cursor = index;
+    }
+}
+
+main.addEventListener('input', (event) => {
+    if (event.target.matches('.probe-input')) updateProbe(Number(event.target.value));
+});
+main.addEventListener('change', (event) => {
+    const select = event.target;
+    if (select.matches('select[data-go=chart-field]') && Object.hasOwn(fields, select.value)) {
+        state.dayMetric = select.value;
+        rememberPosition();
+        schedule('chart');
+    }
+});
+// Some WebKit versions report zero movementX/Y even while a mouse moves.
+// Keep the cursor stable after a keyboard selection or a DOM refresh.
+// Touch-only WebKit can also emit a synthetic mouse move after scrolling.
+const hover = matchMedia('(any-hover: hover)');
+let mouseX, mouseY;
+main.addEventListener('pointermove', (event) => {
+    if (!hover.matches || event.pointerType !== 'mouse' || event.buttons) return;
+    const { clientX: x, clientY: y } = event;
+    if (x === mouseX && y === mouseY) return;
+    mouseX = x;
+    mouseY = y;
+    const input = event.target;
+    if (!input.matches('.probe-input')) return preview(event);
+    const rect = input.parentElement.getBoundingClientRect();
+    const count = Number(input.max) + 1;
+    const i = Math.min(count - 1, Math.max(0, Math.floor(((x - rect.left) * count) / rect.width)));
+    if (Number(input.value) !== i) updateProbe(i);
+});
 main.addEventListener('focusin', preview);
-main.addEventListener('pointermove', preview);
 
 stage.addEventListener('click', (event) => {
     const b = event.target.closest('button[data-go]');
@@ -698,7 +899,7 @@ stage.addEventListener('click', (event) => {
             showPanel(action);
             break;
         case 'city-page': {
-            const item = cityPages()[i];
+            const item = cityTargets.get(b);
             if (item && !samePlace(item, state.place)) select(item, 'home');
             break;
         }
@@ -720,6 +921,7 @@ stage.addEventListener('click', (event) => {
             break;
         case 'phase-date':
         case 'day-step':
+        case 'calendar-day':
         case 'wave-hour':
             state.index = i;
             rememberPosition();
@@ -800,10 +1002,15 @@ nav.innerHTML = Object.entries(tabs)
             `<button data-go="${page}" aria-label="${title}" title="${title}">${tabIcons[page]}${page === 'radar' ? mapIcon : ''}<span>${title}</span></button>`
     )
     .join('');
+let reconnected = false;
 function resume() {
     clearTimeout(timer);
     if (document.hidden || sample) return;
-    state.refresh();
+    const firstOnline = reconnected;
+    reconnected = false;
+    if (firstOnline) atlasFailed = false;
+    state.refresh(firstOnline);
+    if (firstOnline && (state.page === 'sky' || state.page === 'marine')) state.marine(true);
     schedule('clock');
     timer = setTimeout(resume, 60100 - (Date.now() % 60000));
 }
@@ -812,11 +1019,10 @@ window.addEventListener('pageshow', (e) => {
     if (e.persisted) resume();
 });
 window.addEventListener('online', () => {
-    if (document.hidden || sample) return;
-    state.refresh(true);
-    if ((state.page === 'sky' || state.page === 'marine') && state.marineState === 'failed')
-        void state.fetch('marine');
+    if (sample) return;
+    reconnected = true;
+    resume();
 });
-writeHistory('replace');
 state.select(start);
+writeHistory('replace');
 resume();

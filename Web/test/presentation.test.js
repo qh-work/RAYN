@@ -14,11 +14,14 @@ test('formatters handle midnight, negative zero, units and absent readings', () 
     assert.equal(f.time(null), '—');
     assert.equal(f.degree(-0.1), '0°');
     assert.equal(f.precip(0), '0.0 mm');
+    assert.equal(f.precip(0.03), '＜0.1 mm');
     assert.equal(f.velocity(NaN), '—');
     const us = makeFormat('America/New_York', { imperial: true, twelve: true, fahrenheit: true });
     assert.equal(us.time(t('2026-12-13T17:00Z')), '下午12:00');
     assert.equal(us.velocity(100), '62 mph');
     assert.equal(us.precip(25.4), '1.00 in');
+    assert.equal(us.precip(0.1), '＜0.01 in');
+    assert.equal(us.precip(0), '0.00 in');
     assert.equal(us.degree(0), '32°');
     assert.equal(number(-0.002, 1), '0.0');
 });
