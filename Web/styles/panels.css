@@ -1,0 +1,231 @@
+body:has(dialog[open]) {
+    overflow: hidden;
+}
+#panel {
+    width: min(94vw, 640px);
+    max-width: none;
+    max-height: 90vh;
+    max-height: 90dvh;
+    padding: 0;
+    border-radius: 30px;
+    background: #102238f7;
+    box-shadow: 0 26px 120px #0005;
+    border: 1px solid #e1f1ff2b;
+    color: inherit;
+    overscroll-behavior: contain;
+}
+#panel::backdrop {
+    background: #04102499;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+.panel-inner {
+    padding: 30px 34px 28px;
+}
+.panel-head,
+.preference,
+.switches,
+.panel-link,
+.place-row {
+    display: flex;
+    align-items: center;
+}
+.panel-head {
+    gap: 14px;
+    margin-bottom: 21px;
+}
+#panel-title {
+    font-size: 26px;
+    font-weight: 560;
+    letter-spacing: 0.005em;
+}
+.panel-close,
+.panel-back {
+    font-size: 23px;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #eef8ff14;
+}
+.panel-close {
+    margin-left: auto;
+}
+.panel-back {
+    font-size: 17px;
+    transform: rotate(180deg);
+}
+#panel button:focus-visible {
+    outline-width: 2px;
+    outline-offset: 2px;
+}
+.panel-head button:hover,
+.place-row > button:hover {
+    background: #fff2;
+}
+#panel h3 {
+    font-weight: 530;
+    font-size: 16px;
+    color: #d3e5f9;
+    margin: 19px 0 9px;
+}
+.preference,
+.panel-link {
+    font-size: 18px;
+    font-weight: 480;
+    justify-content: space-between;
+    padding: 16px 0;
+    width: 100%;
+}
+.preference + .preference,
+.panel-link {
+    border-top: 1px solid #deedff25;
+}
+.switches {
+    gap: 1px;
+    background: #071929a8;
+    padding: 4px;
+    border-radius: 25px;
+}
+.switches button {
+    font-size: 16px;
+    padding: 7px 16px;
+    font-weight: 480;
+    color: var(--muted);
+    border-radius: 22px;
+}
+.switches button[aria-pressed='true'] {
+    color: #0c2238;
+    background: #ebf6ff;
+}
+.explain,
+.about p,
+#panel [role='status'],
+.storage-warning {
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1.7;
+}
+#panel [role='status']:not(:empty) {
+    padding-top: 12px;
+}
+#panel .storage-warning {
+    color: var(--gold);
+}
+.explain {
+    margin: 10px 0 18px;
+}
+.explain:last-of-type {
+    margin-bottom: 0;
+}
+.panel-link .chevron {
+    font-size: 15px;
+    opacity: 0.7;
+}
+#panel .about h3 {
+    font-size: 19px;
+    color: white;
+}
+.about p + p {
+    margin-top: 0.8em;
+}
+#city-search {
+    display: block;
+    width: 100%;
+    font: inherit;
+    font-size: 18px;
+    padding: 14px 18px;
+    color: white;
+    background: #f2fbff0d;
+    border: 1px solid #ffffff45;
+    border-radius: 15px;
+    outline-offset: 4px;
+}
+#city-search::placeholder {
+    color: #e5efffaa;
+}
+#city-search:focus-visible {
+    outline: 2px solid var(--ice);
+}
+#city-results {
+    max-height: 50vh;
+    max-height: 50dvh;
+    overflow-y: auto;
+    padding: 4px;
+    margin: 0 -4px;
+    overscroll-behavior: contain;
+}
+.locate {
+    font-size: 17px;
+    gap: 9px;
+    margin-top: 18px;
+    color: var(--ice);
+}
+.place-row {
+    border-top: 1px solid #fff2;
+    gap: 12px;
+}
+.place-row button {
+    padding: 14px 11px;
+    gap: 12px;
+    justify-content: flex-start;
+    border-radius: 13px;
+    font-size: 18px;
+}
+.place-row button[data-select] {
+    flex: 1;
+    min-width: 0;
+}
+.place-row strong {
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+.place-row small {
+    color: var(--muted);
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+.place-row [aria-current='true'] strong,
+.place-row .save-star[aria-pressed='true'] {
+    color: var(--gold);
+}
+.place-row .save-star {
+    font-size: 22px;
+    color: #e7f1ffbb;
+}
+@media (max-width: 530px) {
+    #panel {
+        border-radius: 24px;
+    }
+    .panel-inner {
+        padding: 19px;
+    }
+    #panel-title {
+        font-size: 22px;
+    }
+    .preference,
+    .panel-link {
+        font-size: 16px;
+        padding-block: 11px;
+    }
+    .switches button {
+        font-size: 14px;
+        padding: 7px 11px;
+    }
+    .explain,
+    .about p {
+        font-size: 14px;
+    }
+    .place-row button {
+        padding-inline: 6px;
+    }
+    .place-row [data-select] {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 3px;
+    }
+    .place-row .save-star {
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+    }
+}

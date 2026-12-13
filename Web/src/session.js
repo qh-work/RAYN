@@ -1,0 +1,127 @@
+import { fetchForecast, fetchAir, fetchMarine } from './weather.js';
+import { fetchAlerts } from './alerts.js';
+import { samePlace } from './preferences.js';
+
+// Short-lived, per-tab city forecasts. Never cache a device fix, an alert
+// or a supplement. Cache keys are exact, including the weather grid point.
+const cacheKey = (place) => JSON.stringify([place.id, place.latitude, place.longitude, place.timezoneIdentifier]);
+const cacheLifetime = 2 * 3600;
+const methods = { forecast: fetchForecast, air: fetchAir, alerts: fetchAlerts, marine: fetchMarine };
+
+// One generation per city and one cancellable task per data source. A slow
+// supplement never blocks the forecast and can never write into another city.
+export class WeatherSession {
+    constructor({ sample, changed, providers = methods, now = () => Date.now() / 1000 }) {
+        this.sample = sample;
+        this.changed = changed;
+        this.providers = providers;
+        this.now = now;
+        this.jobs = new Map();
+        this.recent = new Map();
+        this.last = {};
+        this.extra = {};
+        this.generation = 0;
+        this.d = null;
+    }
+    abort() {
+        ++this.generation;
+        for (const controller of this.jobs.values()) controller.abort();
+        this.jobs.clear();
+    }
+    select(place) {
+        if (this.place && this.place.id === place.id && samePlace(this.place, place) && this.d) {
+            this.changed('same');
+            return;
+        }
+        this.abort();
+        this.place = place;
+        this.d = null;
+        this.last = {};
+        this.extra = {};
+        this.airState = this.alertState = this.forecastState = this.marineState = 'idle';
+        if (this.sample) {
+            this.d = this.sample.cities[place.id];
+            this.forecastState = this.d ? 'ready' : 'failed';
+            this.airState = this.d?.airQuality ? 'ready' : 'unsupported';
+            this.marineState = this.d?.marine ? 'ready' : 'unsupported';
+            this.alertState = 'unsupported';
+            this.changed('city');
+            return;
+        }
+        const now = this.now();
+        for (const [key, value] of this.recent) {
+            const age = now - value.updatedAt;
+            if (age < -300 || age > cacheLifetime) this.recent.delete(key);
+        }
+        const cached = place.id !== 'device' && this.recent.get(cacheKey(place));
+        if (cached) this.d = { ...cached, location: place };
+        this.changed('city');
+        this.refresh();
+    }
+    refresh(force = false) {
+        if (this.sample || !this.place) return;
+        for (const [key, interval] of [
+            ['forecast', 900],
+            ['air', 1800],
+            ['alerts', 600]
+        ]) {
+            const wait = this[this.statusKey(key)] === 'failed' ? 120 : interval;
+            if (force || this.now() - (this.last[key] ?? -Infinity) >= wait) void this.fetch(key);
+        }
+    }
+    marine() {
+        const wait = this.marineState === 'failed' ? 120 : 1800;
+        if (!this.sample && this.place && this.d && this.now() - (this.last.marine ?? -Infinity) >= wait)
+            void this.fetch('marine');
+    }
+    statusKey(key) {
+        return key === 'alerts' ? 'alertState' : key + 'State';
+    }
+    async fetch(key) {
+        if (this.sample || !this.place || this.jobs.has(key) || !Object.hasOwn(this.providers, key)) return;
+        const controller = new AbortController();
+        const generation = this.generation;
+        this.jobs.set(key, controller);
+        const status = this.statusKey(key);
+        this[status] = 'loading';
+        this.changed(key);
+        try {
+            const response = await this.providers[key](this.place, { signal: controller.signal });
+            if (generation !== this.generation) return;
+            if (key !== 'alerts' && response) {
+                const age = response.fetchedAt - response.updatedAt;
+                if (!Number.isFinite(age) || age > 7200 || age < -300) throw new Error('无效的观测时间');
+            }
+            if (key === 'forecast') {
+                this.d = { ...response, ...this.extra };
+                if (this.place.id !== 'device') {
+                    const key = cacheKey(this.place);
+                    this.recent.delete(key);
+                    this.recent.set(key, response);
+                    if (this.recent.size > 6) this.recent.delete(this.recent.keys().next().value);
+                }
+                this[status] = 'ready';
+            } else {
+                this[status] = response ? 'ready' : 'unsupported';
+                if (key === 'air') this.extra.airQuality = response;
+                if (key === 'marine') this.extra.marine = response;
+                if (key === 'alerts') {
+                    this.extra.alerts = response?.alerts ?? [];
+                    this.extra.alertsCheckedAt = response?.checkedAt;
+                }
+                if (this.d) this.d = { ...this.d, ...this.extra };
+            }
+        } catch {
+            if (generation !== this.generation) return;
+            this[status] = 'failed';
+            // An old forecast may still be useful. Its timestamps and
+            // failed state remain visible, never replaced by synthetic data.
+        } finally {
+            if (generation === this.generation) {
+                this.jobs.delete(key);
+                this.last[key] = this.now();
+                this.changed(key);
+            }
+        }
+    }
+}

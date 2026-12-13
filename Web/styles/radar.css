@@ -1,0 +1,542 @@
+/* The map and both legends share one physical time scale. */
+.radar-scene {
+    --radar-muted: #dcebf3c4;
+    flex: 1;
+    min-height: 0;
+    padding: 46px 0 40px;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) 38px 70px;
+    gap: 24px;
+    font-variant-numeric: tabular-nums;
+}
+.radar-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 407px;
+    gap: 56px;
+    min-height: 0;
+}
+.radar-map {
+    position: relative;
+    z-index: 1;
+    overflow: hidden;
+    border-radius: 24px;
+    isolation: isolate;
+    color: #f1f6f9;
+    background: #0c253a;
+}
+.radar-world {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 100%;
+    aspect-ratio: 1224 / 636;
+}
+.radar-world svg,
+.radar-base,
+.radar-echo,
+.radar-echo img {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+.radar-world svg {
+    fill: #c6ddec99;
+    font-size: 20px;
+    pointer-events: none;
+}
+.radar-base path {
+    stroke: #bdd8ea38;
+    stroke-width: 1.25;
+}
+.radar-base .radar-land {
+    fill: #254357;
+    stroke: #92b6c987;
+    stroke-width: 1.55;
+}
+.radar-osm {
+    filter: invert(1) hue-rotate(180deg) saturate(0.46) brightness(1.28) contrast(0.88);
+    opacity: 0.78;
+}
+.radar-base img {
+    display: block;
+    position: absolute;
+}
+.radar-echo img {
+    object-fit: cover;
+    pointer-events: none;
+}
+.radar-pin {
+    fill: #fff;
+    stroke: #0b2134;
+    stroke-width: 2px;
+}
+.radar-pin text {
+    font-size: 23px;
+    font-weight: 480;
+    stroke-width: 5px;
+    paint-order: stroke;
+    stroke-linejoin: round;
+}
+.radar-primary text {
+    font-size: 30px;
+    font-weight: 620;
+}
+.radar-primary .radar-halo {
+    fill: #0c263cc2;
+    stroke: #f4faff96;
+    stroke-width: 1.5;
+}
+.radar-credit {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    color: #ecf2f7;
+    font-size: 18px;
+}
+.radar-credit:not(:empty) {
+    padding: 5px 14px 7px;
+    background: #0e2335d9;
+    border-top-left-radius: 10px;
+}
+.radar-scene a {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: #e5f1fc78;
+    text-underline-offset: 0.18em;
+}
+.radar-scene a:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+}
+.radar-details {
+    align-self: center;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    min-width: 0;
+    position: relative;
+    isolation: isolate;
+}
+.radar-details::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -120px -105px;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, #0c223a73 7%, #0c223a48 43%, transparent 73%);
+}
+.radar-title {
+    display: flex;
+    gap: 18px;
+    align-items: baseline;
+    line-height: 1.4;
+}
+.radar-title h1 {
+    font-size: 34px;
+    font-weight: 580;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.radar-title span {
+    font-size: 26px;
+    color: var(--ice);
+    flex-shrink: 0;
+}
+.radar-when time {
+    display: block;
+    font-size: 76px;
+    font-weight: 290;
+    letter-spacing: -0.045em;
+    line-height: 1.16;
+    white-space: nowrap;
+}
+.radar-date {
+    margin-top: 9px;
+    line-height: 1.4;
+    color: #deebf6;
+    font-size: 25px;
+    min-height: 1.4em;
+}
+.radar-count {
+    font-size: 23px;
+    color: var(--radar-muted);
+    font-weight: 460;
+    min-height: 36px;
+    display: flex;
+    gap: 18px;
+    align-items: center;
+}
+.radar-loading .radar-count:after {
+    content: '';
+    width: 0.65em;
+    height: 0.65em;
+    border: 2px solid #d2e8f454;
+    border-top-color: currentColor;
+    border-radius: 50%;
+    animation: radar-spin 0.9s linear infinite;
+}
+@keyframes radar-spin {
+    to {
+        transform: rotate(1turn);
+    }
+}
+.radar-buttons {
+    display: flex;
+    gap: 20px;
+}
+.radar-scene button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 40px;
+    min-height: 72px;
+    background: #e8f3ff14;
+    font-size: 24px;
+    padding: 0 26px;
+}
+.radar-buttons button {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+}
+.radar-buttons svg {
+    width: 29px;
+    height: 29px;
+    fill: currentColor;
+}
+.radar-scene button:not(:disabled):hover,
+.radar-scene button:focus-visible,
+.radar-scene button.kb {
+    background: #e8f3ff26;
+    border-radius: 40px;
+}
+.radar-scene button:focus-visible,
+.radar-scene button.kb {
+    outline-offset: 2px;
+}
+.radar-scene button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+.radar-note,
+.radar-error {
+    padding-top: 24px;
+    border-top: 1px solid #fff4;
+    color: var(--radar-muted);
+    font-size: 22px;
+    line-height: 1.5;
+}
+.radar-error:not([hidden]) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+}
+.radar-note span {
+    display: block;
+}
+.radar-error button {
+    flex: none;
+    min-height: 55px;
+    color: white;
+}
+.radar-details:has(.radar-error:not([hidden])) .radar-note {
+    display: none;
+}
+.radar-timeline {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    font-size: 24px;
+    font-weight: 490;
+    white-space: nowrap;
+}
+.radar-seek {
+    flex: 1;
+    min-width: 0;
+    padding: 0 11px;
+    display: flex;
+    height: 44px;
+    align-items: center;
+    border-radius: 8px;
+}
+.radar-track {
+    width: 100%;
+    height: 2px;
+    background: #ffffff48;
+    position: relative;
+}
+.radar-track i {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    border-radius: 20px;
+}
+.radar-ticks i {
+    width: 3px;
+    height: 13px;
+    background: #ffffffa3;
+}
+.radar-dot,
+.radar-target {
+    width: 20px;
+    height: 20px;
+}
+.radar-dot {
+    background: var(--gold);
+}
+.radar-target {
+    border: 2px solid white;
+}
+.radar-track input {
+    position: absolute;
+    opacity: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    height: 44px;
+    margin: 0;
+    left: -10px;
+    width: calc(100% + 20px);
+    cursor: pointer;
+    accent-color: white;
+}
+.radar-track input:disabled {
+    cursor: default;
+}
+.radar-seek:has(input:focus-visible) {
+    outline: 3px solid #f9fbff;
+    outline-offset: 3px;
+}
+.radar-legend {
+    display: grid;
+    grid-template-columns: 284px minmax(0, 1fr) 284px;
+    gap: 20px;
+    align-items: center;
+    font-size: 23px;
+    color: #e8f3ffda;
+}
+.radar-scale {
+    display: flex;
+    align-items: center;
+    text-align: center;
+    justify-content: center;
+}
+.radar-scale span {
+    flex: 1;
+    padding-top: 8px;
+    border-top: 14px solid;
+}
+.radar-graphic,
+.radar-graphic img {
+    width: 100%;
+    display: block;
+}
+.radar-graphic > div {
+    overflow: hidden;
+}
+.radar-graphic > div + div {
+    display: none;
+}
+.radar-source {
+    text-align: right;
+    font-size: 21px;
+    white-space: nowrap;
+}
+.radar-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 22px;
+    font-size: 30px;
+    grid-row: 1 / -1;
+}
+
+/* The same projected rectangle is cropped symmetrically on phones.
+   The marker, echoes, and shoreline always use identical transforms. */
+.compact .radar-scene {
+    display: flex;
+    flex-direction: column;
+    gap: 17px;
+    padding: 10px 0 24px;
+    min-width: 0;
+}
+.compact .radar-main {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    width: 100%;
+}
+.compact .radar-map {
+    width: 100%;
+    aspect-ratio: 1.43;
+    border-radius: 16px;
+}
+.compact .radar-world {
+    height: 100%;
+    width: auto;
+}
+.compact .radar-pin text {
+    font-size: 35px;
+    stroke-width: 7px;
+}
+.compact .radar-primary text {
+    font-size: 42px;
+}
+.compact .radar-edge {
+    display: none;
+}
+.compact .radar-base text {
+    font-size: 28px;
+}
+.compact .radar-latitude {
+    transform: translateX(164px);
+}
+.compact .radar-credit {
+    font-size: 11px;
+}
+.compact .radar-details {
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 7px 14px;
+    grid-template-areas: 'title time' 'count date' 'buttons buttons' 'note note';
+}
+.compact .radar-details::before {
+    inset: -12px;
+    background: radial-gradient(ellipse at center, #0c223a64, #0c223a3a 35%, transparent 69%);
+}
+.compact .radar-title {
+    grid-area: title;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+}
+.compact .radar-title h1 {
+    font-size: 22px;
+    max-width: 100%;
+}
+.compact .radar-title span {
+    font-size: 15px;
+}
+.compact .radar-when {
+    display: contents;
+}
+.compact .radar-when time {
+    grid-area: time;
+    font-size: clamp(30px, 8vw, 52px);
+    text-align: right;
+}
+.compact .radar-date {
+    grid-area: date;
+    margin: 0;
+    font-size: 14px;
+    text-align: right;
+}
+.compact .radar-count {
+    grid-area: count;
+    font-size: 14px;
+    min-height: 22px;
+    gap: 8px;
+}
+.compact .radar-buttons {
+    grid-area: buttons;
+    margin-top: 10px;
+    gap: 14px;
+}
+.compact .radar-scene button {
+    min-height: 46px;
+    font-size: 16px;
+}
+.compact .radar-buttons svg {
+    width: 20px;
+    height: 20px;
+}
+.compact .radar-note,
+.compact .radar-error {
+    grid-area: note;
+    border: 0;
+    padding-top: 4px;
+    font-size: 14px;
+}
+.compact .radar-note span {
+    display: none;
+}
+.compact .radar-timeline {
+    gap: 9px;
+    font-size: clamp(12px, 3.3vw, 18px);
+    height: 24px;
+}
+.compact .radar-seek {
+    padding: 0 8px;
+}
+.compact .radar-ticks i {
+    width: 2px;
+    height: 10px;
+}
+.compact .radar-dot,
+.compact .radar-target {
+    width: 14px;
+    height: 14px;
+}
+.compact .radar-legend {
+    grid-template-columns: auto auto;
+    gap: 10px 5px;
+    font-size: 14px;
+}
+.compact .radar-scale {
+    grid-column: 1 / -1;
+    grid-row: 2;
+}
+.compact .radar-scale span {
+    padding-top: 4px;
+    border-top-width: 10px;
+}
+.compact .radar-source {
+    font-size: clamp(11px, 3.1vw, 15px);
+    white-space: normal;
+}
+.compact .radar-empty {
+    padding: 70px 0;
+    font-size: 19px;
+    text-align: center;
+}
+@media (max-width: 560px) {
+    .compact .radar-graphic {
+        display: grid;
+        gap: 5px;
+    }
+    .compact .radar-graphic img {
+        width: 200%;
+        max-width: none;
+    }
+    .compact .radar-graphic > div + div {
+        display: block;
+    }
+    .compact .radar-graphic > div + div img {
+        transform: translateX(-50%);
+    }
+}
+@media (max-height: 750px) {
+    .compact .radar-scene {
+        padding-top: 0;
+        gap: 12px;
+    }
+    .compact .radar-main {
+        gap: 12px;
+    }
+    .compact .radar-details {
+        row-gap: 5px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .radar-loading .radar-count:after {
+        animation: none;
+    }
+}

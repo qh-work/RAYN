@@ -1,0 +1,485 @@
+/* Solar elapsed time and lunar phase share the same horizon on both pages. */
+.no-crossing,
+.phase-hero {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    gap: 62px;
+    height: 263px;
+    font-size: 34px;
+}
+.phase-text {
+    font-size: 49px;
+    font-weight: 520;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    letter-spacing: 0.02em;
+}
+.phase-text small {
+    font-size: 27px;
+    color: #deefffe0;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+.phase-text .chevron,
+.sky-title .chevron {
+    opacity: 0.72;
+    font-size: 0.68em;
+}
+.moon-disk {
+    width: 82px;
+    aspect-ratio: 1;
+    display: block;
+    position: relative;
+    flex-shrink: 0;
+    isolation: isolate;
+}
+.moon-disk.large {
+    width: 242px;
+}
+.moon-face {
+    border-radius: 50%;
+    overflow: hidden;
+    position: absolute;
+    inset: 0;
+    background: #12263c url('../assets/moon.jpg') no-repeat center/119.2%;
+}
+.large .moon-face {
+    inset: 10%;
+}
+.moon-disk svg {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+.moon-face:after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(ellipse, transparent 51%, #0a17300e 61%, #09101f42 73%);
+    box-shadow: inset 0 0 2px 0.5px #e1efff56;
+}
+.lunar-bar {
+    border-top: 1px solid #d6e9ff50;
+    padding-top: 25px;
+}
+.sky-summary,
+.astro-detail,
+.marine {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+}
+.sky-summary {
+    flex-direction: column;
+    justify-content: center;
+    gap: 54px;
+}
+.sky-pair,
+.astro-detail {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    position: relative;
+    align-items: center;
+    gap: 144px;
+}
+.sky-pair:after,
+.astro-detail:after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translateY(-50%);
+    content: '';
+    width: 1px;
+    background: var(--line);
+    height: 85%;
+}
+.sky-column {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 39px;
+    text-align: left;
+    min-width: 0;
+    padding-inline: 10px;
+}
+.sky-title {
+    font-size: 46px;
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    font-weight: 530;
+}
+.sky-column .dial {
+    height: 330px;
+    justify-content: space-between;
+    top: auto;
+}
+.sky-column .dial,
+.sun-info .dial {
+    width: 100%;
+    padding: 0;
+}
+.sky-column .path {
+    height: 277px;
+}
+.sky-column .dialbar {
+    margin: 0;
+}
+.sky-column .lunar-bar {
+    padding-top: 0;
+    border: 0;
+}
+.sky-column .phase-hero {
+    height: 277px;
+}
+.sky-column .moon-disk {
+    width: 259px;
+}
+.sky-footer,
+.two-stats {
+    display: grid;
+    grid-template-columns: 46% 54%;
+    border-top: 1px solid var(--line);
+    padding-top: 36px;
+    gap: 32px 0;
+}
+.stat {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    text-align: left;
+    align-items: start;
+    min-width: 0;
+}
+.stat small,
+.moon-summary p,
+.solar-note {
+    font-size: 25px;
+    color: var(--muted);
+    font-weight: 430;
+}
+.stat strong {
+    font-size: 35px;
+    font-weight: 520;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+}
+.sea-link {
+    width: 100%;
+    gap: 38px;
+    justify-content: flex-start;
+    border-top: 1px solid var(--line);
+    padding: 36px 10px 0;
+    font-size: 29px;
+}
+.sea-link .icon {
+    color: var(--ice);
+    font-size: 36px;
+}
+.sea-link .chevron {
+    margin-left: auto;
+    font-size: 23px;
+}
+.sea-link span + span {
+    color: var(--muted);
+}
+.sun-info,
+.lunar-focus,
+.lunar-fortnight {
+    display: flex;
+    flex-direction: column;
+    gap: 45px;
+}
+.sun-info .dial {
+    top: 0;
+}
+.sun-info p,
+.lunar-fortnight p,
+.marine p {
+    color: var(--muted);
+    font-size: 23px;
+    line-height: 1.7;
+}
+.sun-info .two-stats strong {
+    font-size: 31px;
+}
+.sun-trend {
+    font-size: 24px;
+    font-variant-numeric: tabular-nums;
+}
+.sun-row {
+    display: grid;
+    grid-template-columns: 12% 20% 1fr 20% 24%;
+    height: 55px;
+    align-items: center;
+}
+.sun-row > span:nth-child(4),
+.sun-row > :last-child {
+    text-align: right;
+}
+.sun-row strong {
+    font-weight: 510;
+    font-size: 23px;
+}
+.sun-row.heading {
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 22px;
+}
+.sun-progress {
+    height: 8px;
+    background: #fff2;
+    border-radius: 10px;
+}
+.sun-progress i {
+    height: 100%;
+    display: block;
+    background: linear-gradient(90deg, #fff6c0, #ffca85);
+    border-radius: 10px;
+}
+.moon-summary {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+}
+.moon-summary h2 {
+    font-size: 55px;
+    font-weight: 500;
+    margin: 12px 0;
+}
+.moon-summary .moon-disk {
+    width: 307px;
+}
+.lunar-fortnight h2 {
+    font-size: 36px;
+    font-weight: 490;
+}
+.lunar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 32px 10px;
+}
+.phase-date {
+    flex-direction: column;
+    padding: 16px 0;
+    gap: 20px;
+    font-size: 24px;
+    color: var(--muted);
+    min-width: 0;
+}
+.phase-date .moon-disk {
+    width: 74%;
+}
+.phase-date small {
+    font-size: 23px;
+}
+.phase-date[aria-pressed='true'],
+.wave-mark[aria-pressed='true'] {
+    background: #f1f8ff1c;
+    border-radius: 20px;
+    color: white;
+}
+.phase-date:hover,
+.hour:hover {
+    background: #fff1;
+    border-radius: 18px;
+}
+.marine {
+    flex-direction: column;
+    justify-content: space-evenly;
+}
+.marine-hero {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.marine-hero h2 {
+    display: flex;
+    gap: 24px;
+    align-items: center;
+    font-weight: 460;
+    font-size: 92px;
+}
+.marine-hero h2 .icon {
+    color: var(--ice);
+    font-size: 74px;
+}
+.sea-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 26px;
+    width: 58%;
+}
+.wave-chart {
+    display: flex;
+    height: 260px;
+    margin-bottom: 60px;
+    border-bottom: 1px solid var(--line);
+}
+.wave-mark {
+    flex: 1;
+    align-items: flex-end;
+    position: relative;
+    min-width: 0;
+}
+.wave-mark i {
+    width: 36%;
+    background: #96dffeaa;
+    border-radius: 10px 10px 0 0;
+}
+.wave-mark[aria-pressed='true'] i {
+    background: var(--ice);
+}
+.wave-mark small {
+    position: absolute;
+    top: calc(100% + 16px);
+    font-size: 23px;
+}
+@media (max-width: 960px), (max-aspect-ratio: 6/5) {
+    .compact .sky-summary,
+    .compact .astro-detail,
+    .compact .sky-pair {
+        display: flex;
+        flex-direction: column;
+        gap: 32px;
+        align-items: stretch;
+    }
+    .compact .sky-column,
+    .compact .sun-info,
+    .compact .lunar-focus,
+    .compact .lunar-fortnight {
+        gap: 20px;
+        padding: 0;
+    }
+    .compact .sky-column .dial {
+        height: auto;
+        width: 100%;
+    }
+    .compact .sky-column .path,
+    .compact .sky-column .phase-hero {
+        height: auto;
+    }
+    .compact .sky-column .dialbar {
+        margin-top: 10px;
+    }
+    .compact .sky-pair:after,
+    .compact .astro-detail:after {
+        display: none;
+    }
+    .compact .sky-column + .sky-column {
+        padding-top: 28px;
+        border-top: 1px solid var(--line);
+    }
+    .compact .sky-title {
+        font-size: 25px;
+        gap: 10px;
+    }
+    .compact .sky-footer,
+    .compact .two-stats {
+        gap: 18px 6px;
+        padding-top: 18px;
+        grid-template-columns: 42% 1fr;
+    }
+    .compact .stat {
+        gap: 4px;
+    }
+    .compact .stat strong {
+        font-size: clamp(16px, 4.4vw, 24px);
+    }
+    .compact .stat small,
+    .compact .sun-info p,
+    .compact .lunar-fortnight p,
+    .compact .marine p,
+    .compact .moon-summary p {
+        font-size: 14px;
+    }
+    .compact .sea-link {
+        font-size: 15px;
+        padding: 18px 0 0;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    .compact .sea-link .icon {
+        font-size: 19px;
+    }
+    .compact .sea-link .chevron {
+        font-size: 13px;
+    }
+    .compact .sun-row,
+    .compact .sun-row strong,
+    .compact .sun-row.heading {
+        font-size: clamp(11px, 3.1vw, 16px);
+        height: 40px;
+    }
+    .compact .sun-row {
+        grid-template-columns: 13% 18% 1fr 19% 28%;
+    }
+    .compact .sun-row strong {
+        letter-spacing: -0.25px;
+    }
+    .compact .sun-progress {
+        height: 6px;
+    }
+    .compact .moon-summary {
+        gap: 16px;
+    }
+    .compact .moon-summary h2 {
+        font-size: 32px;
+    }
+    .compact .moon-summary .moon-disk {
+        width: 38%;
+    }
+    .compact .lunar-fortnight h2 {
+        font-size: 22px;
+    }
+    .compact .lunar-grid {
+        gap: 8px 0;
+    }
+    .compact .phase-date,
+    .compact .phase-date small {
+        font-size: clamp(13px, 3vw, 16px);
+    }
+    .compact .phase-date {
+        gap: 9px;
+        padding: 12px 0;
+        border-radius: 10px;
+    }
+    .compact .marine {
+        gap: 24px;
+    }
+    .compact .marine-hero {
+        display: block;
+    }
+    .compact .marine-hero h2 {
+        font-size: 44px;
+        margin: 10px 0 24px;
+        gap: 16px;
+    }
+    .compact .marine-hero .icon {
+        font-size: 36px;
+    }
+    .compact .sea-stats {
+        width: 100%;
+        gap: 18px 6px;
+    }
+    .compact .wave-scroll {
+        overflow-x: auto;
+    }
+    .compact .wave-chart {
+        min-width: 690px;
+        height: 140px;
+        margin: 14px 10px 40px;
+    }
+    .compact .wave-mark small {
+        font-size: 14px;
+        top: calc(100% + 10px);
+    }
+}

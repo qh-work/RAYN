@@ -1,0 +1,1027 @@
+/* The city switcher stays in the toolbar. The observation, forecast and
+   instruments are a single reading surface with separate focus targets. */
+#frame[data-page='home'] {
+    --card-edge: rgba(232, 245, 255, 0.14);
+    --card-top: rgba(22, 62, 99, 0.65);
+    --card-bottom: rgba(10, 38, 65, 0.64);
+    --readout: #f9fcff;
+    --secondary: #eef6ff;
+    --rain: #c2ecff;
+    --divider: rgba(225, 241, 255, 0.23);
+    --pad: 30px;
+    --corner: 32px;
+    --heading: 68px;
+}
+#frame[data-page='home'][data-light='night'] {
+    --card-top: rgba(107, 161, 206, 0.19);
+    --card-bottom: rgba(90, 147, 200, 0.1);
+    --card-edge: rgba(215, 240, 255, 0.11);
+}
+body:not(.compact) #frame[data-page='home'] {
+    padding: 60px 100px 57px;
+}
+body:not(.compact) #frame[data-page='home'] header {
+    height: 74px;
+    margin-bottom: 25px;
+}
+body:not(.compact) #frame[data-page='home'] nav {
+    position: static;
+    transform: none;
+    gap: 16px;
+}
+body:not(.compact) #frame[data-page='home'] nav button {
+    display: none;
+}
+body:not(.compact) #frame[data-page='home'] .tools {
+    gap: 16px;
+    background: #e4f3ff14;
+    border: 1px solid #e7f4ff34;
+    padding: 8px 17px;
+    border-radius: 50px;
+}
+body:not(.compact) #frame[data-page='home'] nav :is([data-go='radar'], [data-go='sky']) {
+    display: flex;
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    position: relative;
+    color: #f6fbff;
+    font-size: 34px;
+    border-radius: 50%;
+}
+body:not(.compact) #frame[data-page='home'] nav button:hover {
+    background: var(--soft);
+}
+body:not(.compact) #frame[data-page='home'] nav .icon {
+    display: block;
+}
+body:not(.compact) #frame[data-page='home'] nav span {
+    position: absolute;
+    bottom: -10px;
+    left: 50%;
+    transform: translate(-50%, 100%);
+    z-index: 5;
+    border-radius: 24px;
+    background: #102941fa;
+    border: 1px solid #b2cff441;
+    color: white;
+    font-size: 23px;
+    padding: 9px 20px;
+    opacity: 0;
+    pointer-events: none;
+    font-weight: 480;
+}
+body:not(.compact) #frame[data-page='home'] nav button:is(:hover, :focus-visible) span {
+    opacity: 1;
+}
+body:not(.compact) #frame[data-page='home'] .clock {
+    margin-right: 39px;
+    font-size: 34px;
+    font-weight: 510;
+}
+body:not(.compact) #frame[data-page='home'] .place-date {
+    display: block;
+    font-size: 27px;
+    color: #edf6ff;
+    font-weight: 445;
+    line-height: 1.1;
+    margin-left: 38px;
+    padding-left: 35px;
+    border-left: 1px solid #fff4;
+}
+#frame[data-page='home'] footer {
+    color: #d8e6f2;
+    font-size: 23px;
+}
+#frame[data-page='home'] footer .brand {
+    font-size: 20px;
+    letter-spacing: 4px;
+    font-weight: 645;
+    opacity: 0.83;
+    margin-right: 15px;
+    gap: 10px;
+}
+.brand svg {
+    width: 27px;
+}
+.logo.city {
+    font-size: 42px;
+    letter-spacing: 0;
+    gap: 15px;
+    font-weight: 550;
+    max-width: 40%;
+    line-height: 1.3;
+}
+.logo.city .place-name {
+    font-weight: inherit;
+    min-width: 0;
+    max-width: none;
+}
+.logo.city .icon:first-child {
+    width: 34px;
+    height: 34px;
+    fill: currentColor;
+}
+.logo.city .chevron {
+    width: 22px;
+    height: 22px;
+    opacity: 0.84;
+}
+.logo.city:focus-visible {
+    border-radius: 25px;
+}
+.forecast-panels {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr 0.86fr 658px;
+    grid-template-rows: minmax(0, 1fr) 281px 213px;
+    gap: 22px;
+    margin-bottom: 24px;
+    color: var(--readout);
+}
+.hero {
+    grid-column: 1/4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    min-height: 0;
+    min-width: 0;
+}
+.reading {
+    display: grid;
+    grid-template-columns: auto auto auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    text-align: left;
+    max-width: 100%;
+    font-size: 178px;
+    gap: 0 44px;
+    text-shadow: 0 2px 20px #08233c15;
+}
+.reading:focus-visible {
+    border-radius: 30px;
+    outline-offset: 16px;
+}
+.reading.wide {
+    font-size: 161px;
+    column-gap: 31px;
+}
+.reading.extra {
+    font-size: 140px;
+    column-gap: 27px;
+}
+.reading > .wx {
+    font-size: 121px;
+    grid-row: 1/3;
+}
+.degree {
+    grid-row: 1/3;
+    display: flex;
+    align-items: flex-start;
+    line-height: 1;
+    letter-spacing: -0.074em;
+    font-weight: 240;
+    font-variant-numeric: lining-nums;
+}
+.degree sup {
+    font-size: 0.555em;
+    margin: 0.09em 0 0 0.115em;
+    letter-spacing: 0;
+    font-weight: 270;
+    line-height: 1;
+}
+.description {
+    display: flex;
+    align-items: baseline;
+    gap: 22px;
+    align-self: end;
+    padding-bottom: 10px;
+    white-space: nowrap;
+}
+.condition {
+    font-size: 46px;
+    font-weight: 505;
+    line-height: 1.2;
+}
+.reading.long-condition .condition {
+    font-size: 39px;
+}
+.feels {
+    font-size: 29px;
+    font-weight: 440;
+    color: #e6effa;
+}
+.condition-meta {
+    align-self: start;
+    display: flex;
+    gap: 27px;
+    font-size: 30px;
+    line-height: 1.35;
+    font-weight: 460;
+    padding-top: 10px;
+    white-space: nowrap;
+}
+body:not(.compact) #frame[data-page='home'][data-light='day'] .next-days {
+    background: linear-gradient(133deg, #103760bc, #0e2d4caf);
+}
+
+.glass {
+    border-radius: var(--corner);
+    padding: 0 var(--pad);
+    min-width: 0;
+    position: relative;
+    background: linear-gradient(156deg, var(--card-top), var(--card-bottom));
+    box-shadow:
+        inset 0 0 0 1px var(--card-edge),
+        inset 0 1px 0 rgba(245, 253, 255, 0.04);
+    -webkit-backdrop-filter: blur(19px) saturate(120%);
+    backdrop-filter: blur(19px) saturate(120%);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+}
+.glass .tile-head {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 11px;
+    height: var(--heading);
+    flex: none;
+    text-align: left;
+    color: var(--secondary);
+    line-height: 1.34;
+    letter-spacing: 0.08px;
+    font-weight: 485;
+    font-size: 25px;
+}
+.tile-head > span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.tile-head .icon {
+    font-size: 1.15em;
+}
+.tile-head .chevron {
+    margin-left: auto;
+    opacity: 0.76;
+    font-size: 0.83em;
+}
+.glass button.tile-head {
+    border-bottom: 1px solid var(--divider);
+}
+.glass .warning {
+    color: #ffe19c;
+}
+.glass button:focus-visible {
+    outline-offset: -2px;
+}
+.glass .pop {
+    color: var(--rain);
+    font-weight: 540;
+    line-height: 1.17;
+}
+.next-hours {
+    grid-column: 1/4;
+}
+body:not(.compact) #frame[data-clock='12'] .hours .hour:nth-child(n + 8) {
+    display: none;
+}
+body:not(.compact) #frame[data-clock='12'] .solar-hour .time {
+    font-size: 23px;
+}
+body:not(.compact) #frame[data-clock='12'] .hour .time {
+    letter-spacing: -0.03em;
+}
+#frame[data-clock='12'] .hour-stamp strong {
+    font-size: 43px;
+}
+#frame[data-clock='12'] .hourly .plot-time {
+    font-size: 19px;
+}
+.hours {
+    display: flex;
+    align-items: stretch;
+    flex: 1;
+    margin: 6px -10px 10px;
+}
+.hour {
+    flex: 1;
+    min-width: 0;
+    gap: 14px;
+    flex-direction: column;
+    line-height: 1.24;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    border-radius: 17px;
+}
+.hour .time {
+    font-size: 25px;
+    font-weight: 445;
+}
+.hour:first-child .time {
+    font-weight: 620;
+}
+.hour .icon {
+    font-size: 45px;
+}
+.hour .pop {
+    display: none;
+    font-size: 23px;
+}
+.hour .value {
+    font-size: 34px;
+    font-weight: 510;
+    letter-spacing: -0.4px;
+    padding-left: 0.12em;
+}
+.solar-hour .icon {
+    color: #ffda87;
+    font-size: 45px;
+    margin-block: 2px;
+}
+.solar-hour .value {
+    font-size: 25px;
+    line-height: 1.68;
+    padding: 0;
+}
+.solar-hour .time {
+    font-size: 23px;
+}
+body:not(.compact) .hours .hour:nth-child(n + 10) {
+    display: none;
+}
+.hours:has(.hour:nth-child(-n + 9) .pop:not(:empty)) .hour {
+    gap: 8px;
+}
+.hours:has(.hour:nth-child(-n + 9) .pop:not(:empty)) .pop {
+    display: block;
+    margin-top: -3px;
+    min-height: 1.17em;
+}
+.next-days {
+    grid-column: 4;
+    grid-row: 1/4;
+}
+.outlook {
+    display: grid;
+    flex: 1;
+    grid-template-rows: repeat(var(--days, 10), 1fr);
+    padding-bottom: 10px;
+}
+.outlook-row {
+    display: grid;
+    grid-template-columns: 96px 125px 75px 1fr 75px;
+    align-items: center;
+    text-align: left;
+    font-weight: 490;
+    font-size: 28px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.24;
+}
+.outlook-row + .outlook-row {
+    border-top: 1px solid var(--divider);
+}
+.outlook-row > span:first-child {
+    font-size: 27px;
+    font-weight: 465;
+}
+.day-icon {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.day-icon .wx {
+    font-size: 38px;
+}
+.day-icon .pop {
+    font-size: 23px;
+}
+.range-low,
+.range-high {
+    text-align: right;
+    letter-spacing: -0.32px;
+}
+.range-low {
+    color: #dbe8f4;
+}
+.temperature-range b,
+.aq-scale i {
+    display: block;
+    position: absolute;
+    width: 11px;
+    height: 11px;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    background: #fff;
+    box-shadow: 0 0 0 3px #143455;
+    border-radius: 50%;
+}
+.outlook .temperature-range {
+    margin: 0 5px 0 17px;
+    background: rgba(5, 24, 40, 0.38);
+    height: 8px;
+}
+.outlook .temperature-range i {
+    min-width: 6px;
+}
+.measure-tile {
+    align-items: flex-start;
+    text-align: left;
+    --heading: 66px;
+    padding-bottom: 23px;
+}
+.measure-tile .tile-head {
+    width: 100%;
+    padding-top: 3px;
+}
+.measure {
+    font-size: 31px;
+    line-height: 1.15;
+    font-weight: 480;
+    letter-spacing: -0.25px;
+    white-space: nowrap;
+    margin-top: 4px;
+}
+.measure strong {
+    font-size: 54px;
+    letter-spacing: -2px;
+    font-weight: 460;
+}
+.measure small {
+    font-size: 25px;
+    letter-spacing: 0.1px;
+}
+.measure-note {
+    font-size: 23px;
+    white-space: nowrap;
+    max-width: 100%;
+    line-height: 1.25;
+    margin-top: auto;
+    color: #ecf4ff;
+}
+.aq-scale {
+    position: relative;
+    border-radius: 15px;
+    height: 8px;
+    width: 100%;
+    margin-top: auto;
+    margin-bottom: 1px;
+    background: linear-gradient(90deg, #58d4ac, #b9e47c, #ffda74, #ff955e, #f77483, #c18ae2);
+}
+.compass {
+    position: absolute;
+    right: var(--pad);
+    width: 84px;
+    height: 84px;
+    top: 62px;
+}
+button.glass:focus-visible {
+    border-radius: var(--corner);
+    outline-offset: 3px;
+}
+@media (hover: hover) {
+    .glass button:hover {
+        background-color: rgba(255, 255, 255, 0.075);
+    }
+    button.glass:hover {
+        box-shadow: inset 0 0 0 2px #ffffff70;
+    }
+    .glass:hover .tile-head {
+        color: white;
+    }
+}
+@media (prefers-reduced-transparency: reduce) {
+    #frame[data-page='home'] .glass {
+        background: #1c3853;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+}
+@media (prefers-contrast: more) {
+    #frame[data-page='home'] .glass {
+        --divider: #ffffff83;
+        --rain: #c9efff;
+        --secondary: #fff;
+        background: #102b48;
+    }
+}
+
+/* The same controls reflow to one column on a phone. The three parts of
+   the reading stay on one line, including a signed or three-digit value. */
+.compact #frame[data-page='home'] {
+    --side: clamp(14px, 4.15vw, 28px);
+    --gap: 0;
+    --card-edge: #e2f4ff25;
+    --card-top: #143654a8;
+    --card-bottom: #0d2f50af;
+    --heading: 44px;
+    --pad: clamp(14px, 4.1vw, 25px);
+    --corner: 21px;
+    padding: calc(env(safe-area-inset-top, 0px) + clamp(8px, 1.5svh, 18px))
+        max(var(--side), env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 107px)
+        max(var(--side), env(safe-area-inset-left));
+}
+.compact #frame[data-page='home'][data-light='night'] {
+    --card-top: #33527166;
+    --card-bottom: #203f6082;
+    --card-edge: #e0f3ff1c;
+}
+.compact #frame[data-page='home'] header {
+    height: 46px;
+    padding-left: 6px;
+}
+.compact #frame[data-page='home'] .logo.city {
+    min-height: 46px;
+    gap: 6px;
+    white-space: nowrap;
+    max-width: calc(100% - 128px);
+    font-size: clamp(23px, 6.2vw, 34px);
+    font-weight: 525;
+    letter-spacing: 0.02em;
+}
+.compact #frame[data-page='home'] .city .place-name {
+    font-size: inherit;
+}
+.compact .city .icon:first-child {
+    display: none;
+}
+.compact #frame[data-page='home'] .city .chevron {
+    width: 14px;
+    height: 14px;
+}
+.compact #frame[data-page='home'] .clock {
+    font-size: 16px;
+    gap: 6px;
+    font-weight: 520;
+    letter-spacing: -0.02em;
+}
+.compact #frame[data-page='home'] .gear {
+    font-size: 21px;
+}
+.compact #frame[data-page='home'] footer {
+    margin-top: 18px;
+    font-size: 12px;
+    color: #ebf4ff;
+}
+.compact #frame[data-page='home'] footer .brand {
+    display: none;
+}
+.compact #frame[data-page='home'][data-light='day']::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 270px;
+    pointer-events: none;
+    background: linear-gradient(transparent, rgba(4, 21, 42, 0.36) 62%);
+    z-index: -1;
+}
+.compact .forecast-panels {
+    margin: 0;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto;
+    gap: clamp(10px, 1.55svh, 15px);
+}
+.compact .hero {
+    grid-column: 1/-1;
+    padding: 0 6px;
+}
+.compact .reading {
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-rows: 1fr auto auto 1fr;
+    align-items: center;
+    justify-items: center;
+    column-gap: clamp(9px, 3.2vw, 21px);
+    margin-top: clamp(14px, 5.5svh, 57px);
+    margin-bottom: clamp(18px, 3svh, 37px);
+    min-height: clamp(92px, 24vw, 148px);
+    font-size: clamp(82px, 25.6vw, 139px);
+}
+.compact .reading .degree {
+    grid-row: 1/5;
+    grid-column: 2;
+    font-weight: 220;
+}
+.compact .reading.wide {
+    font-size: clamp(64px, 19.4vw, 112px);
+}
+.compact .reading.extra {
+    font-size: clamp(46px, 14.4vw, 92px);
+}
+.compact .reading .description {
+    display: contents;
+}
+.compact .reading > .wx {
+    grid-column: 1;
+    grid-row: 1/3;
+    align-self: end;
+    font-size: clamp(43px, 12vw, 84px);
+}
+.compact .condition {
+    grid-column: 1;
+    grid-row: 3/5;
+    align-self: start;
+    padding-top: 5px;
+    font-size: clamp(16px, 4.8vw, 28px);
+    text-align: center;
+    white-space: normal;
+}
+.compact .reading.long-condition .condition {
+    font-size: clamp(14px, 3.8vw, 22px);
+    text-wrap: balance;
+}
+.compact .feels,
+.compact .condition-meta {
+    font-size: clamp(14px, 4.05vw, 23px);
+    font-weight: 485;
+    letter-spacing: -0.01em;
+    line-height: 1.4;
+    grid-column: 3;
+    justify-self: center;
+    white-space: nowrap;
+}
+.compact .condition-meta {
+    align-items: flex-start;
+    flex-direction: column;
+    grid-row: 2;
+    gap: 0.3em;
+    padding: 0;
+}
+.compact .feels {
+    grid-row: 3;
+    color: #e3f2ff;
+    padding-top: 0.3em;
+}
+.compact .feels,
+.compact .condition-meta {
+    min-width: 4.6em;
+}
+.compact .reading:is(.wide, .extra) :is(.feels, .condition-meta) {
+    font-size: clamp(12.8px, 3.76vw, 21px);
+}
+@media (max-width: 359px) {
+    .compact .reading {
+        column-gap: 6px;
+    }
+    .compact .condition {
+        font-size: 16px;
+    }
+    .compact .clock {
+        font-size: 15px;
+    }
+}
+@media (max-width: 600px) {
+    .compact:has(#frame[data-page='home']) #sky {
+        transform: translateY(-43px);
+        height: calc(100% + 43px);
+    }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .compact #frame[data-page='home'] .glass {
+        background: #132e4a;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+}
+.compact .glass .tile-head {
+    font-size: clamp(13px, 3.55vw, 17px);
+    gap: 6px;
+    font-weight: 510;
+}
+.compact .tile-head .chevron {
+    font-size: 13px;
+}
+.compact .tile-head > .icon:first-child {
+    font-size: 1.11em;
+}
+.compact .next-hours {
+    grid-column: 1/-1;
+}
+.compact .next-hours .tile-head {
+    font-size: clamp(14px, 3.9vw, 18px);
+    color: #f4faff;
+    min-height: var(--heading);
+    height: auto;
+    padding-block: 11px;
+    font-weight: 465;
+    letter-spacing: -0.02em;
+}
+.compact .next-hours .warning {
+    color: #ffe295;
+}
+.compact .next-hours .tile-head span {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+}
+.compact .next-hours .tile-head:not(.warning) > .icon:first-child {
+    display: none;
+}
+.compact .hours {
+    align-items: stretch;
+    justify-content: flex-start;
+    overflow: auto hidden;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 6px;
+    scrollbar-width: none;
+    margin: 0 calc(-1 * var(--pad));
+    padding: 8px 6px 10px;
+    overscroll-behavior-x: contain;
+}
+.compact .hours::-webkit-scrollbar {
+    display: none;
+}
+.compact .hour {
+    flex: 0 0 calc(100% / 6);
+    scroll-snap-align: start;
+    gap: 9px;
+    padding: 5px 0;
+    letter-spacing: -0.05em;
+    white-space: nowrap;
+}
+.compact .hour .time {
+    font-size: clamp(14px, 3.75vw, 18px);
+}
+.compact .hour .icon {
+    font-size: clamp(28px, 7.4vw, 41px);
+}
+.compact .hour .value {
+    font-size: clamp(19px, 5vw, 25px);
+    font-weight: 520;
+}
+.compact .hour.solar-hour .value {
+    font-size: clamp(14px, 3.9vw, 18px);
+    line-height: 1.65;
+}
+.compact .hour.solar-hour .time {
+    font-size: clamp(12px, 3.4vw, 16px);
+}
+.compact .hour.solar-hour .icon {
+    margin: 0;
+}
+.compact .hours:has(.pop:not(:empty)) .hour {
+    gap: 6px;
+}
+.compact .hours:has(.pop:not(:empty)) .pop {
+    display: block;
+    margin-top: -4px;
+    font-size: 12px;
+    min-height: 1.17em;
+}
+.compact .next-days {
+    grid-column: 1/-1;
+    grid-row: auto;
+}
+.compact .outlook {
+    padding-bottom: 4px;
+    grid-template-rows: auto;
+}
+.compact .outlook-row {
+    grid-template-columns: 19% 15% 15% 1fr 16%;
+    font-size: clamp(17px, 5vw, 23px);
+    height: clamp(52px, 13.8vw, 66px);
+}
+.compact .outlook-row > span:first-child {
+    font-size: inherit;
+}
+.compact .day-icon {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+}
+.compact .day-icon .wx {
+    font-size: 1.34em;
+}
+.compact .day-icon .pop {
+    font-size: clamp(12.5px, 3.2vw, 15px);
+}
+.compact .outlook .temperature-range {
+    height: 5px;
+    margin-left: 9px;
+    margin-right: 2px;
+}
+.compact .temperature-range b,
+.compact .aq-scale i {
+    height: 7px;
+    width: 7px;
+    box-shadow: 0 0 0 2px #1d3a50;
+}
+.compact .measure-tile {
+    --heading: 40px;
+    min-height: 137px;
+    padding-bottom: 15px;
+}
+.compact .measure {
+    font-size: 21px;
+    margin-top: 2px;
+}
+.compact .measure strong {
+    font-size: clamp(34px, 9.5vw, 45px);
+    letter-spacing: -1px;
+}
+.compact .measure small {
+    font-size: 15px;
+}
+.compact .measure-note {
+    font-size: clamp(13px, 3.6vw, 17px);
+    white-space: normal;
+}
+.compact .air-link {
+    grid-column: 1/-1;
+    min-height: 125px;
+}
+.compact .air-link .measure {
+    margin: 0;
+}
+.compact .aq-scale {
+    height: 6px;
+}
+.compact .air-link .measure-note {
+    position: absolute;
+    right: var(--pad);
+    top: 57px;
+}
+.compact .wind-link .measure {
+    position: relative;
+}
+.compact .wind-link .compass {
+    width: 45px;
+    height: 45px;
+    top: 44px;
+    right: 10px;
+}
+@media (max-width: 405px) {
+    .compact .wind-link .compass {
+        display: none;
+    }
+    .compact .wind-link .measure-note {
+        font-size: 12px;
+    }
+}
+@media (max-width: 355px) {
+}
+@media (min-width: 540px) {
+    .compact .forecast-panels {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .compact .air-link {
+        grid-column: auto;
+        min-height: 158px;
+    }
+    .compact .air-link .measure-note {
+        position: static;
+    }
+    .compact .wind-link .compass {
+        display: none;
+    }
+}
+@media (min-width: 760px) {
+    .compact .wind-link .compass {
+        display: block;
+        width: 56px;
+        height: 56px;
+        top: 44px;
+        right: 17px;
+    }
+}
+
+@media (max-width: 345px) {
+    .compact .hour {
+        flex-basis: 20%;
+    }
+}
+.compact #frame[data-clock='12'] .hour {
+    flex: 0 0 max(65px, 20%);
+}
+.compact #frame[data-clock='12'] .solar-hour {
+    flex-basis: max(74px, 20%);
+}
+.compact #frame[data-clock='12'] .hour-stamp strong {
+    font-size: 24px;
+}
+.compact #frame[data-clock='12'] .hourly .plot-time {
+    font-size: 14px;
+}
+@media (min-width: 600px) {
+    .compact .hour {
+        flex-basis: 12.5%;
+    }
+}
+@media (min-width: 961px) and (max-width: 1370px) and (max-aspect-ratio: 3/2) {
+    body:not(.compact) #frame[data-page='home'] {
+        height: min(calc(100svh / var(--zoom, 1)), 1440px);
+        padding-block: 66px;
+        --heading: 83px;
+        --pad: 31px;
+        --secondary: #edf6ff;
+        --rain: #c2ecff;
+    }
+    body:not(.compact) #frame[data-page='home'] header {
+        height: 93px;
+        margin-bottom: 32px;
+    }
+    body:not(.compact) #frame[data-page='home'] .place-date {
+        font-size: 27px;
+    }
+    body:not(.compact) #frame[data-page='home'] .gear,
+    body:not(.compact) #frame[data-page='home'] nav :is([data-go='radar'], [data-go='sky']) {
+        width: 80px;
+        height: 80px;
+        font-size: 39px;
+    }
+    body:not(.compact) #frame[data-page='home'] nav {
+        gap: 4px;
+    }
+    body:not(.compact) #frame[data-page='home'] .clock {
+        margin-right: 28px;
+    }
+    body:not(.compact) #frame[data-page='home'] .city {
+        font-size: 50px;
+        min-height: 78px;
+    }
+    body:not(.compact) #frame[data-page='home'] .reading {
+        font-size: 198px;
+        column-gap: 36px;
+    }
+    body:not(.compact) .forecast-panels {
+        grid-template-rows: minmax(0, 1fr) 328px 246px;
+        gap: 24px;
+        margin-bottom: 36px;
+        grid-template-columns: 1fr 1fr 0.9fr 672px;
+    }
+    body:not(.compact) .glass .tile-head,
+    body:not(.compact) .hour .time {
+        font-size: 28px;
+    }
+    body:not(.compact) .glass .pop {
+        font-size: 24px;
+    }
+    body:not(.compact) .hour .value {
+        font-size: 36px;
+    }
+    body:not(.compact) .outlook-row {
+        font-size: 31px;
+        grid-template-columns: 85px 131px 75px 1fr 78px;
+    }
+    body:not(.compact) .outlook-row > span:first-child {
+        font-size: 30px;
+    }
+    body:not(.compact) .measure-note {
+        font-size: 24px;
+    }
+    body:not(.compact) .measure-tile {
+        --heading: 76px;
+    }
+    body:not(.compact) .measure-tile .compass {
+        width: 76px;
+        height: 76px;
+        top: 80px;
+    }
+    body:not(.compact) #frame[data-page='home'] footer {
+        font-size: 24px;
+        color: #edf5ff;
+    }
+    body:not(.compact) #frame[data-page='home'] .unit {
+        font-size: 26px;
+    }
+}
+
+@media (min-width: 961px) and (max-width: 1370px) and (max-aspect-ratio: 3/2) {
+    body:not(.compact) #frame[data-page='home'] .reading.wide {
+        font-size: 160px;
+        column-gap: 28px;
+    }
+    body:not(.compact) #frame[data-page='home'] .reading.extra {
+        font-size: 133px;
+    }
+}
+/* Shield the small readings on the sunny side without dimming the sky. */
+.compact #frame[data-page='home'][data-light='day'] .reading {
+    position: relative;
+    isolation: isolate;
+}
+.compact #frame[data-page='home'][data-light='day'] .reading::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    inset: -75px min(0px, 50% - 50vw);
+    background: radial-gradient(
+        ellipse clamp(130px, 37vw, 285px) clamp(88px, 25vw, 138px) at calc(50% + min(30vw, 225px)) 50%,
+        rgba(3, 26, 59, 0.36) 19%,
+        transparent 100%
+    );
+}
+#frame[data-page='home'][data-light='day'] .feels {
+    color: white;
+}
+.compact:has(#frame[data-page='home']) #sky {
+    width: 105%;
+}
