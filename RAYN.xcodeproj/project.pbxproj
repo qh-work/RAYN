@@ -40,6 +40,7 @@
 		B00032 /* CurrentWeatherScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00032 /* CurrentWeatherScene.swift */; };
 		B00117 /* HomeForecastPanels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00117 /* HomeForecastPanels.swift */; };
 		B00118 /* HomeMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00118 /* HomeMetrics.swift */; };
+		B00119 /* HomeWeatherMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00119 /* HomeWeatherMap.swift */; };
 		B00113 /* MarineDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00113 /* MarineDetail.swift */; };
 		B00112 /* ConditionsDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00112 /* ConditionsDetail.swift */; };
 		B00111 /* SkyDials.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00111 /* SkyDials.swift */; };
@@ -119,6 +120,7 @@
 		F00032 /* CurrentWeatherScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrentWeatherScene.swift; sourceTree = "<group>"; };
 		F00117 /* HomeForecastPanels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeForecastPanels.swift; sourceTree = "<group>"; };
 		F00118 /* HomeMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeMetrics.swift; sourceTree = "<group>"; };
+		F00119 /* HomeWeatherMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeWeatherMap.swift; sourceTree = "<group>"; };
 		F00113 /* MarineDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarineDetail.swift; sourceTree = "<group>"; };
 		F00112 /* ConditionsDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConditionsDetail.swift; sourceTree = "<group>"; };
 		F00111 /* SkyDials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkyDials.swift; sourceTree = "<group>"; };
@@ -299,6 +301,7 @@
 				F00032 /* CurrentWeatherScene.swift */,
 				F00117 /* HomeForecastPanels.swift */,
 				F00118 /* HomeMetrics.swift */,
+				F00119 /* HomeWeatherMap.swift */,
 				F00113 /* MarineDetail.swift */,
 				F00112 /* ConditionsDetail.swift */,
 				F00111 /* SkyDials.swift */,
@@ -516,6 +519,7 @@
 				B00032 /* CurrentWeatherScene.swift in Sources */,
 				B00117 /* HomeForecastPanels.swift in Sources */,
 				B00118 /* HomeMetrics.swift in Sources */,
+				B00119 /* HomeWeatherMap.swift in Sources */,
 				B00113 /* MarineDetail.swift in Sources */,
 				B00112 /* ConditionsDetail.swift in Sources */,
 				B00111 /* SkyDials.swift in Sources */,

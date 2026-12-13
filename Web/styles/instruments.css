@@ -1,0 +1,134 @@
+.forecast-panels > button:not(.map-link) {
+    padding: 0 var(--pad) calc(var(--pad) * 0.88);
+    white-space: nowrap;
+}
+.forecast-panels > button:not(.map-link) .tile-head {
+    margin: 0;
+}
+.measure {
+    font-size: 2em;
+    font-weight: 390;
+    line-height: 1.12;
+    letter-spacing: -0.03em;
+}
+.measure small {
+    font-size: 0.56em;
+    font-weight: 440;
+    margin-left: 0.16em;
+    letter-spacing: 0;
+}
+.measure-label {
+    font-size: 1.02em;
+    margin-top: 0.14em;
+    font-weight: 490;
+}
+.measure-note {
+    margin-top: auto;
+    font-size: 0.81em;
+    line-height: 1.32;
+    font-weight: 455;
+}
+.air-link .measure {
+    font-size: 1.5em;
+}
+.aq-reading {
+    display: flex;
+    align-items: baseline;
+    font-size: 1.4em;
+    font-weight: 500;
+    gap: 0.43em;
+    line-height: 1.14;
+}
+.aq-reading strong {
+    font-size: 1.36em;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+}
+.aq-reading small {
+    font-size: 0.54em;
+    margin-left: auto;
+    color: var(--caption);
+    font-weight: 490;
+}
+.air-link .measure-note {
+    font-size: 0.89em;
+    margin-top: 0.6em;
+}
+.color-scale {
+    display: block;
+    position: relative;
+    margin-top: auto;
+    height: 0.285em;
+    border-radius: 3em;
+}
+.aq-scale {
+    background: linear-gradient(90deg, #5cd1a4 1%, #9ed76f 23%, #ffe275 41%, #fc894d 58%, #f86678 75%, #ad82ec);
+}
+.uv-scale {
+    background: linear-gradient(90deg, #59d787, #f2df5d 30%, #ff984f 50%, #fd5270 74%, #c66add 92%);
+}
+.sun-link .measure {
+    font-size: 1.75em;
+}
+.sun-link .measure-note {
+    text-align: center;
+}
+.sun-arc {
+    width: calc(100% + 2 * var(--pad));
+    margin-left: calc(-1 * var(--pad));
+    min-height: 0;
+    flex: 1;
+}
+.sun-arc circle {
+    filter: drop-shadow(0 0 4px #fff8ce);
+}
+[data-clock='12'] .sun-link .measure {
+    font-size: 1.27em;
+}
+[data-clock='12'] .sun-link .measure-note {
+    font-size: 0.74em;
+}
+.wind-rose {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    line-height: 1;
+}
+.wind-dial {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+.wind-rose strong {
+    font-size: 1.18em;
+    font-weight: 535;
+}
+.wind-rose small {
+    font-size: 0.68em;
+    margin-top: 0.2em;
+}
+.wind-link .measure-note {
+    font-size: 0.737em;
+    margin-top: 0.38em;
+    text-align: center;
+}
+.visibility-link .measure,
+.pressure-link .measure,
+.precipitation-link .measure {
+    font-size: 1.8em;
+}
+@media (max-width: 1120px), (max-width: 385px) {
+    .visibility-link .measure,
+    .pressure-link .measure,
+    .precipitation-link .measure {
+        font-size: 1.58em;
+    }
+    .wind-link .measure-note {
+        font-size: 0.7em;
+    }
+}

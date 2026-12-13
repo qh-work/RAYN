@@ -9,6 +9,30 @@ const WORLD = 40075016.68557849;
 const deadlines = new Map();
 const now = () => Math.floor(Date.now() / 1000);
 
+// Only the last successfully drawn observation can appear on the home map.
+// Its Blob outlives the player's URL cache, stays in memory and is never fetched again.
+let lastObservation;
+export function recentRadar(place, at = now()) {
+    const frame = lastObservation;
+    if (!frame || !Number.isFinite(at)) return null;
+    if (frame.timestamp < at - 7200 || frame.timestamp > at) {
+        if (frame.src) URL.revokeObjectURL(frame.src);
+        lastObservation = null;
+        return null;
+    }
+    if (place.latitude !== frame.latitude || place.longitude !== frame.longitude) return null;
+    frame.src ??= URL.createObjectURL(frame.blob);
+    return {
+        src: frame.src,
+        timestamp: frame.timestamp,
+        provider: frame.provider,
+        latitude: frame.latitude,
+        longitude: frame.longitude,
+        width: 360 / 2 ** ZOOM,
+        ratio: frame.provider === 'rain' ? 1 : HEIGHT / WIDTH
+    };
+}
+
 export function inMainlandUS({ latitude, longitude, country, countryCode }) {
     const name = String(countryCode || country || '').trim();
     return (
@@ -489,7 +513,10 @@ async function decodeFrame(frame, controller, provider) {
         if (image.naturalWidth !== (square ? 512 : WIDTH) || image.naturalHeight !== (square ? 512 : HEIGHT)) {
             throw new Error('雷达图像尺寸与地图不符');
         }
-        if (!cached) frame.cached = src;
+        if (!cached) {
+            frame.blob = blob;
+            frame.cached = src;
+        }
         return image;
     } catch (error) {
         if (!cached) URL.revokeObjectURL(src);
@@ -692,6 +719,17 @@ export function mountRadar(root, snapshot, options = {}) {
                 image.alt = place.name + ' ' + time(frame.timestamp) + ' 雷达反射率';
                 imageLayer.replaceChildren(image);
                 displayed = index;
+                if (!sample && frame.blob) {
+                    if (lastObservation?.src) URL.revokeObjectURL(lastObservation.src);
+                    const { latitude, longitude } = place;
+                    lastObservation = {
+                        latitude,
+                        longitude,
+                        blob: frame.blob,
+                        timestamp: frame.timestamp,
+                        provider: source.provider
+                    };
+                }
             }
             job = null;
             update();
@@ -728,8 +766,10 @@ export function mountRadar(root, snapshot, options = {}) {
         for (const old of frames) {
             if (!old.cached) continue;
             const replacement = nextFrames.find((frame) => frame.src === old.src);
-            if (replacement) replacement.cached = old.cached;
-            else URL.revokeObjectURL(old.cached);
+            if (replacement) {
+                replacement.cached = old.cached;
+                replacement.blob = old.blob;
+            } else URL.revokeObjectURL(old.cached);
         }
         source = result;
         frames = nextFrames;

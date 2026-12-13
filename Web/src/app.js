@@ -1,12 +1,12 @@
 import { skyWash, installWeather } from './atmosphere.js';
 import { solarAt } from './ephemeris.js';
 import { escape, makeFormat, outlook, valid } from './format.js';
-import { down, gear, pin, chevron, refresh, tabIcons } from './icons.js';
+import { down, gear, icon, refresh, chevron, tabIcons, cond } from './icons.js';
 import { home, hourly, hourReadout, daily, overview, dayDetail, conditions, alerts } from './forecast.js';
 import { lunarDetail, marineDetail, sky, solarDetail } from './sky.js';
 import { air, previewAirPoint } from './air.js';
 import { mountRadar } from './radar.js';
-import { defaults, presets, readStored, persist } from './preferences.js';
+import { defaults, presets, readStored, persist, samePlace } from './preferences.js';
 import { createPanels } from './panels.js';
 import { WeatherSession } from './session.js';
 import { enableArrows } from './navigation.js';
@@ -57,7 +57,22 @@ const start =
     source.find((p) => p.id === startKey) || initial.last || source.find((p) => p.id === 'shanghai') || source[0];
 const route = () => (Object.hasOwn(titles, location.hash.slice(1)) ? location.hash.slice(1) : 'home');
 const session = new WeatherSession({ sample, changed: schedule });
-const state = Object.assign(session, { ...initial, page: route(), index: 0, metric: 'aqi' });
+const state = Object.assign(session, {
+    ...initial,
+    page: route(),
+    index: 0,
+    metric: 'aqi',
+    hourMetric: 'temperature'
+});
+const sidebar = icon(
+    '<rect x="2.5" y="5.5" width="27" height="21" rx="4"/><path d="M12 6v20M6 11h2m-2 5h2m-2 5h2"/>',
+    'sidebar-mark'
+);
+const cityList = icon(
+    '<path d="M4 8h1m-1 8h1m-1 8h1m6-16h17m-17 8h17m-17 8h17" stroke-width="2.6"/>',
+    'city-list'
+);
+const mapIcon = icon('<path d="M3 8l9-4 8 4 9-4v20l-9 4-8-4-9 4ZM12 4v20m8-16v20"/>', 'map-mark');
 const compact = matchMedia('(max-width:960px), (max-aspect-ratio:6/5)');
 let current,
     weatherStop,
@@ -163,11 +178,36 @@ function restoreFocus(token) {
 function clock() {
     return sample && state.d ? state.d.fetchedAt : Date.now() / 1000;
 }
+// Load the local geography independently of the forecast. A slow
+// connection or a missing optional asset still leaves every scene usable.
+// The standalone HTML build inlines this import, including the vector data.
+let drawAtlas,
+    atlasPending = false,
+    atlasFailed = false;
+function prepareAtlas() {
+    if (drawAtlas || atlasPending || atlasFailed) return;
+    atlasPending = true;
+    import('./atlas.js')
+        .then((module) => {
+            drawAtlas = module.atlas;
+        })
+        .catch(() => {
+            atlasFailed = true;
+        })
+        .finally(() => {
+            atlasPending = false;
+            if (state.page === 'home' && state.d) schedule('atlas');
+        });
+}
+
 function context() {
     const { d, place, prefs, page, index, metric, airState, alertState, marineState } = state;
     const f = makeFormat(d?.timezoneIdentifier || place.timezoneIdentifier, prefs);
     const now = clock();
+    if (page === 'home') prepareAtlas();
     return {
+        drawAtlas,
+        atlasFailed,
         d,
         f,
         now,
@@ -176,10 +216,41 @@ function context() {
         index,
         metric,
         airState,
+        hourMetric: state.hourMetric,
+        sampleRadar: sample?.radar,
         alertState,
         marineState,
         ...(d ? outlook(d, now) : { days: [], hours: [] })
     };
+}
+// The city page control only traverses places the user already chose.
+// It never polls other cities in the background.
+function cityPages() {
+    const items = sample ? source : state.saved;
+    return items.some((p) => samePlace(p, state.place)) ? items : [state.place, ...items];
+}
+function renderPages(ctx) {
+    const pages = $('#city-pages');
+    if (ctx.page !== 'home') {
+        pages.replaceChildren();
+        return;
+    }
+    const list = cityPages();
+    const index = Math.max(
+        0,
+        list.findIndex((p) => samePlace(p, ctx.place))
+    );
+    const first = Math.max(0, Math.min(list.length - 6, index - 2));
+    pages.innerHTML =
+        list.length < 2
+            ? `<button class="next-sun" data-go="sky" data-key="toolbar">${tabIcons.sky}天文</button>`
+            : list
+                  .slice(first, first + 6)
+                  .map(
+                      (p, i) =>
+                          `<button data-go="city-page" data-index="${first + i}" aria-label="切换至${escape(p.name)}" aria-pressed="${index === first + i}"><i></i></button>`
+                  )
+                  .join('');
 }
 function renderHeader(ctx) {
     const { page, place, f, now } = ctx,
@@ -190,7 +261,10 @@ function renderHeader(ctx) {
         logo.dataset.id !== place.id ||
         logo.dataset.name !== place.name
     ) {
-        logo.innerHTML = (home ? pin : mark) + `<span class="place-name">${escape(place.name)}</span>${down}`;
+        logo.innerHTML = home
+            ? sidebar + cityList + `<span class="sr-only">${escape(place.name)}</span>`
+            : mark + `<span class="place-name">${escape(place.name)}</span>${down}`;
+        logo.title = '切换城市';
         logo.classList.toggle('city', home);
         logo.dataset.id = place.id;
         logo.dataset.name = place.name;
@@ -212,7 +286,56 @@ function renderHeader(ctx) {
     document.title = `${place.name} · ${titles[page]} · RAYN 天气`;
     main.setAttribute('aria-label', titles[page]);
     stage.dataset.page = page;
+    document.body.classList.toggle('weather-home', home);
+    stage.classList.toggle('has-weather', !!ctx.d);
+    stage.dataset.sample = sample ? 'true' : 'false';
+    renderPages(ctx);
+    const c = ctx.d?.current;
+    const compactLabel = $('#collapsed');
+    compactLabel.innerHTML =
+        home && c
+            ? `<span>${escape(place.name)}</span><span>${f.degree(c.temperature)}<i></i>${cond(c.weatherCode, c.isDay, c.visibility)}</span>`
+            : '';
+    compactLabel.hidden = !home || !c;
+    const stamp = $('.freshness');
+    const stale = ctx.d && (state.forecastState === 'failed' || now - ctx.d.fetchedAt > 1800);
+    stamp.textContent = sample ? '离线样张' : stale ? '上次更新 ' + f.time(ctx.d.fetchedAt) : '';
+    stamp.hidden = !home || !stamp.textContent;
 }
+function updateHourArrows() {
+    const strip = $('.hours');
+    if (!strip) return;
+    strip.parentElement.classList.toggle('has-prev', strip.scrollLeft > 2);
+    strip.parentElement.classList.toggle('has-next', strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 2);
+}
+
+function scrollHours(forward) {
+    const strip = $('.hours');
+    if (!strip) return;
+    const step = strip.querySelector('.hour')?.clientWidth || 0;
+    const distance = strip.clientWidth - step;
+    strip.scrollBy({
+        left: Math.max(step, distance) * (forward ? 1 : -1),
+        behavior: state.prefs.motion && !matchMedia('(prefers-reduced-motion:reduce)').matches ? 'smooth' : 'auto'
+    });
+}
+
+function compactHeader() {
+    const hero = $('.hero');
+    const scrolled = !!hero && hero.getBoundingClientRect().bottom < 84;
+    if (stage.classList.contains('scrolled') !== scrolled) stage.classList.toggle('scrolled', scrolled);
+}
+window.addEventListener('scroll', compactHeader, { passive: true });
+window.addEventListener('resize', compactHeader);
+window.addEventListener('resize', updateHourArrows);
+main.addEventListener(
+    'scroll',
+    (event) => {
+        if (event.target.matches('.hours')) updateHourArrows();
+    },
+    { capture: true, passive: true }
+);
+
 function renderSky({ d, now, page }) {
     const { prefs } = state;
     const signature = d
@@ -411,6 +534,8 @@ function render(reason) {
                 (main.querySelector('.back') || $('.city') || $('nav .selected'))?.focus({ preventScroll: true });
         } else if (!reason.has('pointer')) restoreFocus(previous);
     }
+    compactHeader();
+    updateHourArrows();
     skipFocus = false;
     navigating = false;
     pendingFocus = '';
@@ -572,6 +697,18 @@ stage.addEventListener('click', (event) => {
             panelTrigger = focusToken(b);
             showPanel(action);
             break;
+        case 'city-page': {
+            const item = cityPages()[i];
+            if (item && !samePlace(item, state.place)) select(item, 'home');
+            break;
+        }
+        case 'hour-scroll':
+            scrollHours(key === 'next');
+            break;
+        case 'hour-metric':
+            state.hourMetric = key;
+            schedule(pointer ? 'pointer' : 'hourMetric');
+            break;
         case 'unit':
             state.prefs.fahrenheit = !state.prefs.fahrenheit;
             save();
@@ -599,6 +736,7 @@ stage.addEventListener('click', (event) => {
             if (sample?.cities.newyork) select(sample.cities.newyork.location, 'radar');
             break;
         case 'refresh':
+            if (state.page === 'home') atlasFailed = false;
             if (!state.d) state.refresh(true);
             else if (state.page === 'marine') void state.fetch('marine');
             else if (state.page === 'air') void state.fetch('air');
@@ -613,10 +751,54 @@ stage.addEventListener('click', (event) => {
     }
 });
 
+// Give the horizontal drag to the forecast strip everywhere except the
+// current reading. Keep the screen edge free for Safari's history gesture.
+let drag;
+main.addEventListener(
+    'touchstart',
+    (e) => {
+        const point = e.touches[0];
+        drag =
+            e.touches.length === 1 &&
+            e.target.closest('.hero') &&
+            point.clientX > 28 &&
+            point.clientX < innerWidth - 28
+                ? { x: point.clientX, y: point.clientY }
+                : null;
+    },
+    { passive: true }
+);
+main.addEventListener(
+    'touchcancel',
+    () => {
+        drag = null;
+    },
+    { passive: true }
+);
+main.addEventListener(
+    'touchend',
+    (e) => {
+        const start = drag;
+        drag = null;
+        if (!start || !e.changedTouches.length || state.page !== 'home') return;
+        const { clientX, clientY } = e.changedTouches[0];
+        const dx = clientX - start.x;
+        if (Math.abs(dx) < Math.max(54, Math.abs(clientY - start.y) * 2)) return;
+        const list = cityPages();
+        const index = list.findIndex((p) => samePlace(p, state.place));
+        const other = list[index + (dx < 0 ? 1 : -1)];
+        if (other) select(other);
+    },
+    { passive: true }
+);
+
 enableArrows({ stage, back, panels });
 $('button.gear').innerHTML = gear;
 nav.innerHTML = Object.entries(tabs)
-    .map(([page, title]) => `<button data-go="${page}">${tabIcons[page]}<span>${title}</span></button>`)
+    .map(
+        ([page, title]) =>
+            `<button data-go="${page}" aria-label="${title}" title="${title}">${tabIcons[page]}${page === 'radar' ? mapIcon : ''}<span>${title}</span></button>`
+    )
     .join('');
 function resume() {
     clearTimeout(timer);

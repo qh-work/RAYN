@@ -43,19 +43,25 @@ struct BroadcastView: View {
 
                 if let snapshot {
                     VStack(spacing: 0) {
-                        BroadcastHeader(snapshot: snapshot, scope: broadcastFocusScope) {
-                            showLocationPicker = true
-                        }
-                        .frame(height: geometry.size.height * 0.067)
+                        // On the home screen the controls flank the city. Keep
+                        // the entire sky available for the central reading.
+                        ZStack(alignment: .top) {
+                            sceneContent(scene: presentedScene, snapshot: snapshot)
+                                .padding(.top, presentedScene == .current ? 0 : geometry.size.height * 0.067)
+                                .padding(.bottom, presentedScene == .current ? geometry.size.height * 0.014 : 0)
+                                .id(snapshot.location.id)
+                                .opacity(sceneOpacity)
+                                .allowsHitTesting(sceneOpacity > 0.99)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .accessibilityElement(children: .contain)
+                                .accessibilityIdentifier("scene-" + presentedScene.rawValue)
 
-                        sceneContent(scene: presentedScene, snapshot: snapshot)
-                            .padding(.vertical, presentedScene == .current ? geometry.size.height * 0.022 : 0)
-                            .id(snapshot.location.id)
-                            .opacity(sceneOpacity)
-                            .allowsHitTesting(sceneOpacity > 0.99)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .accessibilityElement(children: .contain)
-                            .accessibilityIdentifier("scene-" + presentedScene.rawValue)
+                            BroadcastHeader(snapshot: snapshot, scope: broadcastFocusScope,
+                                            isHome: presentedScene == .current) {
+                                showLocationPicker = true
+                            }
+                            .frame(height: geometry.size.height * 0.067)
+                        }
 
                         BroadcastFooter(snapshot: snapshot)
                             .frame(height: geometry.size.height * 0.041)
@@ -93,7 +99,7 @@ struct BroadcastView: View {
                 appState.togglePause()
             }
         }
-        .onExitCommand(perform: appState.currentScene == appState.navigator.home ? nil : goHome)
+        .onExitCommand(perform: appState.currentScene == appState.navigator.home ? nil : { goHome() })
         .task {
             presentedScene = appState.currentScene
             sceneOpacity = 1
@@ -219,25 +225,27 @@ struct BroadcastView: View {
 
 private struct BroadcastLocationButton: View {
     let name: String
-    let large: Bool
+    let sidebar: Bool
     let openCities: () -> Void
 
     var body: some View {
         Button(action: openCities) {
-            HStack(spacing: large ? 13 : 10) {
-                if large {
-                    Image(systemName: "location.fill").tvType(31).accessibilityHidden(true)
+            if sidebar {
+                Image(systemName: "sidebar.left")
+                    .tvType(29, .medium)
+                    .frame(width: 54, height: 54)
+            } else {
+                HStack(spacing: 10) {
+                    Text(name).tvType(31, .semibold).singleLine(0.67)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 17, weight: .medium))
+                        .frame(width: 18)
+                        .foregroundStyle(.white.opacity(0.82))
+                        .accessibilityHidden(true)
                 }
-                Text(name)
-                    .tvType(large ? 42 : 31, .semibold).singleLine(0.67)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: large ? 19 : 17, weight: .medium))
-                    .frame(width: large ? 22 : 18)
-                    .foregroundStyle(.white.opacity(0.82))
-                    .accessibilityHidden(true)
             }
         }
-        .buttonStyle(FocusButtonStyle(radius: large ? 28 : 18))
+        .buttonStyle(FocusButtonStyle(radius: sidebar ? 27 : 18, inset: sidebar ? 0 : -8))
         .accessibilityLabel("Cities & Location")
         .accessibilityValue(Text(name))
         .accessibilityIdentifier("location-switcher")
@@ -247,6 +255,7 @@ private struct BroadcastLocationButton: View {
 private struct BroadcastHeader: View {
     let snapshot: WeatherSnapshot
     let scope: Namespace.ID
+    let isHome: Bool
     let openCities: () -> Void
     @Environment(AppState.self) private var appState
     @FocusState private var focused: BroadcastScene?
@@ -254,7 +263,7 @@ private struct BroadcastHeader: View {
 
     var body: some View {
         Group {
-            if appState.currentScene == .current {
+            if isHome {
                 homeBar
             } else {
                 navigationBar
@@ -271,42 +280,49 @@ private struct BroadcastHeader: View {
     }
 
     private var homeBar: some View {
-        HStack(spacing: 34) {
-            BroadcastLocationButton(name: snapshot.location.name, large: true, openCities: openCities)
-                .prefersDefaultFocus(true, in: scope)
-            Rule(vertical: true).frame(height: 33)
-            TimelineView(.everyMinute) { timeline in
-                Text(appState.settings.clock(for: snapshot).dateLabel(timeline.date))
-                    .tvType(27).foregroundStyle(.white.opacity(0.9)).singleLine()
-            }
-            Spacer(minLength: 30)
-            if let focused, appState.controlsVisible {
-                Text(focused.title).tvType(24, .medium).singleLine()
-                    .foregroundStyle(.white.opacity(0.85))
-                    .accessibilityHidden(true)
-            }
-            clock.layoutPriority(1)
-            HStack(spacing: 16) {
-                if appState.visibleScenes.contains(.radar) {
-                    shortcut(.radar, symbol: "dot.radiowaves.left.and.right")
+        GeometryReader { geometry in
+            HStack(spacing: 0) {
+                HStack(spacing: 14) {
+                    BroadcastLocationButton(name: snapshot.location.name, sidebar: true, openCities: openCities)
+                        .prefersDefaultFocus(true, in: scope)
+                    TimelineView(.everyMinute) { timeline in
+                        Text(appState.settings.clock(for: snapshot).dateLabel(timeline.date))
+                            .tvType(23, .medium).singleLine()
+                    }
                 }
-                if appState.visibleScenes.contains(.astronomy) {
-                    shortcut(.astronomy, symbol: "sun.horizon")
+                .frame(width: geometry.size.width * 0.27, alignment: .leading)
+
+                Spacer(minLength: 0)
+
+                HStack(spacing: 10) {
+                    clock.padding(.trailing, 9)
+                    if appState.visibleScenes.contains(.radar) {
+                        shortcut(.radar, symbol: "dot.radiowaves.left.and.right")
+                    }
+                    if appState.visibleScenes.contains(.astronomy) {
+                        shortcut(.astronomy, symbol: "sun.horizon")
+                    }
+                    settingsButton
                 }
-                settingsButton
+                .frame(width: geometry.size.width * 0.27, alignment: .trailing)
+                .overlay(alignment: .bottomTrailing) {
+                    if let focused, appState.controlsVisible {
+                        Text(focused.title).tvType(21, .medium).singleLine()
+                            .padding(.trailing, 10)
+                            .offset(y: 34)
+                            .accessibilityHidden(true)
+                    }
+                }
             }
-            .padding(.horizontal, 17)
-            .padding(.vertical, 9)
-            .background(Capsule().fill(.white.opacity(0.08)))
-            .overlay(Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 1))
-            .layoutPriority(2)
+            .frame(maxHeight: .infinity)
         }
+        .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
     }
 
     private var clock: some View {
         TimelineView(.everyMinute) { time in
             Text(appState.settings.clock(for: snapshot).time(time.date))
-                .tvType(32, .medium).monospacedDigit().singleLine()
+                .tvType(isHome ? 27 : 32, .medium).monospacedDigit().singleLine()
                 .accessibilityIdentifier("local-clock")
         }
     }
@@ -314,10 +330,10 @@ private struct BroadcastHeader: View {
     private var settingsButton: some View {
         Button { appState.showSettings = true } label: {
             Image(systemName: "gearshape")
-                .font(.system(size: 31, weight: .medium))
-                .frame(width: 48, height: 52)
+                .tvType(isHome ? 27 : 31, .medium)
+                .frame(width: 52, height: 52)
         }
-        .buttonStyle(FocusButtonStyle(radius: 35, inset: -4))
+        .buttonStyle(FocusButtonStyle(radius: 26, inset: 0))
         .accessibilityLabel("Settings")
         .accessibilityIdentifier("settings-button")
     }
@@ -327,10 +343,10 @@ private struct BroadcastHeader: View {
             appState.select(scene: scene)
         } label: {
             Image(systemName: symbol)
-                .font(.system(size: 31, weight: .medium))
-                .frame(width: 49, height: 52)
+                .tvType(27, .medium)
+                .frame(width: 52, height: 52)
         }
-        .buttonStyle(FocusButtonStyle(radius: 35, inset: -4))
+        .buttonStyle(FocusButtonStyle(radius: 26, inset: 0))
         .focused($focused, equals: scene)
         .accessibilityLabel(Text(scene.title))
         .accessibilityIdentifier("nav-" + scene.rawValue)
@@ -338,7 +354,7 @@ private struct BroadcastHeader: View {
 
     private var navigationBar: some View {
         HStack(spacing: 20) {
-            BroadcastLocationButton(name: snapshot.location.name, large: false, openCities: openCities)
+            BroadcastLocationButton(name: snapshot.location.name, sidebar: false, openCities: openCities)
                 .frame(width: 220, alignment: .leading)
 
             HStack(spacing: 12) {
@@ -401,10 +417,6 @@ private struct BroadcastFooter: View {
     var body: some View {
         let air = appState.currentScene == .airQuality ? snapshot.airQuality : nil
         HStack(spacing: 25) {
-            if appState.currentScene == .current {
-                Text(verbatim: AppConfiguration.productName).tracking(4).fontWeight(.semibold)
-                    .accessibilityHidden(true)
-            }
             HStack(spacing: 11) {
                 if appState.locationFailed {
                     Image(systemName: "location.slash")
@@ -430,7 +442,7 @@ private struct BroadcastFooter: View {
             Rule(vertical: true).frame(height: 23)
             Text(verbatim: appState.settings.temperatureUnit == .celsius ? "°C" : "°F")
         }
-        .tvType(23)
+        .tvType(appState.currentScene == .current ? 20 : 23)
         .singleLine()
         .foregroundStyle(.white.opacity(0.82))
     }

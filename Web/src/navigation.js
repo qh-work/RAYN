@@ -97,7 +97,21 @@ export function enableArrows({ stage, back, panels }) {
                     : origin.scrollTop > 0;
             if (canScroll) return;
         }
-        const list = [...root.querySelectorAll(focusables)].filter((el) => el.getClientRects().length);
+        if (!panels.active && key === 'ArrowDown' && origin.matches('.city') && root.querySelector('.reading')) {
+            move(event, root.querySelector('.reading'));
+            return;
+        }
+        const list = [...root.querySelectorAll(focusables)].filter((el) => {
+            if (!el.getClientRects().length || el.matches('.hours-step')) return false;
+            // Offscreen hours belong to horizontal navigation. An invisible
+            // hour under the adjacent map must not receive a vertical move.
+            if (el.matches('.hour') && (vertical || !origin.matches('.hour'))) {
+                const strip = el.parentElement.getBoundingClientRect();
+                const b = el.getBoundingClientRect();
+                return (b.left + b.right) / 2 >= strip.left && (b.left + b.right) / 2 <= strip.right;
+            }
+            return true;
+        });
         if (!list.includes(origin)) {
             move(event, root.querySelector('.city') || root.querySelector('nav .selected') || list[0]);
             return;

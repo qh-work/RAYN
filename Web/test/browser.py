@@ -104,12 +104,50 @@ def exercise(browser, width, height):
         expect(query(".degree")).to_contain_text("−12")
         expect(query(".hours [data-go=hourly]")).to_have_count(24)
         expect(query(".hours .solar-hour")).to_have_count(2)
-        expect(query(".hours button:visible")).to_have_count(26 if mobile else 9)
+        expect(query(".hours button:visible")).to_have_count(26)
+        # In the wide layout the hourly forecast uses four equal units.
+        # Its lower edge stops just above the daily list and air panel.
+        city = query(".current-name").bounding_box()
+        temp = query(".degree").bounding_box()
+        assert abs((city["x"] + city["width"] / 2) - width/2) < 3
+        assert abs((temp["x"] + temp["width"] / 2) - width/2) < 3
+        assert temp["y"] >= city["y"] + city["height"] - 1
+        hourly = query(".next-hours").bounding_box()
+        outlook = query(".next-days").bounding_box()
+        air_panel = query(".air-link").bounding_box()
+        atlas = query(".map-link").bounding_box()
+        assert .28*height < hourly["y"] < .49*height
+        assert outlook["y"] >= hourly["y"] + hourly["height"]
+        if width >= 1000:
+            assert abs(atlas["y"] - hourly["y"]) < 1
+            assert abs(air_panel["y"] - outlook["y"]) < 1
+            assert abs(atlas["height"] + atlas["y"] - air_panel["y"] - air_panel["height"]) < 2
+            assert abs(hourly["x"] - outlook["x"]) < 1
+            assert atlas["x"] > hourly["x"] + hourly["width"]
+            assert abs(atlas["width"] - air_panel["width"]) < 1
+            assert air_panel["x"] > outlook["x"] + outlook["width"]
+        elif width < 680:
+            assert air_panel["y"] >= outlook["y"] + outlook["height"]
+            assert atlas["y"] >= air_panel["y"] + air_panel["height"]
+        else:
+            assert abs(air_panel["y"] - hourly["y"]) < 1
+            assert abs(outlook["x"] - hourly["x"]) < 1
+        expect(query(".atlas-map")).to_have_count(1)
+        assert query(".atlas-city").count() >= 3
+        expect(query(".atlas-value")).to_contain_text("−12°")
+        for metric, value in (("rain", "82%"), ("wind", "23"), ("temperature", "−12°")):
+            click(".hour-picker [data-key=" + metric + "]")
+            expect(query(".next-hours")).to_have_attribute("data-metric", metric)
+            expect(query(".hours .value").first).to_have_text(value)
+            expect(query(".hour-picker [data-key=" + metric + "]")).to_have_attribute("aria-pressed", "true")
+        assert len(calls) == 2
         expect(query(".outlook-row")).to_have_count(10)
         expect(query(".moon-face")).to_have_count(0)
-        assert query(".city").bounding_box()["y"] < query(".degree").bounding_box()["y"]
-        assert query(".degree").bounding_box()["x"] > query(".city").bounding_box()["x"] + 25
-        assert query(".city").bounding_box()["x"] < width * .15
+        if width >= 680:
+            assert query(".city").bounding_box()["x"] < width * .15
+        else:
+            assert query(".city").bounding_box()["x"] > width *.69
+            assert query(".city").bounding_box()["y"] > height * .76
         if not mobile:
             query(".city").focus()
             key("ArrowDown")
@@ -152,15 +190,15 @@ def exercise(browser, width, height):
         click('[data-go=aqpoint][data-index="10"]')
         expect(query('[data-go=aqpoint][data-index="10"]')).to_have_attribute("aria-pressed", "true")
         click("nav [data-go=home]")
-        if mobile:
-            query('.hour[data-index="12"]').scroll_into_view_if_needed()
+        if query(".hours").evaluate("e=>e.scrollWidth > e.clientWidth"):
+            query('.hour[data-index="17"]').scroll_into_view_if_needed()
             left=query(".hours").evaluate("e=>e.scrollLeft")
             assert left>150
-            click('.hour[data-index="12"]')
+            click('.hour[data-index="17"]')
             view("hourly")
             page.go_back()
             view("home")
-            expect(query('.hour[data-index="12"]')).to_be_focused()
+            expect(query('.hour[data-index="17"]')).to_be_focused()
             assert query(".hours").evaluate("e=>e.scrollLeft")>150
         click('.hour[data-index="4"]')
         view("hourly")

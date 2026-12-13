@@ -13,7 +13,7 @@ struct HomeHours: View {
     @State private var showsEventDay = false
     @State private var eventSelection: Date?
 
-    private var canOpen: Bool { appState.visibleScenes.contains(.hourly) }
+    private var canOpen: Bool { appState.visibleScenes.contains(.hourly) && preview.slots.count > 1 }
 
     var body: some View {
         let rain = preview.slots.contains { ($0.reading?.precipitationProbability ?? 0) >= 20 }
@@ -23,19 +23,23 @@ struct HomeHours: View {
         let eventWidth: CGFloat = labels.contains { $0.count > 9 } ? 1.5 : 1
         let columns = preview.slots.reduce(CGFloat.zero) { $0 + ($1.sunrise == nil ? 1 : eventWidth) }
         VStack(spacing: 0) {
-            heading.frame(height: 66).padding(.horizontal, 18)
-            Rule().padding(.horizontal, 28)
+            heading.frame(height: 48).padding(.horizontal, 10)
             GeometryReader { geometry in
                 let width = geometry.size.width / max(1, columns)
-                HStack(spacing: 0) {
-                    ForEach(preview.slots) { slot in
-                        column(slot, rain: rain)
-                            .frame(width: width * (slot.sunrise == nil ? 1 : eventWidth), height: geometry.size.height)
+                if preview.slots.count > 1 {
+                    HStack(spacing: 0) {
+                        ForEach(preview.slots) { slot in
+                            column(slot, rain: rain)
+                                .frame(width: width * (slot.sunrise == nil ? 1 : eventWidth), height: geometry.size.height)
+                        }
                     }
+                } else {
+                    Text("No hourly data is available").tvType(24)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 10)
+            .padding(.bottom, 6)
         }
         .background(HomePanel())
         .fullScreenCover(isPresented: $showsEventDay) {
@@ -47,6 +51,7 @@ struct HomeHours: View {
         if let alert = snapshot.activeAlerts(at: now).first {
             HomeLink(identifier: "official-alerts", action: openAlerts) {
                 HomeHeading(symbol: "exclamationmark.triangle.fill", title: alert.title, warning: true)
+                    .accessibilityLabel(Text(String(localized: "Official Alerts") + ", " + alert.title))
             }
         } else if snapshot.alertAvailability == .unavailable {
             HomeLink(identifier: "official-alerts", action: openAlerts) {
@@ -56,10 +61,12 @@ struct HomeHours: View {
             .first(where: { $0.level == .warning }) {
             HomeLink(identifier: "weather-advisory", action: openConditions) {
                 HomeHeading(symbol: warning.symbolName, title: warning.detail, warning: true)
+                    .accessibilityHint("Press Select to view detailed weather")
             }
         } else {
             HomeLink(identifier: "hourly-summary", action: canOpen ? { openHour(nil) } : nil) {
-                HomeHeading(symbol: "clock", title: preview.headline, disclosure: canOpen)
+                let title = String(localized: "Hourly Forecast")
+                HomeHeading(symbol: "clock", title: title, detail: preview.headline == title ? nil : preview.headline)
                     .accessibilityHint(Text(canOpen ? String(localized: "Next 24 Hours") : ""))
             }
         }
@@ -96,31 +103,33 @@ private struct HomeHour: View {
 
     var body: some View {
         let event = slot.sunrise == true ? String(localized: "Sunrise") : String(localized: "Sunset")
-        VStack(spacing: showsRain ? 7 : 13) {
-            Text(slot.title).tvType(25, slot.time == nil ? .semibold : .regular)
-                .singleLine(0.65).foregroundStyle(.white.opacity(slot.time == nil ? 1 : 0.9))
-                .frame(height: 32 * scale)
+        VStack(spacing: 0) {
+            Text(slot.title).tvType(21, slot.time == nil ? .semibold : .medium)
+                .singleLine(0.65)
+                .frame(height: 26 * scale)
+            Spacer(minLength: 0)
             if let reading = slot.reading {
-                WeatherSymbol(code: reading.weatherCode, isDay: reading.isDay, size: 43, visibility: reading.visibility)
-                VStack(spacing: 5) {
-                    if showsRain {
-                        Text(reading.precipitationProbability.percent)
-                            .tvType(23, .medium).foregroundStyle(Color.raynIce)
-                            .opacity(reading.precipitationProbability >= 20 ? 1 : 0)
-                    }
-                    Text(reading.temperature.degrees(unit)).tvType(34, .medium).singleLine()
+                WeatherSymbol(code: reading.weatherCode, isDay: reading.isDay, size: 34, visibility: reading.visibility)
+                if showsRain {
+                    Text(reading.precipitationProbability.percent)
+                        .tvType(18, .medium).foregroundStyle(Color(hex: 0xC2ECFF))
+                        .frame(height: 22 * scale)
+                        .opacity(reading.precipitationProbability >= 20 ? 1 : 0)
                 }
-                .frame(height: (showsRain ? 75 : 43) * scale)
+                Spacer(minLength: 0)
+                Text(reading.temperature.degrees(unit)).tvType(26, .medium).singleLine()
+                    .frame(height: 32 * scale)
             } else if let sunrise = slot.sunrise {
                 Image(systemName: sunrise ? "sunrise.fill" : "sunset.fill")
                     .resizable().scaledToFit().foregroundStyle(Color.raynGold)
-                    .frame(width: 43 * scale, height: 43 * scale)
-                Text(event).tvType(24, .medium).lineLimit(2).minimumScaleFactor(0.68)
-                    .multilineTextAlignment(.center)
-                    .padding(.bottom, 5 * scale)
-                    .frame(height: (showsRain ? 75 : 43) * scale, alignment: .bottom)
+                    .frame(width: 34 * scale, height: 34 * scale)
+                if showsRain { Spacer(minLength: 0).frame(height: 22 * scale) }
+                Spacer(minLength: 0)
+                Text(event).tvType(20, .medium).singleLine(0.65)
+                    .frame(height: 32 * scale)
             }
         }
+        .padding(.vertical, 5)
         .monospacedDigit()
         .padding(.horizontal, 5)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -148,7 +157,6 @@ struct HomeDays: View {
     let clock: WeatherClock
     let now: Date
     let current: Double?
-    let sunlight: Double
     @Environment(AppState.self) private var appState
     @FocusState private var focused: Date?
     @State private var selection: Date?
@@ -162,13 +170,12 @@ struct HomeDays: View {
         VStack(spacing: 0) {
             HomeLink(identifier: "daily-summary", action: canOpen ? { appState.select(scene: .daily) } : nil) {
                 HomeHeading(symbol: "calendar",
-                            title: canOpen ? String(localized: "10-Day Forecast") : String(localized: "Forecast"),
-                            disclosure: canOpen)
+                            title: canOpen ? String(localized: "10-Day Forecast") : String(localized: "Forecast"))
             }
-            .frame(height: 66)
+            .frame(height: 48)
             Rule().padding(.horizontal, 10)
             if days.isEmpty {
-                Text("No reading").tvType(27).frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text("No reading").tvType(24).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ForEach(days) { day in
                     let today = calendar.isDate(day.date, inSameDayAs: now)
@@ -189,10 +196,10 @@ struct HomeDays: View {
                 }
             }
         }
-        .padding(.horizontal, 17)
+        .padding(.horizontal, 10)
         .padding(.bottom, 7)
-        .background(HomePanel(sunlight: sunlight))
-        .fullScreenCover(isPresented: $showsDay, onDismiss: restoreDayFocus) {
+        .background(HomePanel())
+        .fullScreenCover(isPresented: $showsDay, onDismiss: { restoreDayFocus() }) {
             DayDetail(selection: $selection).pausesRotation(.dailyDetail)
         }
     }
@@ -223,21 +230,21 @@ private struct HomeDayRow: View {
         GeometryReader { geometry in
             let width = geometry.size.width
             HStack(spacing: 0) {
-                Text(title).tvType(27, .medium).frame(width: width * 0.191, alignment: .leading)
-                WeatherSymbol(code: day.weatherCode, isDay: true, size: 37).frame(width: width * 0.08)
-                Text(day.precipitationProbability.percent).tvType(23, .medium)
-                    .foregroundStyle(Color.raynIce)
+                Text(title).tvType(23, .medium).frame(width: width * 0.21, alignment: .leading)
+                WeatherSymbol(code: day.weatherCode, isDay: true, size: 31).frame(width: width * 0.08)
+                Text(day.precipitationProbability.percent).tvType(20, .medium)
+                    .foregroundStyle(Color(hex: 0xC2ECFF))
                     .opacity(day.precipitationProbability >= 20 ? 1 : 0)
                     .padding(.leading, 4)
                     .frame(width: width * 0.13, alignment: .leading)
-                Text(day.low.degrees(unit)).foregroundStyle(.white.opacity(0.78))
+                Text(day.low.degrees(unit)).foregroundStyle(.white.opacity(0.82))
                     .frame(width: width * 0.116, alignment: .trailing)
                 WeatherRangeBar(day: day, range: range, current: current)
                     .padding(.leading, 16)
                     .padding(.trailing, 8)
                 Text(day.high.degrees(unit)).frame(width: width * 0.123, alignment: .trailing)
             }
-            .tvType(29, .medium)
+            .tvType(24, .medium)
             .singleLine(0.68)
             .monospacedDigit()
             .frame(width: width, height: geometry.size.height)

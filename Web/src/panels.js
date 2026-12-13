@@ -1,5 +1,5 @@
-import { escape } from './format.js';
-import { close, chevron, pin, star } from './icons.js';
+import { escape, makeFormat } from './format.js';
+import { close, chevron, cond, icon, pin, star } from './icons.js';
 import { presets, samePlace } from './preferences.js';
 import { searchCities } from './weather.js';
 
@@ -51,7 +51,8 @@ function about(sample) {
         <p>天气、日出日落、月出月落及海况来自 ${om}。空气质量采用 CAMS ENSEMBLE 的欧洲 AQI 标准。预报与浓度来自模型，可能与当地监测站不同。数据按所选时区和单位处理，许可为 ${license}。</p>
         <p>${credit('https://open-meteo.com/en/docs/marine-weather-api', 'Open-Meteo 海况模型')}由 E.U. Copernicus Marine Service / Météo-France、ECMWF、NOAA/NCEP 和 DWD 提供。</p>
         <p>城市检索由 Open-Meteo 和 ${credit('https://www.geonames.org/', 'GeoNames')} 提供。${sample ? '样张不会请求设备位置或查询官方预警。' : '在城市列表中选定的美国城市接入 ' + credit('https://www.weather.gov/', 'NWS') + ' 生效预警，官方原文保留英文。请以当地官方发布为准。'}</p>
-        <h3>雷达</h3>
+        <h3>地图和雷达</h3>
+        <p>首页底图使用 ${credit('https://www.naturalearthdata.com/', 'Natural Earth')} 公有领域数据，在设备上绘制。圆点只显示当前城市的气温。附近地名用于辨认位置。${sample ? '纽约样张包含历史雷达回波。' : '只有进入雷达页时才会请求地图和雷达服务。返回首页后可暂时显示同一地点两小时内的一帧回波。'}</p>
         <p>美国本土雷达来自 ${credit('https://opengeo.ncep.noaa.gov/', 'NOAA / NWS')}。${sample ? '纽约海岸线取自 ' + credit('https://www.naturalearthdata.com/', 'Natural Earth') + ' 公有领域地图，城市为定位参考。' : '其他地区使用 ' + credit('https://www.rainviewer.com/', 'RainViewer') + '。在线底图 © ' + credit('https://www.openstreetmap.org/copyright', 'OpenStreetMap 贡献者') + '。'}雷达反映过去的回波，没有覆盖不等于无雨。</p>
         <h3>太阳、月亮与字体</h3>
         <p>月面资料来自 NASA Goddard Space Flight Center · ${credit('https://images.nasa.gov/details/GSFC_20171208_Archive_e000868', 'LRO / LOLA / LROC')}。太阳位置和月相在设备上估算，明暗随时刻变化，月面纹理固定。NASA 未参与产品制作或背书。</p>
@@ -63,6 +64,58 @@ function about(sample) {
     </article>`;
 }
 
+const magnifier = icon('<circle cx="13.5" cy="13.5" r="9.5"/><path d="m21 21 7 7"/>', '', '0 0 32 32', 2.5);
+const check = icon('<path d="m5 16 7 7 15-15"/>', 'place-check', '0 0 32 32', 3);
+const info = icon('<circle cx="16" cy="16" r="12"/><path d="M16 14v8M16 10v.3"/>');
+
+// Read the current session only. A nearby search result or a previous city
+// with the same name must never inherit the weather at another grid point.
+export function cityReading(state, place) {
+    const sample = state.sample?.cities[place.id];
+    const now = state.sample ? sample?.fetchedAt : state.now();
+    function matches(d) {
+        const p = d?.location,
+            age = now - d?.updatedAt;
+        return (
+            p?.id === place.id &&
+            p.latitude === place.latitude &&
+            p.longitude === place.longitude &&
+            age >= -300 &&
+            age <= 7200 &&
+            Number.isFinite(d.fetchedAt) &&
+            Number.isFinite(d.current?.temperature)
+        );
+    }
+    if (state.sample) return matches(sample) ? sample : null;
+    if (matches(state.d)) return state.d;
+    if (place.id !== 'device') {
+        for (const cached of state.recent.values()) if (matches(cached)) return cached;
+    }
+    return null;
+}
+
+function cityCard(d, prefs) {
+    const c = d.current;
+    const f = makeFormat(d.timezoneIdentifier || d.location.timezoneIdentifier, prefs);
+    const sky = c.isDay ? 'day' : 'night';
+    const weather = ['rain', 'drizzle', 'freezingRain', 'storm', 'hail', 'showers'].includes(d.theme)
+        ? 'rain'
+        : d.theme === 'snow'
+          ? 'snow'
+          : ['overcast', 'fog', 'haze', 'cloudy'].includes(d.theme)
+            ? 'clouds'
+            : 'clear';
+    const conditions = cond(c.weatherCode, c.isDay, c.visibility);
+    const time = f.time(d.fetchedAt);
+    return {
+        tone: sky + ' ' + weather,
+        body: `<span class="place-temp">${f.degree(c.temperature)}</span>
+            <span class="place-time">${time} 更新</span>
+            <span class="place-summary">${escape(conditions)}</span>
+            <span class="place-range">高 ${f.degree(c.high)}　低 ${f.degree(c.low)}</span>`
+    };
+}
+
 export function createPanels({ state, choose, change, save, afterClose, show, dismiss }) {
     const dialog = document.getElementById('panel');
     let pending,
@@ -70,7 +123,8 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         generation = 0,
         list = [],
         page = '',
-        composing = false;
+        composing = false,
+        previousCities;
     const query = (selector) => dialog.querySelector(selector);
     function cancel() {
         generation++;
@@ -78,35 +132,43 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         pending?.abort();
         pending = null;
     }
-    function renderList(rows, title) {
-        const { place, saved, sample } = state;
-        return `<section><h3>${title}</h3>${rows
+    function renderList(rows, title, cards = false) {
+        const { place, saved, sample, prefs } = state;
+        return `<section>${title ? `<h3>${title}</h3>` : ''}${rows
             .map((p) => {
-                const i = list.push(p) - 1,
-                    on = saved.some((s) => samePlace(s, p));
+                const i = list.push(p) - 1;
+                const on = saved.some((s) => samePlace(s, p));
+                const current = p.id === place.id && samePlace(place, p);
                 const detail = [p.administrativeArea, p.country].filter((v) => v && v !== p.name).join(' · ');
-                return `<div class="place-row">
-                <button data-select="${i}" aria-current="${samePlace(place, p)}"><strong>${escape(p.name)}</strong><small>${escape(detail)}</small></button>
-                ${sample ? '' : `<button class="save-star" aria-label="${on ? '取消收藏' : '收藏'}${escape(p.name)}" aria-pressed="${on}" data-save="${i}">${star(on)}</button>`}
-            </div>`;
+                const reading = cards && cityReading(state, p);
+                const card = reading && cityCard(reading, prefs);
+                const name = escape(p.name);
+                return `<div class="place-row${card ? ' place-weather ' + card.tone : ''}">
+                    <button data-select="${i}" aria-current="${current}" title="${name}${detail ? ' · ' + escape(detail) : ''}">
+                        <strong><bdi>${name}</bdi>${current ? check : ''}</strong>
+                        ${card ? card.body : detail ? `<small>${escape(detail)}</small>` : ''}
+                    </button>
+                    ${sample || p.id === 'device' ? '' : `<button class="save-star" aria-label="${on ? '取消收藏' : '收藏'}${name}" aria-pressed="${on}" data-save="${i}">${star(on)}</button>`}
+                </div>`;
             })
             .join('')}</section>`;
     }
     function initialList() {
         list = [];
         const { saved, sample, place } = state;
-        if (sample)
-            return renderList(
-                Object.values(sample.cities).map((s) => s.location),
-                '已采集的城市'
-            );
-        const stored = saved.length ? renderList(saved, '收藏') : '';
-        const current =
-            place.id !== 'device' && !saved.some((p) => samePlace(p, place))
-                ? renderList([place], '当前城市')
-                : '';
+        if (sample) {
+            const others = Object.values(sample.cities)
+                .map((s) => s.location)
+                .filter((p) => p.id !== place.id);
+            return renderList([place, ...others], '', true);
+        }
+        const favorites = saved.filter((p) => place.id === 'device' || !samePlace(p, place));
         const options = presets.filter((p) => ![place, ...saved].some((s) => samePlace(s, p)));
-        return current + stored + (options.length ? renderList(options, '常用城市') : '');
+        return (
+            renderList([place], '', true) +
+            (favorites.length ? renderList(favorites, '收藏', true) : '') +
+            (options.length ? renderList(options, '常用城市') : '')
+        );
     }
     function status(text) {
         const live = query('[role="status"]');
@@ -131,7 +193,7 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
                 .filter((p) =>
                     (p.name + p.country + p.id).toLowerCase().includes(term.toLowerCase().replaceAll(' ', ''))
                 );
-            results.innerHTML = matches.length ? renderList(matches, '已采集的城市') : '';
+            results.innerHTML = matches.length ? renderList(matches, '搜索结果', true) : '';
             if (!matches.length) status('样张收录了六座城市，清空搜索即可查看。');
             return;
         }
@@ -153,22 +215,67 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
             }
         }, 280);
     }
+    // Mobile browsers can shrink only the visual viewport for the keyboard.
+    const viewport = window.visualViewport;
+    function fitKeyboard() {
+        if (page !== 'city' || !viewport) return;
+        const covered = viewport.scale === 1 && viewport.height < window.innerHeight - 40;
+        dialog.style.setProperty('--places-height', covered ? viewport.height + 'px' : '100dvh');
+        dialog.style.setProperty('--places-top', covered ? viewport.offsetTop + 'px' : '0px');
+    }
+    viewport?.addEventListener('resize', fitKeyboard);
+    viewport?.addEventListener('scroll', fitKeyboard);
+
     function open(name, nested = false) {
+        // Back from the privacy notice restores the list without sending a
+        // second geocoding request. Nothing survives closing the dialog.
+        const restore = name === 'city' && previousCities;
+        previousCities =
+            name === 'about' && page === 'city' && query('#city-results [data-select]')
+                ? {
+                      term: query('#city-search').value.trim(),
+                      rows: list,
+                      top: query('#city-results').scrollTop
+                  }
+                : null;
         cancel();
         composing = false;
         page = name;
-        const title = name === 'city' ? '选择城市' : name === 'about' ? '数据来源与隐私' : '设置';
+        const city = name === 'city';
+        const title = city ? '城市' : name === 'about' ? '数据来源与隐私' : '设置';
+        const back = nested
+            ? `<button class="panel-back" data-panel="back" aria-label="返回上一级">${chevron}</button>`
+            : '';
         const closePanel = `<button class="panel-close" aria-label="关闭" data-panel="close">${close}</button>`;
-        const head = `<div class="panel-head">${name === 'about' && nested ? `<button class="panel-back" data-panel="settings" aria-label="返回设置">${chevron}</button>` : ''}<h2 id="panel-title">${title}</h2>${closePanel}</div>`;
-        const cities =
-            () => `<input id="city-search" type="search" maxlength="80" autocomplete="off" spellcheck="false"
-            placeholder="${state.sample ? '搜索样张城市' : '搜索城市，中英文均可'}" aria-label="搜索城市">
-            ${state.sample ? '' : `<button class="locate" data-panel="locate">${pin}使用当前位置</button>`}
-            <p role="status"></p><div id="city-results">${initialList()}</div>`;
-        dialog.innerHTML = `<div class="panel-inner">${head}${name === 'city' ? cities() : name === 'about' ? about(state.sample) : settings(state)}<p class="storage-warning" role="alert"></p></div>`;
+        const location =
+            city && !state.sample ? `<button class="locate" data-panel="locate">${pin}使用当前位置</button>` : '';
+        const head = `<div class="panel-head">${back}<h2 id="panel-title">${title}</h2>${location}${closePanel}</div>`;
+        const cities = () => {
+            list = [];
+            const rows = restore?.term ? renderList(restore.rows, '搜索结果', !!state.sample) : initialList();
+            return `<label class="place-search">${magnifier}<input id="city-search" type="search" maxlength="80" autocomplete="off" spellcheck="false" enterkeyhint="search"
+            placeholder="${state.sample ? '搜索样张城市' : '搜索城市或地区'}" aria-label="搜索城市" aria-controls="city-results"></label>
+            <p role="status"></p><div id="city-results">${rows}</div>
+            <button class="place-privacy" data-panel="about">${info}${state.sample ? '离线样张 · 数据来源' : '城市搜索与定位隐私'}${chevron}</button>`;
+        };
+        dialog.classList.toggle('places', city);
+        fitKeyboard();
+        dialog.innerHTML = `<div class="panel-inner">${head}${city ? cities() : name === 'about' ? about(state.sample) : settings(state)}<p class="storage-warning" role="alert"></p></div>`;
+        // Keep the software keyboard out of the way until a touch user taps Search.
+        const target = restore
+            ? query('.place-privacy')
+            : city
+              ? query(matchMedia('(pointer: coarse)').matches ? '#panel-title' : '#city-search')
+              : query('.panel-back') || query('.panel-close');
+        if (city) query('#panel-title').tabIndex = -1;
+        target.autofocus = true;
         if (!dialog.open) dialog.showModal();
         dialog.scrollTop = 0;
-        (query('#city-search') || query('.panel-back') || query('.panel-close')).focus({ preventScroll: true });
+        if (restore) {
+            query('#city-search').value = restore.term;
+            query('#city-results').scrollTop = restore.top;
+        }
+        target.focus({ preventScroll: true });
     }
     function locate() {
         cancel();
@@ -205,7 +312,34 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         dismiss(false);
     });
     dialog.addEventListener('keydown', (e) => {
-        if (e.key !== 'Enter' || composing || e.isComposing || e.target.id !== 'city-search') return;
+        if (page !== 'city' || composing || e.isComposing || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey)
+            return;
+        const search = query('#city-search');
+        if (e.key === 'Escape' && search.value) {
+            e.preventDefault();
+            search.value = '';
+            filter();
+            search.focus();
+            return;
+        }
+        // Keep the selected column in the scrolling list even as rows pass
+        // behind the fixed search field and the privacy link.
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+            const column = e.target.matches('[data-save]') ? '[data-save]' : '[data-select]';
+            const rows = Array.from(dialog.querySelectorAll('#city-results ' + column));
+            const index = rows.indexOf(e.target);
+            const next = e.key === 'ArrowDown';
+            if (index >= 0 || (next && e.target === search)) {
+                e.preventDefault();
+                const target =
+                    rows[index + (next ? 1 : -1)] ||
+                    (next ? (index >= 0 ? query('.place-privacy') : null) : search);
+                target?.focus({ preventScroll: true });
+                target?.scrollIntoView({ block: 'nearest' });
+                return;
+            }
+        }
+        if (e.key !== 'Enter' || e.target !== search) return;
         const results = dialog.querySelectorAll('#city-results [data-select]');
         if (e.target.value.trim() && results.length === 1) {
             e.preventDefault();
@@ -216,11 +350,13 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         }
     });
     dialog.addEventListener('close', () => {
+        if (dialog.open) return;
         cancel();
-        if (!dialog.open) {
-            page = '';
-            afterClose();
-        }
+        page = '';
+        list = [];
+        previousCities = null;
+        dialog.replaceChildren();
+        afterClose();
     });
     dialog.addEventListener('compositionstart', () => {
         composing = true;
@@ -244,7 +380,7 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         const { panel, select, choice, value, save: index } = btn.dataset;
         if (panel === 'close') dismiss(true);
         else if (panel === 'locate') locate();
-        else if (panel === 'settings' && page === 'about') dismiss(false);
+        else if (panel === 'back') dismiss(false);
         else if (panel) show(panel);
         else if (select != null && list[select]) {
             cancel();
@@ -252,6 +388,7 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         } else if (index != null && list[index]) {
             const p = list[index],
                 i = state.saved.findIndex((s) => samePlace(s, p));
+            if (p.id === 'device' || state.sample) return;
             if (i >= 0) state.saved.splice(i, 1);
             else if (state.saved.length < 50) state.saved.push(p);
             else {
@@ -259,12 +396,14 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
                 return;
             }
             const results = query('#city-results');
-            if (!query('#city-search').value) {
+            if (!query('#city-search').value.trim()) {
                 const y = results.scrollTop;
                 results.innerHTML = initialList();
                 results.scrollTop = y;
                 const row = list.findIndex((s) => samePlace(s, p));
-                (query(`[data-save="${row}"]`) || query('#city-search')).focus({ preventScroll: true });
+                const target = query(`[data-save="${row}"]`) || query('#city-search');
+                target.focus({ preventScroll: true });
+                target.scrollIntoView({ block: 'nearest' });
             } else {
                 btn.innerHTML = star(i < 0);
                 btn.setAttribute('aria-pressed', String(i < 0));

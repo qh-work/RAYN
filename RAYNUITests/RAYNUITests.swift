@@ -78,33 +78,40 @@ final class RAYNUITests: XCTestCase {
     func testHomeShowsCityForecastAndAstronomyShortcuts() throws {
         try withApp(scene: "current", city: "new-york", language: "en", locale: "en_US") { tv in
             tv.expectFocus("location-switcher")
-            let header = ["location-switcher", "local-clock", "nav-radar", "nav-astronomy", "settings-button"]
-            let metrics = ["air-summary", "wind-summary", "humidity-summary"]
-            for id in header + ["current-details"] + metrics { tv.expectOnScreen(id) }
             for id in ["nav-current", "nav-hourly", "nav-daily", "nav-airQuality"] {
                 XCTAssertFalse(tv.element(id).exists, "Unexpected navigation tab on the home screen: \(id)")
             }
-            for row in [header, metrics] {
-                let frames = row.map { tv.element($0).frame }
-                for (left, right) in zip(frames, frames.dropFirst()) {
-                    XCTAssertLessThan(left.midX, right.midX)
-                    XCTAssertEqual(left.midY, right.midY, accuracy: tv.app.frame.height * 0.025)
-                }
-            }
-            XCTAssertLessThan(tv.element("location-switcher").frame.midX, tv.app.frame.midX)
-            XCTAssertGreaterThan(tv.element("local-clock").frame.midX, tv.app.frame.midX)
-            tv.expectHomeRows(hours: 9, days: 10)
+            tv.expectHomeLayout(.standard)
             capture("home-new-york")
             tv.move(.right, to: "nav-radar")
-            tv.move(.down, to: "daily-summary")
-            tv.move(.up, within: ["nav-radar", "nav-astronomy", "settings-button"])
-            tv.focus("nav-radar")
             tv.move(.right, to: "nav-astronomy")
             tv.expectScene("current")
             tv.press(.select)
             tv.expectScene("astronomy")
             tv.expect("sun-details")
             tv.expect("moon-details")
+            tv.press(.menu)
+            tv.expectScene("current")
+        }
+    }
+
+    @MainActor
+    func testHomeMapAndSunCardsOpenTheirOwnScenes() throws {
+        try withApp(scene: "current") { tv in
+            tv.focusHomeHeading()
+            tv.move(.right, to: "weather-map")
+            XCTAssertEqual(tv.buttons("weather-map").count, 1)
+            tv.expectScene("current")
+            tv.press(.select)
+            tv.expectScene("radar")
+            tv.press(.menu)
+            tv.expectScene("current")
+            tv.focus("air-summary")
+            tv.move(.down, within: ["uv-summary", "sun-summary"])
+            tv.focus("sun-summary")
+            tv.press(.select)
+            tv.expectScene("astronomy")
+            tv.expect("sun-details")
             tv.press(.menu)
             tv.expectScene("current")
         }
@@ -135,7 +142,7 @@ final class RAYNUITests: XCTestCase {
             tv.expectGone("detail-close")
             tv.expectScene("current")
 
-            for id in ["wind-summary", "humidity-summary"] {
+            for id in ["uv-summary", "wind-summary", "humidity-summary"] {
                 tv.focus(id)
                 XCTAssertFalse(try XCTUnwrap(tv.element(id).value as? String).isEmpty)
                 tv.press(.select)
@@ -144,27 +151,54 @@ final class RAYNUITests: XCTestCase {
                 tv.press(.menu)
                 tv.expectGone("detail-close")
                 tv.expectScene("current")
+                tv.expectFocus(id)
             }
         }
     }
 
     @MainActor
-    func testFarViewingDistanceKeepsTheForecastAndReadingOrder() throws {
-        try withApp(scene: "current", language: "de", locale: "de_DE") { tv in
-            tv.openSettings()
-            tv.move(.down, to: "settings-display")
-            tv.move(.select, to: "option-celsius")
-            tv.focus("option-far")
-            tv.press(.select)
-            tv.expectSelected("option-far")
-            tv.press(.menu)
-            tv.expectGone("settings-display")
-            tv.expectScene("current")
-            tv.expectHomeRows(hours: 7, days: 7)
-            tv.expectOnScreen("air-summary")
-            tv.expectOnScreen("wind-summary")
-            XCTAssertFalse(tv.element("humidity-summary").exists)
-            capture("home-far-german")
+    func testNearHomeAdaptsToBothClockFormats() throws {
+        try withApp(scene: "current") { tv in
+            tv.changeDisplayOption("option-near")
+            tv.expectHomeLayout(.near)
+            tv.changeDisplayOption("option-twelveHour")
+            tv.expectHomeLayout(.near, twelveHour: true)
+        }
+    }
+
+    // Each language is an independent XCTest so an unavailable city or a
+    // layout failure cannot mask the results for the other eight languages.
+    @MainActor
+    func testFarHomeEnglish() throws { try verifyFarHome("en", locale: "en_US", mapTitle: "Weather Map") }
+    @MainActor
+    func testFarHomeFrench() throws { try verifyFarHome("fr", locale: "fr_FR", mapTitle: "Carte météo") }
+    @MainActor
+    func testFarHomeGerman() throws { try verifyFarHome("de", locale: "de_DE", mapTitle: "Wetterkarte") }
+    @MainActor
+    func testFarHomeSpanish() throws { try verifyFarHome("es", locale: "es_ES", mapTitle: "Mapa del tiempo") }
+    @MainActor
+    func testFarHomeItalian() throws { try verifyFarHome("it", locale: "it_IT", mapTitle: "Mappa meteo") }
+    @MainActor
+    func testFarHomeJapanese() throws { try verifyFarHome("ja", locale: "ja_JP", mapTitle: "天気マップ") }
+    @MainActor
+    func testFarHomeKorean() throws { try verifyFarHome("ko", locale: "ko_KR", mapTitle: "날씨 지도") }
+    @MainActor
+    func testFarHomeSimplifiedChinese() throws { try verifyFarHome("zh-Hans", locale: "zh_CN", mapTitle: "天气地图") }
+    @MainActor
+    func testFarHomeTraditionalChinese() throws { try verifyFarHome("zh-Hant", locale: "zh_TW", mapTitle: "天氣地圖") }
+
+    @MainActor
+    private func verifyFarHome(_ language: String, locale: String, mapTitle: String) throws {
+        try withApp(scene: "current", language: language, locale: locale) { tv in
+            tv.expectFocus("location-switcher")
+            // The atlas title differs across all supported languages. Check
+            // for accidental fallback without using translated text to navigate.
+            XCTAssertEqual(tv.expect("weather-map").label, mapTitle, "Unexpected locale for \(language)")
+            tv.changeDisplayOption("option-far")
+            tv.expectHomeLayout(.far)
+            tv.changeDisplayOption("option-twelveHour")
+            tv.expectHomeLayout(.far, twelveHour: true)
+            capture("home-far-\(language)-12h")
         }
     }
 
@@ -190,6 +224,7 @@ final class RAYNUITests: XCTestCase {
             tv.press(.menu)
             tv.expectGone("detail-close")
             tv.expectScene("current")
+            tv.expectFocus("current-details")
         }
     }
 
@@ -265,16 +300,10 @@ final class RAYNUITests: XCTestCase {
     @MainActor
     func testHomeDayOpensDirectlyAndRestoresThePreviewRow() throws {
         try withApp(scene: "current") { tv in
-            let dates = tv.buttons("day-preview").allElementsBoundByIndex.map(\.label)
-            XCTAssertEqual(Set(dates).count, 10, "VoiceOver must distinguish dates with the same weekday")
-            // The right column spans the full height. Moving across from the
-            // hourly title should reach a nearby date, not the top of the list.
-            let heading = tv.focusHomeHeading()
-            tv.move(.right, within: ["day-preview"])
-            let nearby = try tv.focusedIndex("day-preview")
-            let row = tv.button("day-preview", at: nearby).frame
-            XCTAssertEqual(row.midY, tv.element(heading).frame.midY, accuracy: row.height)
-            tv.focus("daily-summary")
+            tv.focusHomeHeading()
+            tv.move(.down, within: ["hour-now", "hour-preview", "solar-event"])
+            tv.focus("hour-now")
+            tv.move(.down, to: "daily-summary")
             tv.move(.down, to: "day-preview", at: 0)
             tv.press(.select)
             tv.expect("day-detail")
@@ -288,14 +317,23 @@ final class RAYNUITests: XCTestCase {
             tv.expectGone("day-detail")
             tv.expectScene("current")
             tv.expectFocus("day-preview", at: 1)
-            tv.focus("day-preview", at: 9)
+            // Going beyond the shorter home list should restore the last
+            // visible date. The full ten-day page is tested independently.
+            let last = tv.buttons("day-preview").count - 1
+            XCTAssertGreaterThan(last, 1)
+            tv.focus("day-preview", at: last)
             tv.press(.select)
             tv.expect("day-detail")
             XCTAssertTrue(tv.expect("day-previous").isEnabled)
-            XCTAssertFalse(tv.expect("day-next").isEnabled)
+            XCTAssertTrue(tv.expect("day-next").isEnabled)
+            tv.focus("day-next")
+            tv.press(.select)
+            let beyondPreview = tv.expect("day-detail").descendants(matching: .any)
+                .matching(NSPredicate(format: "label BEGINSWITH %@", "\(last + 2) / ")).firstMatch
+            XCTAssertTrue(beyondPreview.waitForExistence(timeout: 3))
             tv.press(.menu)
             tv.expectGone("day-detail")
-            tv.expectFocus("day-preview", at: 9)
+            tv.expectFocus("day-preview", at: last)
             tv.openScene("daily")
             tv.expect("daily-preview")
             tv.expectFocus("day-row", at: 0)
@@ -440,9 +478,7 @@ final class RAYNUITests: XCTestCase {
             tv.expectGone("settings-display")
             if hasForecast {
                 tv.expectScene("current")
-                // Longer clock labels reduce the strip, keeping all ten days.
-                tv.expectHomeRows(hours: 7, days: 10)
-                tv.expectOnScreen("humidity-summary")
+                tv.expectHomeLayout(.standard, twelveHour: true)
             }
             tv.openSettings()
             tv.move(.down, to: "settings-display")
@@ -510,11 +546,12 @@ final class RAYNUITests: XCTestCase {
             tv.press(.menu)
             tv.expectGone("settings-rotation")
             tv.expectScene("current")
-            for id in ["nav-radar", "nav-astronomy", "hourly-summary", "hour-now", "hour-preview",
+            for id in ["nav-radar", "weather-map", "nav-astronomy", "sun-summary", "hourly-summary", "hour-now", "hour-preview",
                        "solar-event", "daily-summary", "day-preview"] {
                 XCTAssertEqual(tv.buttons(id).count, 0, "Hidden destination left a focus stop: \(id)")
             }
             tv.focus("air-summary")
+            tv.move(.down, to: "uv-summary")
             tv.move(.right, to: "wind-summary")
             tv.move(.right, to: "humidity-summary")
         }
@@ -525,6 +562,7 @@ final class RAYNUITests: XCTestCase {
         try withApp(scene: "current") { tv in
             let city = tv.expect("location-switcher")
             let first = try XCTUnwrap(city.value as? String)
+            XCTAssertEqual(tv.expect("home-city-name").label, first)
             tv.expectFocus("location-switcher")
             tv.press(.select)
             tv.expectFocus("saved-city", at: 0)
@@ -539,6 +577,7 @@ final class RAYNUITests: XCTestCase {
             try tv.waitForWeather(scene: "current")
             let second = try XCTUnwrap(tv.expect("location-switcher").value as? String)
             XCTAssertNotEqual(first, second)
+            XCTAssertEqual(tv.expect("home-city-name").label, second)
 
             tv.focus("location-switcher")
             tv.press(.select)
@@ -783,41 +822,110 @@ private struct TV {
         }
     }
 
-    func expectHomeRows(hours: Int, days: Int, file: StaticString = #filePath, line: UInt = #line) {
-        expectOnScreen("current-details", file: file, line: line)
-        expectOnScreen("hour-now", file: file, line: line)
-        expectOnScreen("daily-summary", file: file, line: line)
-        let slots = ["hour-now", "hour-preview", "solar-event"].flatMap { buttons($0).allElementsBoundByIndex }
-            .map(\.frame)
-        let rows = buttons("day-preview").allElementsBoundByIndex.map(\.frame)
-        XCTAssertEqual(slots.count, hours, "Include the solar events in the strip", file: file, line: line)
-        XCTAssertEqual(rows.count, days, file: file, line: line)
-        let screen = app.frame
-        let city = element("location-switcher").frame
-        let current = element("current-details").frame
-        let daily = element("daily-summary").frame
-        let air = element("air-summary").frame
-        // The header spans both columns. The daily forecast starts alongside
-        // the current weather and extends down to the row of metric cards.
-        XCTAssertLessThan(city.maxY, min(current.minY, daily.minY), file: file, line: line)
-        XCTAssertLessThan(current.maxX, daily.minX, file: file, line: line)
-        XCTAssertLessThan(daily.midY, current.midY, file: file, line: line)
-        XCTAssertGreaterThan(daily.midX, screen.midX, file: file, line: line)
-        for slot in slots {
-            XCTAssertTrue(!slot.isEmpty && screen.contains(slot), "Clipped hour", file: file, line: line)
-            XCTAssertLessThan(slot.maxX, daily.minX, file: file, line: line)
-            XCTAssertGreaterThan(slot.minY, current.maxY, file: file, line: line)
-            XCTAssertLessThan(slot.maxY, air.minY, file: file, line: line)
+    enum HomeDistance {
+        case near, standard, far
+
+        func hourlySlots(twelveHour: Bool) -> Int {
+            switch self {
+            case .near: return twelveHour ? 10 : 12
+            case .standard: return twelveHour ? 10 : 11
+            case .far: return twelveHour ? 8 : 9
+            }
         }
-        var previous = daily
-        for row in rows {
-            XCTAssertTrue(!row.isEmpty && screen.contains(row), "Clipped day", file: file, line: line)
-            XCTAssertEqual(row.midX, daily.midX, accuracy: screen.width * 0.03, file: file, line: line)
-            XCTAssertGreaterThan(row.midY, previous.midY, file: file, line: line)
-            previous = row
-        }
-        XCTAssertEqual(previous.maxY, air.maxY, accuracy: screen.height * 0.04, file: file, line: line)
+
+        var days: Int { self == .far ? 5 : 6 }
     }
+
+    /// Measure the controls tvOS exposes to the remote, independent of
+    /// pixels, translated labels and the optional sunrise/sunset column.
+    func expectHomeLayout(_ distance: HomeDistance, twelveHour: Bool = false) {
+        let screen = app.frame
+        let tolerance = screen.height * 0.035
+        var controls: [(name: String, frame: CGRect)] = []
+        func control(_ id: String) -> CGRect {
+            let frame = expect(id).frame
+            controls.append((id, frame))
+            return frame
+        }
+
+        let city = control("location-switcher")
+        let clock = control("local-clock")
+        let shortcuts = ["nav-radar", "nav-astronomy", "settings-button"].map(control)
+        let cityTitle = control("home-city-name")
+        let current = control("current-details")
+        let heading = control(expectOne(hourlyHeadings, timeout: 4))
+        let map = control("weather-map")
+        let daily = control("daily-summary")
+        let air = control("air-summary")
+        let metrics = ["uv-summary", "sun-summary", "wind-summary", "humidity-summary"].map(control)
+
+        let name = element("home-city-name").label
+        XCTAssertFalse(name.isEmpty)
+        XCTAssertEqual(element("location-switcher").value as? String, name)
+        XCTAssertTrue((element("weather-map").value as? String)?.hasPrefix(name) == true,
+                      "The map and the current reading must refer to the same city")
+        let time = element("local-clock").label
+        if twelveHour {
+            // Morning/evening markers precede the time in some languages.
+            XCTAssertTrue(time.contains(where: \.isLetter), "Missing day period in \(time)")
+        } else {
+            XCTAssertNotNil(time.range(of: #"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"#, options: .regularExpression))
+        }
+
+        let slots = ["hour-now", "hour-preview", "solar-event"]
+            .flatMap { buttons($0).allElementsBoundByIndex }.map(\.frame).sorted { $0.minX < $1.minX }
+        let rows = buttons("day-preview").allElementsBoundByIndex.map(\.frame)
+        XCTAssertEqual(slots.count, distance.hourlySlots(twelveHour: twelveHour))
+        XCTAssertEqual(rows.count, distance.days)
+        for (i, slot) in slots.enumerated() { controls.append(("hour \(i)", slot)) }
+        for (i, row) in rows.enumerated() { controls.append(("day \(i)", row)) }
+        for (i, item) in controls.enumerated() {
+            XCTAssertTrue(!item.frame.isEmpty && screen.contains(item.frame), "Clipped \(item.name) \(item.frame)")
+            for other in controls.dropFirst(i + 1) {
+                let intersection = item.frame.intersection(other.frame)
+                XCTAssertTrue(intersection.width <= 1 || intersection.height <= 1,
+                              "\(item.name) overlaps \(other.name) by \(intersection)")
+            }
+        }
+
+        func expectRow(_ frames: [CGRect]) {
+            for (left, right) in zip(frames, frames.dropFirst()) {
+                XCTAssertLessThan(left.midX, right.midX)
+                XCTAssertEqual(left.midY, right.midY, accuracy: tolerance)
+            }
+        }
+        expectRow([city, clock] + shortcuts)
+        expectRow(slots)
+        expectRow(metrics)
+        XCTAssertLessThan(city.midX, screen.midX)
+        XCTAssertGreaterThan(clock.midX, screen.midX)
+        XCTAssertEqual(current.midX, screen.midX, accuracy: screen.width * 0.045)
+        XCTAssertEqual(cityTitle.midX, current.midX, accuracy: tolerance)
+        XCTAssertLessThan(cityTitle.midY, current.minY)
+        XCTAssertLessThan(city.midY, current.midY)
+        XCTAssertLessThan(current.midY, heading.midY)
+        XCTAssertEqual(heading.minY, map.minY, accuracy: tolerance)
+        XCTAssertEqual(map.maxY, air.maxY, accuracy: tolerance)
+        XCTAssertLessThan(daily.midX, air.midX)
+        XCTAssertLessThan(air.midX, map.midX)
+        XCTAssertGreaterThanOrEqual(air.minY, heading.maxY)
+        XCTAssertEqual(air.minX, metrics[0].minX, accuracy: tolerance)
+        XCTAssertEqual(map.maxX, metrics[3].maxX, accuracy: tolerance)
+        guard let first = slots.first, let last = slots.last, let bottom = rows.last else { return }
+        XCTAssertEqual(element("hour-now").frame.midX, first.midX, accuracy: 1)
+        XCTAssertGreaterThan(first.midY, heading.midY)
+        XCTAssertLessThan(last.maxX, map.minX)
+        XCTAssertLessThan(last.maxY, air.minY)
+        XCTAssertEqual(bottom.maxY, metrics[0].maxY, accuracy: tolerance)
+        var prior = daily
+        for row in rows {
+            XCTAssertEqual(row.midX, daily.midX, accuracy: tolerance)
+            XCTAssertGreaterThan(row.midY, prior.midY)
+            prior = row
+        }
+    }
+
+    private var hourlyHeadings: [String] { ["hourly-summary", "official-alerts", "weather-advisory"] }
 
     func focusConditions() {
         focus("location-switcher")
@@ -827,12 +935,24 @@ private struct TV {
     @discardableResult
     func focusHomeHeading() -> String {
         focusConditions()
-        return move(.down, within: ["hourly-summary", "official-alerts", "weather-advisory"])
+        return move(.down, within: hourlyHeadings)
     }
 
     func openSettings() {
         focus("settings-button")
         move(.select, to: "settings-cities")
+    }
+
+    func changeDisplayOption(_ id: String) {
+        openSettings()
+        move(.down, to: "settings-display")
+        move(.select, to: "option-celsius")
+        focus(id)
+        press(.select)
+        expectSelected(id)
+        press(.menu)
+        expectGone("settings-display")
+        expectScene("current")
     }
 
     func openRotationSettings() {

@@ -18,6 +18,8 @@
         <link rel="stylesheet" href="./styles/panels.css" />
         <link rel="stylesheet" href="./styles/compact.css" />
         <link rel="stylesheet" href="./styles/home.css" />
+        <link rel="stylesheet" href="./styles/instruments.css" />
+        <link rel="stylesheet" href="./styles/atlas.css" />
     </head>
     <body>
         <div id="sky" aria-hidden="true"></div>
@@ -37,6 +39,9 @@
                     ><span>RAYN</span>
                 </button>
                 <span class="place-date"></span>
+                <span class="freshness" hidden></span>
+                <button data-go="city" data-key="compact" id="collapsed" hidden></button>
+                <div id="city-pages" role="group" aria-label="城市"></div>
                 <div class="row clock"><time aria-label="当地时间"></time></div>
                 <div class="row tools">
                     <nav aria-label="天气栏目"></nav>

@@ -1,17 +1,8 @@
-import { airBand, bearing, clamp, escape, number, percent, scaled, spokenTimes, valid } from './format.js';
+import { bearing, clamp, escape, percent, scaled, spokenTimes, valid } from './format.js';
 import { chevron, cond, drop, icon, sunrise, tabIcons, wind, wx } from './icons.js';
+import { readings } from './instruments.js';
 
 const warning = icon('<path d="m16 3 14 25H2L16 3Z"/><path d="M16 12v7m0 4v.2" stroke-width="3"/>');
-const particles = icon(
-    Array.from({ length: 5 }, (_, row) => {
-        const count = 3 - Math.abs(2 - row);
-        return Array.from(
-            { length: count },
-            (_, i) =>
-                `<circle cx="${16 + 11 * (i - (count - 1) / 2)}" cy="${4 + 6 * row}" r="2.35" stroke="none" fill="currentColor"/>`
-        ).join('');
-    }).join('')
-);
 
 const tints = [
     [-20, 0xb2a2ff],
@@ -124,7 +115,7 @@ export function homeSlots({ hours, days, d, now }) {
     ];
 }
 
-function hourStrip(ctx) {
+function weatherHeadline(ctx) {
     const { d, now, hours, alertState, f } = ctx;
     const alert = d.alerts?.find((a) => a.endDate > now && a.startDate <= now);
     const alertLink = !!alert || alertState === 'failed';
@@ -150,6 +141,47 @@ function hourStrip(ctx) {
                 f
             );
     const action = alertLink ? 'alerts' : danger ? 'conditions' : 'hourly';
+    return { action, title };
+}
+
+const conditionsSymbol = icon(
+    '<g stroke="none" fill="currentColor"><circle cx="21" cy="10" r="5"/><path d="M8 27a6 6 0 0 1-.45-12 7 7 0 0 1 13.9 1.7A5.2 5.2 0 1 1 22 27Z"/></g><path d="M21 1v1m9 8h-1M14 3l1 1m13-1-1 1m1 12 1 1"/>'
+);
+const modes = [
+    ['temperature', '气温', conditionsSymbol],
+    ['rain', '降水概率', drop],
+    ['wind', '风速', wind]
+];
+
+function windArrow(direction) {
+    // Observations name where wind comes from. The arrow follows its path.
+    if (!valid(direction)) return wind;
+    return icon(
+        `<g transform="rotate(${direction} 16 16)"><path d="M16 3v25M8 20l8 8 8-8" stroke-width="2.7"/></g>`,
+        'wind-arrow'
+    );
+}
+
+function hourStrip(ctx) {
+    const { f } = ctx;
+    const { title, action } = weatherHeadline(ctx);
+    const mode = modes.find(([key]) => key === ctx.hourMetric) ?? modes[0];
+    const [metric, name] = mode;
+    const desc =
+        metric === 'wind'
+            ? name + ' (' + f.speedUnit + ')'
+            : metric === 'rain'
+              ? name
+              : name + ' (' + f.unit + ')';
+    const normal = action === 'hourly';
+    const headline = normal && metric !== 'temperature' ? desc : title;
+    const titleCompact = normal ? '天气状况' : action === 'alerts' ? '官方预警' : '天气提醒';
+    const picker = modes
+        .map(
+            ([id, label, graphic]) => `<button data-go="hour-metric" data-key="${id}"
+        aria-label="${label}" title="${label}" aria-pressed="${id === metric}">${graphic}</button>`
+        )
+        .join('');
     const slots = homeSlots(ctx);
     const spoken = spokenTimes(slots, f);
     const labels = slots.map((h, i) => (i ? f.weekday(h.time) + ' ' + spoken[i] : '现在'));
@@ -159,21 +191,42 @@ function hourStrip(ctx) {
                 const event = rise ? '日出' : '日落';
                 return `<button class="hour solar-hour" data-instant="${time}" data-go="${day ? 'day' : 'sun'}" data-index="${day}" aria-label="${labels[i]} ${event}">
                 <span class="time">${f.time(time)}</span>${sunrise(rise)}
-                <span class="pop" aria-hidden="true"></span><span class="value">${event}</span></button>`;
+                <span class="value">${event}</span></button>`;
             }
-            const stamp = labels[i];
-            const label = `${stamp} ${cond(h.weatherCode, h.isDay, h.visibility)} ${f.degree(h.temperature)}，降水概率 ${percent(h.precipitationProbability)}`;
             const hour = i ? f.hourLabel(time) : '现在';
-            const chance = h.precipitationProbability >= 20 ? percent(h.precipitationProbability) : '';
+            const chance = percent(h.precipitationProbability);
+            const label = `${labels[i]} ${cond(h.weatherCode, h.isDay, h.visibility)} ${f.degree(h.temperature)}，降水概率 ${chance}，风速 ${f.velocity(h.windSpeed)}`;
+            const value =
+                metric === 'rain' ? chance : metric === 'wind' ? f.speed(h.windSpeed) : f.degree(h.temperature);
+            const accessory =
+                metric === 'temperature' && h.precipitationProbability >= 20
+                    ? chance
+                    : metric === 'wind' && valid(h.windDirection)
+                      ? bearing(h.windDirection)
+                      : '';
+            const graphic =
+                metric === 'wind' ? windArrow(h.windDirection) : wx(h.weatherCode, h.isDay, h.visibility);
             return `<button data-go="hourly" data-index="${index}" data-instant="${i ? time : 'now'}" class="hour" aria-label="${label}">
-            <span class="time">${hour}</span>${wx(h.weatherCode, h.isDay, h.visibility)}
-            <span class="pop">${chance}</span><span class="value">${f.degree(h.temperature)}</span></button>`;
+            <span class="time">${hour}</span>${graphic}<span class="pop">${accessory}</span>
+            <span class="value">${value}</span></button>`;
         })
         .join('');
-    return `<section class="glass next-hours">
-        <button class="tile-head${action !== 'hourly' ? ' warning' : ''}" data-go="${action}" aria-label="${title} ${action === 'hourly' ? '查看 24 小时预报' : '查看详情'}">
-            ${action === 'hourly' ? tabIcons.hourly : warning}<span>${title}</span>${chevron}</button>
-        <div class="hours" role="group" aria-label="逐小时预报">${list}</div>
+    return `<section class="glass next-hours" data-metric="${metric}">
+        <div class="hours-head">
+            <button class="tile-head${normal ? '' : ' warning'}" data-go="${action}" title="${title}" aria-label="${title} ${normal ? '查看 24 小时预报' : '查看详情'}">
+                <span class="forecast-lead">${normal ? tabIcons.hourly : warning}
+                    <span class="forecast-text">${headline}</span>
+                    <span class="forecast-label">${titleCompact}</span>
+                </span>
+                <span class="forecast-metric">${desc}</span>
+            </button>
+            <div class="hour-picker" role="group" aria-label="预报类型">${picker}</div>
+        </div>
+        <div class="hours-track">
+            <div class="hours" role="group" aria-label="逐小时预报 · ${desc}">${list}</div>
+            <button class="hours-step prev" data-go="hour-scroll" data-key="prev" tabindex="-1" aria-label="前几个小时">${chevron}</button>
+            <button class="hours-step next" data-go="hour-scroll" data-key="next" tabindex="-1" aria-label="后几个小时">${chevron}</button>
+        </div>
     </section>`;
 }
 
@@ -198,88 +251,57 @@ function nextDays({ days, d, f, now }) {
         })
         .join('');
     return `<section class="glass next-days">
-        <button class="tile-head" data-go="daily">${tabIcons.daily}<span>${title}</span>${chevron}</button>
+        <button class="tile-head" data-go="daily">${tabIcons.daily}<span>${title}</span></button>
         <div class="outlook" style="--days:${preview.length || 1}">${rows || '<button class="refresh-days" data-go="refresh">刷新每日预报</button>'}</div>
     </section>`;
 }
 
-function compass(direction) {
-    if (!valid(direction)) return '';
-    // A weather direction names the origin. The dot marks that bearing and
-    // the arrow points downwind, e.g. south when the reading is a north wind.
-    const marks = Array.from(
-        { length: 48 },
-        (_, i) =>
-            `<path transform="rotate(${i * 7.5} 50 50)" d="M50 3v${i % 6 === 0 ? 8 : 4}" stroke-width="${i % 6 === 0 ? 2 : 1.5}"/>`
-    ).join('');
-    return icon(
-        `<g opacity=".63">${marks}</g>
-        <g transform="rotate(${direction} 50 50)" fill="currentColor" stroke="none">
-        <circle cx="50" cy="13" r="4"/><path d="M48 13h4v49h-4zM50 90 40 58l10 5 10-5Z"/></g>`,
-        'compass',
-        '0 0 100 100'
-    );
+function mapCard(ctx) {
+    if (ctx.drawAtlas) {
+        try {
+            return ctx.drawAtlas(ctx);
+        } catch {
+            // A bad vector archive must not take down the forecast.
+        }
+    }
+    const prompt = ctx.atlasFailed || ctx.drawAtlas ? '地图暂不可用，查看降水雷达' : '正在载入地图…';
+    return `<button class="glass map-link" data-go="radar" aria-label="查看降水雷达">
+        <span class="tile-head">${tabIcons.radar}天气地图${chevron}</span>
+        <span class="atlas-missing">${prompt}</span></button>`;
 }
 
-function conditionsCards({ d, f, airState }) {
-    const c = d.current,
-        a = d.airQuality?.europeanAQI;
-    const band = valid(a) ? airBand(a) : null;
-    const head = (symbol, title) => `<span class="tile-head">${symbol}${title}${chevron}</span>`;
-    const bar = band
-        ? `<span class="aq-scale" aria-hidden="true"><i style="left:${(a > 100 ? 11 / 12 : clamp(a / 120)) * 100}%"></i></span>`
-        : '';
-    const unavailable = airState === 'failed';
-    const quality = band
-        ? `<strong>${number(a)}</strong> ${band.label}`
-        : airState === 'loading'
-          ? '正在更新'
-          : unavailable
-            ? '更新失败'
-            : '暂无数据';
-    const windText = valid(c.windDirection) ? bearing(c.windDirection) + '风' : '风向不详';
-    const gusts = valid(c.windGust) ? '阵风 ' + f.velocity(c.windGust) : '';
-    return `<button class="glass measure-tile air-link" data-go="air">
-        ${head(particles, '空气质量')}
-        <span class="measure">${quality}</span>${bar}
-        <span class="measure-note">${band && unavailable ? '上次 AQI · ' + f.time(d.airQuality.updatedAt) : '欧洲 AQI'}</span>
-    </button>
-    <button class="glass measure-tile wind-link" data-go="conditions" data-key="wind">
-        ${head(wind, '风速')}
-        <span class="measure"><strong>${f.speed(c.windSpeed)}</strong> <small>${f.speedUnit}</small></span>
-        ${compass(c.windDirection)}
-        <span class="measure-note">${windText}${gusts ? ' · ' + gusts : ''}</span>
-    </button>
-    <button class="glass measure-tile humidity-link" data-go="conditions" data-key="humidity">
-        ${head(drop, '相对湿度')}
-        <span class="measure"><strong>${number(c.relativeHumidity)}</strong>%</span>
-        <span class="measure-note">露点 ${f.degree(c.dewPoint)}</span>
-    </button>`;
-}
-
-export function home(ctx) {
-    const { d, f, days, now } = ctx;
-    const c = d.current,
-        big = f.temp(c.temperature);
-    const actual = cond(c.weatherCode, c.isDay, c.visibility);
+function observation({ d, f, place, now, days }) {
+    const c = d.current;
+    const temp = f.temp(c.temperature);
+    const condition = cond(c.weatherCode, c.isDay, c.visibility);
     const range = days[0] ?? (f.short(d.updatedAt) === f.short(now) ? c : null);
-    const highLow = range
-        ? `<span>最高 ${f.degree(range.high)}</span><span>最低 ${f.degree(range.low)}</span>`
-        : '';
-    const length = big.length >= 4 ? ' extra' : big.length >= 3 ? ' wide' : '';
-    const detail = actual.length >= 5 ? ' long-condition' : '';
-    return `<div class="forecast-panels">
-        <div class="hero">
-            <button class="reading${length}${detail}" data-go="conditions"
-                aria-label="查看实况详情，${actual} ${big}${f.unit}，体感 ${f.degree(c.feelsLike)}${range ? '，最高 ' + f.degree(range.high) + '，最低 ' + f.degree(range.low) : ''}">
-                ${wx(c.weatherCode, c.isDay, c.visibility)}
-                <span class="degree">${big}<sup>°</sup></span>
-                <span class="description"><span class="condition">${actual}</span>
-                    <span class="feels">体感 ${f.degree(c.feelsLike)}</span>
-                </span>
-                <span class="condition-meta">${highLow}</span>
-            </button>
-        </div>
-        ${hourStrip(ctx)}${nextDays(ctx)}${conditionsCards(ctx)}
+    const name = escape((place ?? d.location)?.name);
+    const highLow =
+        range && valid(range.high) && valid(range.low)
+            ? `<span>最高 ${f.degree(range.high)}</span><span>最低 ${f.degree(range.low)}</span>`
+            : '';
+    const myLocation =
+        place?.id === 'device' && !['我的位置', '当前位置'].includes(name)
+            ? '<span class="my-location">我的位置</span>'
+            : '';
+    return `<div class="hero">
+        <h1><button class="current-city" data-go="city" aria-label="${name}，切换城市">
+            ${myLocation}<span class="current-name">${name}</span></button></h1>
+        <button class="reading" data-go="conditions" aria-label="查看实况详情，${condition} ${temp}${f.unit}，体感 ${f.degree(c.feelsLike)}${highLow ? '，最高 ' + f.degree(range.high) + '，最低 ' + f.degree(range.low) : ''}">
+            <span class="degree" aria-hidden="true">${temp}<sup>°</sup></span>
+            <span class="condition">${condition}</span>
+            <span class="condition-meta">${highLow}</span>
+        </button>
     </div>`;
+}
+
+// On wide displays the map and readings share the space beside the
+// forecast. Narrow screens keep this forecast-first reading order.
+export function home(ctx) {
+    return (
+        observation(ctx) +
+        `<div class="forecast-panels">
+        ${hourStrip(ctx)}${nextDays(ctx)}${readings(ctx)}${mapCard(ctx)}
+    </div>`
+    );
 }

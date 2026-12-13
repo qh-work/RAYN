@@ -22,7 +22,7 @@ struct DynamicSkyView: View, Equatable {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityDimFlashingLights) private var dimFlashes
 
-    static func == (lhs: Self, rhs: Self) -> Bool {
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.location == rhs.location && lhs.theme == rhs.theme &&
         lhs.cloudCover == rhs.cloudCover && lhs.windSpeed == rhs.windSpeed &&
         lhs.windDirection == rhs.windDirection && lhs.precipitation == rhs.precipitation &&
@@ -44,6 +44,7 @@ struct DynamicSkyView: View, Equatable {
             if !reduceTransparency && field.count > 0 {
                 PrecipitationLayer(field: field, moving: active && !reduceMotion && !systemReduceMotion,
                                    lightning: lightningEnabled && !dimFlashes && theme == .storm)
+                    .opacity(detailMode ? 0.42 : 1)
             }
             if contrast == .increased || reduceTransparency { Color.black.opacity(0.32) }
         }
@@ -77,20 +78,22 @@ private struct SkyWash: View {
             let bottom = CGPoint(x: 0, y: size.height)
             context.fill(area, with: .linearGradient(skyGradient, startPoint: .zero, endPoint: bottom))
             drawSolarLight(in: context, size: size)
+            drawStars(in: context, size: size)
             if let texture, texture.sheet == sheet {
                 context.draw(context.resolve(texture.image), in: bounds)
             }
-            let tint = max(light.twilight, 0.55 * light.mist)
-            let shade = 0.62 + 0.38 * max(light.daylight, light.twilight)
-            glow(in: context, center: CGPoint(x: size.width * 0.17, y: size.height * 0.26),
-                 width: size.width * 0.51, height: size.height * 0.57, stops: [
-                    .init(color: Color(hex: 0x041F44, alpha: (0.445 + 0.07 * tint) * shade), location: 0),
-                    .init(color: Color(hex: 0x041C3F, alpha: (0.39 + 0.08 * tint) * shade), location: 0.54),
+            // Match the centre readout without dimming the clouds on either side.
+            let tint = max(light.twilight, 0.65 * light.mist, light.cloud)
+            let shade = 0.55 + 0.45 * max(light.daylight, light.twilight)
+            glow(in: context, center: CGPoint(x: size.width * 0.5, y: size.height * 0.19),
+                 width: size.height * (0.43 + 0.14 * tint), height: size.height * 0.52, stops: [
+                    .init(color: Color(hex: 0x031E3F, alpha: (0.49 + 0.15 * tint) * shade), location: 0),
+                    .init(color: Color(hex: 0x04244B, alpha: (0.47 + 0.17 * tint) * shade), location: 0.39),
                     .init(color: .clear, location: 1)
                  ])
             context.fill(area, with: .linearGradient(readability, startPoint: .zero, endPoint: bottom))
             if detailMode {
-                let opacity = 0.16 + 0.33 * max(light.daylight, light.twilight)
+                let opacity = 0.28 + 0.34 * max(light.daylight, light.twilight)
                 context.fill(area, with: .color(Color(hex: 0x041428, alpha: opacity)))
             }
         }
@@ -111,24 +114,45 @@ private struct SkyWash: View {
 
     private var skyGradient: Gradient {
         Gradient(stops: [
-            .init(color: Color(hex: light.color(0x081A34, 0x146CBF, 0x54738E, 0x315588, 0x344B79)), location: 0),
-            .init(color: Color(hex: light.color(0x18375A, 0x3291D2, 0x839BB0, 0x8EA0B9, 0xB09AA3)), location: 0.34),
-            .init(color: Color(hex: light.color(0x295675, 0x7EC6EC, 0xC3D4DD, 0xEEB79B, 0xF2AC79)), location: 0.58),
-            .init(color: Color(hex: light.color(0x214567, 0x79BFEB, 0x8CAABD, 0x8B92AD, 0xA5768B)), location: 0.76),
-            .init(color: Color(hex: light.color(0x132F51, 0x4A93D3, 0x698AA5, 0x556F97, 0x5B6892)), location: 1)
+            .init(color: Color(hex: light.color(0x010E26, 0x0A4F9D, 0x44586F, 0x385B91, 0x334E77)), location: 0),
+            .init(color: Color(hex: light.color(0x0F2C4F, 0x267FD0, 0x6F869D, 0x909DB8, 0xB399A5)), location: 0.27),
+            .init(color: Color(hex: light.color(0x1A3C60, 0x58A6EA, 0xA2B5C7, 0xEAB28E, 0xE8A57A)), location: 0.53),
+            .init(color: Color(hex: light.color(0x172E50, 0x6BACDF, 0x8CAABC, 0x9C9DB7, 0xA27692)), location: 0.76),
+            .init(color: Color(hex: light.color(0x122749, 0x558CC9, 0x6788A3, 0x567097, 0x596C90)), location: 1)
         ])
     }
 
     private var readability: Gradient {
         Gradient(stops: [
-            .init(color: Color(hex: 0x052145, alpha: 0.57), location: 0),
-            .init(color: Color(hex: 0x052145, alpha: 0.52), location: 0.10),
-            .init(color: Color(hex: 0x052145, alpha: 0.22), location: 0.16),
-            .init(color: .clear, location: 0.22),
-            .init(color: .clear, location: 0.36),
-            .init(color: Color(hex: 0x072749, alpha: 0.18), location: 0.53),
-            .init(color: Color(hex: 0x071D3C, alpha: 0.56), location: 1)
+            .init(color: Color(hex: 0x061732, alpha: 0.615), location: 0),
+            .init(color: Color(hex: 0x051732, alpha: 0.585), location: 0.105),
+            .init(color: Color(hex: 0x051732, alpha: 0.045), location: 0.16),
+            .init(color: .clear, location: 0.18),
+            .init(color: .clear, location: 0.35),
+            .init(color: Color(hex: 0x062240, alpha: 0.14), location: 0.61),
+            .init(color: Color(hex: 0x061836, alpha: 0.53 + 0.13 * light.mist), location: 1)
         ])
+    }
+
+    // Stationary points in the quiet margins, kept off the text and controls.
+    private static let stars: [(CGFloat, CGFloat, CGFloat)] = [
+        (172, 196, 1.1), (231, 303, 0.85), (276, 112, 1.45), (303, 184, 0.75), (348, 317, 1.15),
+        (391, 61, 0.95), (418, 226, 1.35), (433, 254, 0.9), (469, 242, 0.85), (509, 171, 1.05),
+        (567, 279, 0.85), (606, 133, 1.4), (657, 96, 0.8), (682, 188, 1.1), (749, 322, 0.75),
+        (1219, 163, 1.05), (1284, 75, 0.8), (1290, 263, 1.25), (1344, 185, 0.8), (1392, 314, 1),
+        (1435, 59, 1.15), (1458, 203, 1.55), (1507, 177, 0.85), (1566, 263, 1.2), (1619, 153, 1),
+        (1683, 224, 1.3), (1698, 327, 0.8), (1773, 151, 1), (1844, 264, 0.85)
+    ]
+
+    private func drawStars(in context: GraphicsContext, size: CGSize) {
+        guard drawClouds, !detailMode, light.starlight > 0.04 else { return }
+        var layer = context
+        layer.scaleBy(x: size.width / 1920, y: size.height / 1080)
+        var path = Path()
+        for (x, y, r) in Self.stars {
+            path.addEllipse(in: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r))
+        }
+        layer.fill(path, with: .color(Color(hex: 0xEAF4FF, alpha: 0.67 * light.starlight)))
     }
 
     private func drawSolarLight(in context: GraphicsContext, size: CGSize) {
@@ -148,17 +172,19 @@ private struct SkyWash: View {
         let core = max(light.disc, 0.62 * strength)
         let t = SkyLight.smooth(light.elevation / 14)
         let halo = Color(.sRGB, red: 1, green: (203 + 48 * t) / 255, blue: (136 + 106 * t) / 255)
-        glow(in: context, center: center, width: 0.68 * unit, height: 0.68 * unit, stops: [
-            .init(color: Color(hex: 0xEFF8FF, alpha: 0.38 * strength), location: 0),
+        glow(in: context, center: center, width: 0.50 * unit, height: 0.50 * unit, stops: [
+            .init(color: Color(hex: 0xFFF1E2, alpha: 0.58 * strength), location: 0),
+            .init(color: Color(hex: 0xDFF3FF, alpha: 0.29 * strength), location: 16.0 / 50),
             .init(color: .clear, location: 1)
         ])
-        glow(in: context, center: center, width: 0.42 * unit, height: 0.42 * unit, stops: [
+        glow(in: context, center: center, width: 0.20 * unit, height: 0.20 * unit, stops: [
             .init(color: Color(hex: 0xFFFFFC, alpha: core), location: 0),
-            .init(color: Color(hex: 0xFFFFF5, alpha: core), location: 1.82 / 42),
-            .init(color: halo.opacity(max(0.89 * light.disc, 0.61 * strength)), location: 2.05 / 42),
-            .init(color: halo.opacity(0.58 * strength), location: 3.4 / 42),
-            .init(color: halo.opacity(0.26 * strength), location: 6.7 / 42),
-            .init(color: Color(hex: 0xFEFBF6, alpha: 0.12 * strength), location: 15.0 / 42),
+            .init(color: Color(hex: 0xFFFFF7, alpha: core), location: 1.65 / 20),
+            .init(color: halo.opacity(max(0.95 * light.disc, 0.66 * strength)), location: 1.97 / 20),
+            .init(color: halo.opacity(0.81 * strength), location: 2.36 / 20),
+            .init(color: halo.opacity(0.58 * strength), location: 3.8 / 20),
+            .init(color: halo.opacity(0.29 * strength), location: 7.4 / 20),
+            .init(color: Color(hex: 0xFFFBF1, alpha: 0.06 * strength), location: 13.0 / 20),
             .init(color: .clear, location: 1)
         ])
     }

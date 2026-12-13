@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// The current reading, hour strip and metrics form three focus lanes.
-/// The daily list stays in view beside all three, with no scrolling.
 struct CurrentWeatherScene: View {
     let snapshot: WeatherSnapshot
     let openHour: (Date?) -> Void
@@ -12,7 +10,7 @@ struct CurrentWeatherScene: View {
     var body: some View {
         GeometryReader { geometry in
             TimelineView(.everyMinute) { timeline in
-                home(at: timeline.date, size: geometry.size)
+                home(at: timeline.date, layout: HomeLayout(size: geometry.size))
             }
         }
         .fullScreenCover(isPresented: $showsConditions) {
@@ -23,95 +21,149 @@ struct CurrentWeatherScene: View {
         }
     }
 
-    private func home(at now: Date, size: CGSize) -> some View {
+    private func home(at now: Date, layout: HomeLayout) -> some View {
         let settings = appState.settings
         let far = settings.viewingDistance == .far
         let clock = settings.clock(for: snapshot)
-        let days = snapshot.days(from: now, limit: far ? 7 : 10)
-        let preview = HomeForecast(snapshot: snapshot, at: now, clock: clock,
-                                   limit: far || clock.format == .twelveHour ? 7 : 9)
+        let days = snapshot.days(from: now, limit: far ? 5 : 6)
         let today = days.first { clock.calendar.isDate($0.date, inSameDayAs: now) }
         let observedToday = clock.calendar.isDate(snapshot.updatedAt, inSameDayAs: now)
-        let gap = size.width * 0.014
+        let slots = layout.hourCount(distance: settings.viewingDistance, format: clock.format)
+        let preview = HomeForecast(snapshot: snapshot, at: now, clock: clock, limit: slots)
+        let openDetails: () -> Void = { showsConditions = true }
 
-        return HStack(spacing: gap) {
-            VStack(spacing: gap) {
-                Button { showsConditions = true } label: {
-                    HomeTemperature(current: snapshot.current, today: today, unit: settings.temperatureUnit)
-                        .padding(.horizontal, 24)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        return VStack(spacing: 0) {
+            HomeTemperature(snapshot: snapshot, today: today, unit: settings.temperatureUnit,
+                            far: far, openConditions: openDetails)
+                .frame(width: layout.size.width, height: layout.sky)
+
+            HStack(spacing: layout.gap) {
+                VStack(spacing: layout.gap) {
+                    HomeHours(snapshot: snapshot, preview: preview, clock: clock, now: now,
+                              openHour: openHour, openConditions: openDetails,
+                              openAlerts: { showsAlerts = true })
+                        .frame(width: layout.pair * 2 + layout.gap, height: layout.hourly)
+                        .focusSection()
+
+                    HStack(spacing: layout.gap) {
+                        HomeDays(days: days, clock: clock, now: now,
+                                 current: observedToday ? snapshot.current.temperature : nil)
+                            .frame(width: layout.pair, height: layout.air + layout.gap + layout.metric)
+                            .focusSection()
+
+                        VStack(spacing: layout.gap) {
+                            HomeAirQuality(snapshot: snapshot)
+                                .frame(width: layout.pair, height: layout.air)
+                                .focusSection()
+                            HStack(spacing: layout.gap) {
+                                HomeUV(current: snapshot.current, today: today, openConditions: openDetails)
+                                    .frame(width: layout.single)
+                                HomeSolar(today: today, clock: clock, now: now)
+                                    .frame(width: layout.single)
+                            }
+                            .frame(height: layout.metric)
+                            .focusSection()
+                        }
+                    }
                 }
-                .buttonStyle(FocusButtonStyle(radius: 31, inset: 0))
-                .accessibilityHint("Press Select to view detailed weather")
-                .accessibilityIdentifier("current-details")
-                .focusSection()
 
-                HomeHours(snapshot: snapshot, preview: preview, clock: clock, now: now,
-                          openHour: openHour, openConditions: { showsConditions = true },
-                          openAlerts: { showsAlerts = true })
-                    .frame(height: size.height * 0.35)
-                    .focusSection()
+                VStack(spacing: layout.gap) {
+                    HomeWeatherMap(snapshot: snapshot)
+                        .frame(width: layout.pair, height: layout.hourly + layout.gap + layout.air)
+                        .focusSection()
 
-                HomeMetrics(snapshot: snapshot, far: far, gap: gap) { showsConditions = true }
-                    .frame(height: size.height * 0.266)
+                    HStack(spacing: layout.gap) {
+                        HomeWind(current: snapshot.current, system: settings.measurementSystem, openConditions: openDetails)
+                            .frame(width: layout.single)
+                        HomeHumidity(current: snapshot.current, unit: settings.temperatureUnit, openConditions: openDetails)
+                            .frame(width: layout.single)
+                    }
+                    .frame(height: layout.metric)
                     .focusSection()
+                }
             }
-            .frame(width: size.width * 0.6025)
-
-            HomeDays(days: days, clock: clock, now: now,
-                     current: observedToday ? snapshot.current.temperature : nil,
-                     sunlight: sunlight(at: now))
-                .focusSection()
         }
-        .frame(width: size.width, height: size.height)
+        .frame(width: layout.size.width, height: layout.size.height)
     }
+}
 
-    private func sunlight(at date: Date) -> Double {
-        let sun = SolarPositionCalculator.solarPosition(at: date, location: snapshot.location)
-        return SkyLight(elevation: sun.elevation, theme: snapshot.theme, cloudCover: snapshot.current.cloudCover,
-                        azimuth: sun.azimuth, visibility: snapshot.current.visibility).disc
+/// The forecast spans four columns and the map spans two rows. Reserve the
+/// top third of the screen for the reading, including the overlaid toolbar.
+private struct HomeLayout {
+    let size: CGSize
+
+    var sky: CGFloat { size.height / 3 }
+    var gap: CGFloat { size.width * 0.0105 }
+    var pair: CGFloat { (size.width - 2 * gap) / 3 }
+    var single: CGFloat { (pair - gap) / 2 }
+    private var rows: CGFloat { size.height - sky - 2 * gap }
+    var hourly: CGFloat { rows * 0.34 }
+    var air: CGFloat { rows * 0.31 }
+    var metric: CGFloat { rows - hourly - air }
+
+    func hourCount(distance: ViewingDistance, format: ClockFormat) -> Int {
+        if format == .twelveHour { return distance == .far ? 8 : 10 }
+        switch distance {
+        case .near: return 12
+        case .standard: return 11
+        case .far: return 9
+        }
     }
 }
 
 private struct HomeTemperature: View {
-    let current: CurrentConditions
+    let snapshot: WeatherSnapshot
     let today: DailyForecastPoint?
     let unit: TemperatureUnit
+    let far: Bool
+    let openConditions: () -> Void
+    @Environment(\.raynLayoutScale) private var scale
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
+        let current = snapshot.current
         let condition = WeatherCodeMapper.description(for: current.weatherCode, isDay: current.isDay,
                                                       visibility: current.visibility)
-        let feels = String(localized: "Feels Like") + " " + current.feelsLike.degrees(unit)
         let range = today?.highLowDescription(in: unit)
-        let size: CGFloat = switch current.temperature.formattedTemperature(unit: unit).count {
-        case ...2: 180
-        case 3: 156
-        default: 130
-        }
-        HStack(spacing: 40) {
-            WeatherSymbol(code: current.weatherCode, isDay: current.isDay, size: 114, visibility: current.visibility)
-            TemperatureText(value: current.temperature, unit: unit, fontSize: size).fixedSize()
-            VStack(alignment: .leading, spacing: 15) {
-                // A long weather description keeps its own line before
-                // reducing type. The high and low always remain together.
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: 20) {
-                        Text(condition).tvType(45, .medium)
-                        Text(feels).tvType(29).foregroundStyle(.white.opacity(0.86))
+        GeometryReader { geometry in
+            let height = geometry.size.height
+            let width = geometry.size.width * 0.43
+            VStack(spacing: 0) {
+                Text(snapshot.location.name)
+                    .tvType(36, .medium).singleLine(0.58)
+                    .frame(width: width, height: height * 0.17)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("home-city-name")
+
+                Button(action: openConditions) {
+                    VStack(spacing: 0) {
+                        // Balance the raised degree sign against the digits.
+                        TemperatureText(value: current.temperature, unit: unit, fontSize: far ? 121 : 133)
+                            .fixedSize()
+                            .offset(x: 14 * scale)
+                            .frame(height: height * 0.46)
+                        Text(condition).tvType(26, .medium).singleLine()
+                            .frame(height: height * 0.115)
+                        if let range {
+                            Text(range).tvType(25, .medium).singleLine()
+                                .frame(height: height * 0.11)
+                        }
                     }
-                    .fixedSize()
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(condition).tvType(41, .medium).lineLimit(2).minimumScaleFactor(0.72)
-                        Text(feels).tvType(29).singleLine().foregroundStyle(.white.opacity(0.86))
-                    }
+                    .frame(width: width)
                 }
-                if let range { Text(range).tvType(30, .medium).singleLine() }
+                .buttonStyle(FocusButtonStyle(radius: 26, inset: -6))
+                .accessibilityLabel(Text(condition))
+                .accessibilityValue(Text([current.temperature.degrees(unit), range].compactMap { $0 }.joined(separator: ", ")))
+                .accessibilityHint("Press Select to view detailed weather")
+                .accessibilityIdentifier("current-details")
+                // From either wing of the toolbar a downward swipe can
+                // reach the reading without making the focus ring full width.
+                .frame(maxWidth: .infinity)
+                .focusSection()
             }
-            .multilineTextAlignment(.leading)
+            .padding(.top, height * 0.055)
+            .shadow(color: .black.opacity(contrast == .increased ? 0.65 : 0.32), radius: 5, y: 2)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(condition))
-        .accessibilityValue(Text([current.temperature.degrees(unit), feels, range].compactMap { $0 }.joined(separator: ", ")))
     }
 }
 
@@ -124,50 +176,53 @@ extension DailyForecastPoint {
 struct HomeHeading: View {
     let symbol: String
     let title: String
-    var disclosure = true
+    var detail: String?
     var warning = false
     // Forecast rows draw their own focus stroke. Metric cards focus as a unit.
     var inset: CGFloat = 10
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol).tvType(25).accessibilityHidden(true)
-            Text(title).tvType(25, warning ? .semibold : .medium)
-                .lineLimit(warning ? 2 : 1).minimumScaleFactor(0.72)
+        let tint = Color.white.opacity(contrast == .increased || warning ? 1 : 0.90)
+        HStack(spacing: 9) {
+            Image(systemName: symbol).tvType(20)
+                .foregroundStyle(warning ? Color.raynGold : tint)
+                .accessibilityHidden(true)
+            Text(title)
+                .textCase(warning ? nil : .uppercase)
+                .tvType(warning ? 22 : 20, warning ? .semibold : .medium)
+                .lineLimit(warning ? 2 : 1).minimumScaleFactor(0.68)
                 .multilineTextAlignment(.leading)
+                .layoutPriority(1)
             Spacer(minLength: 0)
-            if disclosure { DisclosureMark() }
+            if let detail {
+                Text(detail).tvType(21).singleLine(0.72)
+                    .foregroundStyle(.white.opacity(0.94))
+            }
         }
-        .foregroundStyle(warning ? Color.raynGold : Color.white.opacity(0.9))
+        .foregroundStyle(tint)
         .padding(.horizontal, inset)
-        .padding(.vertical, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(title))
+        .accessibilityLabel(Text([title, detail].compactMap { $0 }.joined(separator: ", ")))
     }
 }
 
 struct HomePanel: View {
-    var sunlight: Double = 0
     @Environment(\.accessibilityReduceTransparency) private var opaque
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         let strong = contrast == .increased
-        let opacity = opaque ? 1.0 : strong ? 0.87 : 0.58
-        let shape = RoundedRectangle(cornerRadius: 31, style: .continuous)
-        // The simulated sun crosses the first few forecast rows. Protect
-        // those readings in direct sun, keeping the same tint after dark.
-        let top = min(1, opacity + 0.31 * sunlight)
-        let fill = LinearGradient(stops: [
-            .init(color: Color(hex: 0x21496D).opacity(top), location: 0),
-            .init(color: Color(hex: 0x1E4467).opacity(min(1, top + 0.02)), location: 0.27),
-            .init(color: Color(hex: 0x1B3F61).opacity(min(1, opacity + 0.05)), location: 0.58),
-            .init(color: Color(hex: 0x163758).opacity(min(1, opacity + 0.08)), location: 1)
+        let opacity = opaque ? 1.0 : strong ? 0.9 : 0.58
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        let fill = LinearGradient(colors: [
+            Color(hex: 0x0C2B4B).opacity(opacity),
+            Color(hex: 0x10304D).opacity(min(1, opacity + 0.04))
         ], startPoint: .top, endPoint: .bottom)
         shape
             .fill(fill)
-            .overlay(shape.strokeBorder(.white.opacity(strong ? 0.4 : 0.09), lineWidth: 1))
+            .overlay(shape.strokeBorder(.white.opacity(strong ? 0.43 : 0), lineWidth: 1))
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

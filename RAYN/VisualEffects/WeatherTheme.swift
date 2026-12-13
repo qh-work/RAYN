@@ -172,10 +172,14 @@ struct SkyLight: Equatable {
     var halo: Double { Self.smooth((elevation + 4) / 9) * beam }
     var disc: Double { Self.smooth((elevation + 0.82) / 1.5) * beam * Self.smooth((0.7 - obscuration) / 0.29) }
 
-    // A gentle arc on the open side of the forecast. The astronomy
+    var starlight: Double {
+        Self.smooth((-elevation - 6) / 9) * Self.smooth(1 - obscuration / 0.4) * (1 - mist)
+    }
+
+    // The sun follows a short arc beside the central reading. The astronomy
     // page carries the measured angles and event times.
-    var sunX: Double { 0.75 - 0.085 * east }
-    var sunY: Double { 0.337 - 0.132 * Self.smooth(elevation / 44) }
+    var sunX: Double { 0.225 + 0.0265 * east }
+    var sunY: Double { 0.25 - 0.07 * Self.smooth(elevation / 44) }
 
     init(elevation: Double, theme: WeatherTheme, cloudCover: Double, azimuth: Double = 180, visibility: Double = 100) {
         self.theme = theme
@@ -213,14 +217,15 @@ struct SkyLight: Equatable {
 /// temperature updates do not require rebuilding the cloud texture.
 struct CloudSheet: Equatable, Sendable {
     static let width = 320, height = 180
+    // Everything below the fade is transparent. Skip that part of the field.
+    static let rows = (height * 63 + 99) / 100
     let cover: Double
     let mist: Double
     let daylight: Double
     let rain: Bool
     let snow: Bool
 
-    init?(_ light: SkyLight) {
-        guard light.obscuration >= 0.08 else { return nil }
+    init(_ light: SkyLight) {
         func step(_ x: Double) -> Double { (x * 12).rounded() / 12 }
         cover = step(light.obscuration)
         mist = step(light.mist)
@@ -235,7 +240,7 @@ struct CloudSheet: Equatable, Sendable {
 actor CloudRenderer {
     static let shared = CloudRenderer()
     private var last: (sheet: CloudSheet, bytes: [UInt8])?
-    private typealias Sample = (density: Float, curtain: Float)
+    private typealias Sample = (density: Float, wisps: Float)
 
     /// A slanted view through a cloud layer. Projected distances compress
     /// toward the horizon. Rotate successive octaves to avoid a visible grid.
@@ -255,26 +260,34 @@ actor CloudRenderer {
             let bottom = lattice[a + d] + (lattice[b + d] - lattice[a + d]) * u
             return top + (bottom - top) * v
         }
+        func fractal(_ u: Double, _ v: Double, octaves: Int) -> Double {
+            var x = u, y = v
+            var value = 0.0, amplitude = 0.425
+            for _ in 0..<octaves {
+                value += amplitude * noise(x, y)
+                (x, y) = (1.67 * x + 1.22 * y, 1.67 * y - 1.22 * x)
+                amplitude *= 0.59
+            }
+            return value
+        }
         var samples = [Sample]()
-        samples.reserveCapacity(CloudSheet.width * CloudSheet.height)
-        for row in 0..<CloudSheet.height {
+        samples.reserveCapacity(CloudSheet.width * CloudSheet.rows)
+        for row in 0..<CloudSheet.rows {
             let v = Double(row) / Double(CloudSheet.height)
-            let depth = 1 / (1.18 - 0.83 * v)
+            let depth = 1 / (1.18 - 0.78 * v)
             for column in 0..<CloudSheet.width {
                 let u = Double(column) / Double(CloudSheet.width)
-                var x = 5.6 * (u - 0.40) * depth + 5.3
-                var y = 7.5 * depth + 12.8
-                x += 0.11 * (noise(x * 1.37, y * 1.37) - 0.5)
-                y += 0.14 * (noise(y * 1.51, x * 1.51) - 0.5)
-                var density = 0.0, amplitude = 0.412
-                for _ in 0..<6 {
-                    density += amplitude * noise(x, y)
-                    (x, y) = (1.66 * x + 1.21 * y, 1.66 * y - 1.21 * x)
-                    amplitude *= 0.60
-                }
-                let curtain = noise(16 * u + 2.1 * v, 0.8 * v + 19) * 0.68
-                    + noise(45 * u + 5.8 * v, 1.1 * v + 27) * 0.32
-                samples.append((Float(density), Float(curtain)))
+                var x = 5.3 * (u - 0.46) * depth + 5.3
+                var y = 10.2 * depth + 12.8
+                let warp = noise(x * 1.37, y * 1.37) - 0.5
+                x += 0.36 * warp
+                y += 0.35 * (noise(y * 1.57, x * 1.57) - 0.5)
+                let density = Float(fractal(x, y, octaves: 6))
+                // Fine, wind-sheared strands catch the light in clear skies.
+                let shear = 48 * v + 12.2 * u + 2.8 * warp + 0.33 * noise(32 * u, 54 * v)
+                let haze = fractal(5.25 * u + 11.6, shear, octaves: 5)
+                let wisps = SkyLight.smooth((haze - 0.407) * 3.45) * SkyLight.smooth((Double(density) - 0.27) * 2.45)
+                samples.append((density, Float(wisps)))
             }
         }
         return samples
@@ -290,25 +303,30 @@ actor CloudRenderer {
                 return a + (b - a) * sheet.daylight
             }
         }
-        let low = tint(0x061522, sheet.snow ? 0x617D99 : 0x304C60)
-        let high = tint(0x4A687F, 0xF4F8FA)
+        let low = tint(0x061522, sheet.snow ? 0x768CA6 : 0x4E667D)
+        let high = tint(0x597694, sheet.snow ? 0xD8E5F7 : 0xE3EBF6)
         let cloud = min(1, sheet.cover * 1.22)
-        let strength = (1 - 0.39 * sheet.mist) * (0.54 + 0.26 * cloud)
-        var pixels = [UInt8](repeating: 0, count: 4 * samples.count)
-        for row in 0..<CloudSheet.height {
+        let strength = (1 - 0.52 * sheet.mist) * (0.77 + 0.13 * cloud)
+        let overcast = SkyLight.smooth(sheet.cover / 0.30)
+        let scattered = (1 - cloud) * (0.71 + 0.29 * sheet.daylight)
+        var pixels = [UInt8](repeating: 0, count: 4 * CloudSheet.width * CloudSheet.height)
+        for row in 0..<CloudSheet.rows {
             guard !Task.isCancelled else { return nil }
             let v = Double(row) / Double(CloudSheet.height)
-            let fade = 1 - SkyLight.smooth((v - 0.26) / 0.51)
-            let slope = CloudSheet.width * min(row, 4)
-            let fall = sheet.rain ? 0.48 * SkyLight.smooth((v - 0.18) / 0.3) : 0
-            let veil = sheet.rain ? 0.23 * SkyLight.smooth((v - 0.25) / 0.19) : 0
+            let fade = 1 - SkyLight.smooth((v - 0.25) / 0.38)
+            let slope = CloudSheet.width * min(row, 5)
+            let distant = CloudSheet.width * min(row, 15)
             for column in 0..<CloudSheet.width {
                 let i = row * CloudSheet.width + column
                 let n = Double(samples[i].density), edge = Double(samples[i - slope].density)
-                let mass = SkyLight.smooth((n - 0.74 + 0.43 * cloud) * 3.4)
-                let backlit = min(1, max(0, 0.60 - 0.94 * (n - 0.50) + 0.34 * (edge - n)))
-                let value = backlit + (Double(samples[i].curtain) - backlit) * fall
-                let alpha = strength * min(1, mass * fade + veil)
+                let top = Double(samples[i - distant].density)
+                let mass = SkyLight.smooth((n - 0.654 + 0.445 * cloud) * 6.8) * overcast
+                let scatter = scattered * Double(samples[i].wisps)
+                // Compare nearby and deeper samples to shade the undersides.
+                let relief = 1.16 * (n - edge) + 0.43 * (n - top)
+                let backlit = min(1, max(0, 0.88 - 0.75 * (n - 0.5) + relief - 0.22 * cloud * cloud))
+                let value = (0.98 + (backlit - 0.98) * mass) * (sheet.rain ? 0.78 : 1)
+                let alpha = fade * (strength * mass + (1 - mass) * 0.25 * scatter)
                 for channel in 0..<3 {
                     let color = low[channel] + (high[channel] - low[channel]) * value
                     pixels[i * 4 + channel] = UInt8((alpha * color).rounded())

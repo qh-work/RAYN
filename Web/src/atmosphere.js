@@ -116,8 +116,9 @@ const rgb = (a, b, t) => [16, 8, 0].map((s) => lerp((a >> s) & 255, (b >> s) & 2
 const mix = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
 const paint = (c, alpha = 1) => 'rgba(' + c.map(Math.round).join(',') + ',' + clamp01(alpha).toFixed(3) + ')';
 const skyWidth = 320,
-    skyHeight = 180;
-let density, curtain, lastSheet;
+    skyHeight = 180,
+    skyRows = Math.ceil(skyHeight * 0.63);
+let density, wisps, lastSheet;
 function buildClouds() {
     let seed = 0x692d31a9;
     const lattice = Float64Array.from({ length: 16384 }, () => {
@@ -137,37 +138,47 @@ function buildClouds() {
             v = smooth01(y - j);
         return lerp(lerp(lattice[a + c], lattice[b + c], u), lerp(lattice[a + d], lattice[b + d], u), v);
     }
-    density = new Float32Array(skyWidth * skyHeight);
-    curtain = new Float32Array(density.length);
-    for (let j = 0, k = 0; j < skyHeight; j++) {
+    function fractal(x, y, octaves) {
+        let t = 0,
+            f = 0.425;
+        for (let i = 0; i < octaves; i++) {
+            t += noise(x, y) * f;
+            const nx = 1.67 * x + 1.22 * y;
+            y = 1.67 * y - 1.22 * x;
+            x = nx;
+            f *= 0.59;
+        }
+        return t;
+    }
+    density = new Float32Array(skyWidth * skyRows);
+    wisps = new Float32Array(density.length);
+    for (let j = 0, k = 0; j < skyRows; j++) {
         const v = j / skyHeight,
-            depth = 1 / (1.18 - 0.83 * v);
+            depth = 1 / (1.18 - 0.78 * v);
         for (let i = 0; i < skyWidth; i++, k++) {
             const u = i / skyWidth;
-            let x = 5.6 * (u - 0.4) * depth + 5.3,
-                y = 7.5 * depth + 12.8;
-            x += 0.11 * (noise(x * 1.37, y * 1.37) - 0.5);
-            y += 0.14 * (noise(y * 1.51, x * 1.51) - 0.5);
-            let t = 0,
-                f = 0.412;
-            for (let octave = 0; octave < 6; octave++) {
-                t += f * noise(x, y);
-                const nx = 1.66 * x + 1.21 * y;
-                y = 1.66 * y - 1.21 * x;
-                x = nx;
-                f *= 0.6;
-            }
-            density[k] = t;
-            curtain[k] =
-                noise(16 * u + 2.1 * v, 0.8 * v + 19) * 0.68 + noise(45 * u + 5.8 * v, 1.1 * v + 27) * 0.32;
+            let x = 5.3 * (u - 0.46) * depth + 5.3,
+                y = 10.2 * depth + 12.8;
+            const warp = noise(x * 1.37, y * 1.37) - 0.5;
+            x += 0.36 * warp;
+            y += 0.35 * (noise(y * 1.57, x * 1.57) - 0.5);
+            density[k] = fractal(x, y, 6);
+            // Thin wind-sheared upper layers. Direct sunlight makes
+            // faint streaks visible even under clear conditions.
+            const haze = fractal(
+                5.25 * u + 11.6,
+                48 * v + 12.2 * u + 2.8 * warp + 0.33 * noise(32 * u, 54 * v),
+                5
+            );
+            wisps[k] = smooth01((haze - 0.407) * 3.45) * smooth01((density[k] - 0.27) * 2.45);
         }
     }
 }
 
-// One generated image is retained. Recolour only when the weather changes
-// substantially. Missing canvas support falls back to the atmospheric ramp.
+// Recolour a single cached texture only when the weather changes.
+// If canvas readback is blocked, the atmospheric gradients still work.
 function cloudSheet(cover, mist, daylight, rain, snow) {
-    if (cover < 0.08 || typeof document === 'undefined') return '';
+    if (typeof document === 'undefined') return '';
     const components = [cover, mist, daylight].map((t) => Math.round(t * 12));
     const key = components.join('/') + rain + snow;
     [cover, mist, daylight] = components.map((n) => n / 12);
@@ -180,29 +191,33 @@ function cloudSheet(cover, mist, daylight, rain, snow) {
     if (!ctx) return '';
     const sheet = ctx.createImageData(skyWidth, skyHeight),
         px = sheet.data;
-    const low = rgb(0x061522, snow ? 0x617d99 : 0x304c60, daylight);
-    const high = rgb(0x4a687f, 0xf4f8fa, daylight);
+    const low = rgb(0x061522, snow ? 0x768ca6 : 0x4e667d, daylight);
+    const high = rgb(0x597694, snow ? 0xd8e5f7 : 0xe3ebf6, daylight);
     const cloud = clamp01(cover * 1.22),
-        strength = (1 - 0.39 * mist) * (0.54 + 0.26 * cloud);
-    for (let y = 0, k = 0; y < skyHeight; y++) {
+        strength = (1 - 0.52 * mist) * (0.77 + 0.13 * cloud);
+    const overcast = smooth01(cover / 0.3);
+    const scattered = (1 - cloud) * (0.71 + 0.29 * daylight);
+    for (let y = 0, k = 0; y < skyRows; y++) {
         const v = y / skyHeight;
-        const fade = 1 - smooth01((v - 0.26) / 0.51);
-        const slope = skyWidth * Math.min(y, 4);
-        const fall = rain ? 0.48 * smooth01((v - 0.18) / 0.3) : 0;
-        const veil = rain ? 0.23 * smooth01((v - 0.25) / 0.19) : 0;
+        const fade = 1 - smooth01((v - 0.25) / 0.38);
+        const slope = skyWidth * Math.min(y, 5);
+        const distant = skyWidth * Math.min(y, 15);
         for (let x = 0; x < skyWidth; x++, k++) {
-            const n = density[k];
-            const edge = density[k - slope];
-            const mass = smooth01((n - 0.74 + 0.43 * cloud) * 3.4);
-            const backlit = clamp01(0.6 - 0.94 * (n - 0.5) + 0.34 * (edge - n));
-            const coverage = mass * fade;
-            const value = lerp(backlit, curtain[k], fall);
+            const n = density[k],
+                edge = density[k - slope],
+                top = density[k - distant];
+            const mass = smooth01((n - 0.654 + 0.445 * cloud) * 6.8) * overcast;
+            const scatter = scattered * wisps[k];
+            // Compare nearby and deeper samples to shade the undersides.
+            const relief = 1.16 * (n - edge) + 0.43 * (n - top);
+            const backlit = clamp01(0.88 - 0.75 * (n - 0.5) + relief - 0.22 * cloud * cloud);
+            const value = lerp(0.98, backlit, mass) * (rain ? 0.78 : 1);
+            const coverage = strength * mass + (1 - mass) * 0.25 * scatter;
             for (let ch = 0; ch < 3; ch++) px[4 * k + ch] = lerp(low[ch], high[ch], value);
-            px[4 * k + 3] = 255 * strength * clamp01(coverage + veil);
+            px[4 * k + 3] = 255 * fade * coverage;
         }
     }
     ctx.putImageData(sheet, 0, 0);
-    // A browser blocking canvas readback still gets the colour and sun layers.
     let encoded;
     try {
         encoded = cv.toDataURL();
@@ -224,6 +239,52 @@ function stagePosition(percent, aspect = 1) {
     return 'calc(50% ' + (percent < 50 ? '- ' : '+ ') + stageLength(Math.abs(percent - 50) * aspect) + ')';
 }
 
+// Decorative pinpoints in two quiet margins. They remain stationary and
+// fade through the same atmospheric attenuation as direct sunlight.
+function nightSky(alpha) {
+    const points = [
+        [172, 196, 1.1],
+        [231, 303, 0.85],
+        [276, 112, 1.45],
+        [303, 184, 0.75],
+        [348, 317, 1.15],
+        [391, 61, 0.95],
+        [418, 226, 1.35],
+        [433, 254, 0.9],
+        [469, 242, 0.85],
+        [509, 171, 1.05],
+        [567, 279, 0.85],
+        [606, 133, 1.4],
+        [657, 96, 0.8],
+        [682, 188, 1.1],
+        [749, 322, 0.75],
+        [1219, 163, 1.05],
+        [1284, 75, 0.8],
+        [1290, 263, 1.25],
+        [1344, 185, 0.8],
+        [1392, 314, 1],
+        [1435, 59, 1.15],
+        [1458, 203, 1.55],
+        [1507, 177, 0.85],
+        [1566, 263, 1.2],
+        [1619, 153, 1],
+        [1683, 224, 1.3],
+        [1698, 327, 0.8],
+        [1773, 151, 1],
+        [1844, 264, 0.85]
+    ];
+    const lights = points
+        .map(([x, y, r]) => '<circle cx="' + x + '" cy="' + y + '" r="' + r + '"/>')
+        .join('');
+    const svg =
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080"><g fill="#eaf4ff" opacity="' +
+        alpha.toFixed(3) +
+        '">' +
+        lights +
+        '</g></svg>';
+    return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '") center top/cover no-repeat';
+}
+
 function skyWash(snapshot, { detailMode = false, portrait = false } = {}) {
     const { theme, elevation, east, cover, mist, daylight: day, twilight } = raynSkyState(snapshot);
     const snow = theme === 'snow';
@@ -236,72 +297,71 @@ function skyWash(snapshot, { detailMode = false, portrait = false } = {}) {
         return paint(mix(warm, rgb(0x3c5069, muted, day), mist * 0.63));
     }
     const ramp = [
-        stop(0x081a34, 0x146cbf, 0x54738e, 0x315588, 0x344b79) + ' 0%',
-        stop(0x18375a, 0x3291d2, 0x839bb0, 0x8ea0b9, 0xb09aa3) + ' 34%',
-        stop(0x295675, 0x7ec6ec, 0xc3d4dd, 0xeeb79b, 0xf2ac79) + ' 58%',
-        stop(0x214567, 0x79bfeb, 0x8caabd, 0x8b92ad, 0xa5768b) + ' 76%',
-        stop(0x132f51, 0x4a93d3, 0x698aa5, 0x556f97, 0x5b6892) + ' 100%'
+        stop(0x010e26, 0x0a4f9d, 0x44586f, 0x385b91, 0x334e77) + ' 0%',
+        stop(0x0f2c4f, 0x267fd0, 0x6f869d, 0x909db8, 0xb399a5) + ' 27%',
+        stop(0x1a3c60, 0x58a6ea, 0xa2b5c7, 0xeab28e, 0xe8a57a) + ' 53%',
+        stop(0x172e50, 0x6bacdf, 0x8caabc, 0x9c9db7, 0xa27692) + ' 76%',
+        stop(0x122749, 0x558cc9, 0x6788a3, 0x567097, 0x596c90) + ' 100%'
     ];
-    // A gentle arc on the open side of the forecast. The dial on the
-    // astronomy page carries the measured angles and event times.
+    // A short arc beside the central reading. The compact layout scrolls
+    // so its light stays anchored to the safe area of the header.
     const arc = smooth01(elevation / 44);
-    const sx = portrait ? (89.6 - 1.6 * east).toFixed(2) + '%' : stagePosition(75 - 8.5 * east, 16 / 9);
-    const radius = (h) => (portrait ? h + 'vmin' : stageLength(h));
-    // The phone layout scrolls. Keep the sun in the open margin near the
-    // reading, anchored to the header even on tall, notched screens.
+    const sx = portrait ? (88 + 1.8 * east).toFixed(2) + '%' : stagePosition(22.5 + 2.65 * east, 16 / 9);
     const sy = portrait
         ? 'calc(env(safe-area-inset-top,0px) + ' + (112 - 10 * arc).toFixed(1) + 'px + min(5vw,32px))'
-        : stagePosition(33.7 - 13.2 * arc);
+        : stagePosition(25 - 7 * arc);
     const at = sx + ' ' + sy;
+    const radius = (h) => (portrait ? h + 'vmin' : stageLength(h));
     const beam = (1 - cloud) * (1 - mist);
-    const tint = Math.max(twilight, 0.55 * mist);
-    const shade = 0.62 + 0.38 * Math.max(day, twilight);
-    const layers = portrait
-        ? [
-              'linear-gradient(180deg,rgba(5,33,69,.57),rgba(5,33,69,.52) calc(env(safe-area-inset-top,0px) + 48px),' +
-                  'transparent calc(env(safe-area-inset-top,0px) + 110px),transparent 36%,rgba(7,39,73,.18) 53%,rgba(7,29,60,.56) 100%)',
-              'radial-gradient(ellipse 80% 56% at 13% ' +
-                  sy +
-                  ',' +
-                  paint([4, 31, 68], (0.47 + 0.07 * tint) * shade) +
-                  ',' +
-                  paint([4, 28, 63], (0.41 + 0.1 * tint) * shade) +
-                  ' 59%,transparent 100%)'
-          ]
-        : [
-              'linear-gradient(180deg,rgba(5,33,69,.57),rgba(5,33,69,.52) ' +
-                  stagePosition(10) +
-                  ',rgba(5,33,69,.22) ' +
-                  stagePosition(16) +
-                  ',transparent ' +
-                  stagePosition(22) +
-                  ',transparent ' +
-                  stagePosition(36) +
-                  ',rgba(7,39,73,.18) ' +
-                  stagePosition(53) +
-                  ',rgba(7,29,60,.56) ' +
-                  stagePosition(100) +
-                  ')',
-              'radial-gradient(ellipse ' +
-                  stageLength((51 * 16) / 9) +
-                  ' ' +
-                  stageLength(57) +
-                  ' at ' +
-                  stagePosition(17, 16 / 9) +
-                  ' ' +
-                  stagePosition(26) +
-                  ',' +
-                  paint([4, 31, 68], (0.445 + 0.07 * tint) * shade) +
-                  ',' +
-                  paint([4, 28, 63], (0.39 + 0.08 * tint) * shade) +
-                  ' 54%,transparent 100%)'
-          ];
+    const tint = Math.max(twilight, 0.65 * mist, cloud);
+    const shade = 0.55 + 0.45 * Math.max(day, twilight);
+    const mask = portrait
+        ? 'max(42vw,174px) 312px at 50% calc(env(safe-area-inset-top,0px) + 150px)'
+        : stageLength(43 + 14 * tint) + ' ' + stageLength(52) + ' at 50% ' + stagePosition(19);
+    const top = portrait ? 'calc(env(safe-area-inset-top,0px) + 54px)' : stagePosition(10.5);
+    const edge = portrait ? 'calc(env(safe-area-inset-top,0px) + 106px)' : stagePosition(18);
+    const taper = portrait ? 'calc(env(safe-area-inset-top,0px) + 95px)' : stagePosition(16);
+    const lower = (n) => (portrait ? n + '%' : stagePosition(n));
+    const layers = [
+        'linear-gradient(180deg,rgba(6,23,50,.615),rgba(5,23,50,.585) ' +
+            top +
+            ',rgba(5,23,50,.045) ' +
+            taper +
+            ',transparent ' +
+            edge +
+            ',transparent ' +
+            lower(35) +
+            ',rgba(6,34,64,.14) ' +
+            lower(61) +
+            ',' +
+            paint([6, 24, 54], 0.53 + 0.13 * mist) +
+            ' ' +
+            lower(100) +
+            ')',
+        'radial-gradient(ellipse ' +
+            mask +
+            ',' +
+            paint([3, 30, 63], (0.49 + 0.15 * tint) * shade) +
+            ',' +
+            paint([4, 36, 75], (0.47 + 0.17 * tint) * shade) +
+            ' 39%,transparent 100%)'
+    ];
+    if (portrait) {
+        // The range is below the temperature, even in a landscape phone window.
+        const range = paint([8, 36, 66], (0.15 + 0.14 * tint) * shade);
+        const center = 'calc(env(safe-area-inset-top,0px) + 225px)';
+        layers.push(
+            'radial-gradient(ellipse 245px 94px at 50% ' + center + ',' + range + ' 40%,transparent 100%)'
+        );
+    }
     if (detailMode) {
-        const backing = paint([4, 20, 40], 0.16 + 0.33 * Math.max(day, twilight));
+        const backing = paint([4, 20, 40], 0.28 + 0.34 * Math.max(day, twilight));
         layers.unshift('linear-gradient(' + backing + ',' + backing + ')');
     }
     const texture = cloudSheet(cover, mist, day, rain, snow);
     if (texture) layers.push(texture);
+    const stars = smooth01((-elevation - 6) / 9) * smooth01(1 - cover / 0.4) * (1 - mist);
+    if (!detailMode && stars > 0.04) layers.push(nightSky(0.67 * stars));
     if (!detailMode && beam > 0.06 && elevation > -4) {
         const light = smooth01((elevation + 4) / 9) * beam;
         const disc = smooth01((elevation + 0.82) / 1.5) * beam * smooth01((0.7 - cover) / 0.29);
@@ -313,12 +373,13 @@ function skyWash(snapshot, { detailMode = false, portrait = false } = {}) {
                 ',' +
                 [
                     paint([255, 255, 252], core) + ' 0',
-                    paint([255, 255, 245], core) + ' ' + radius(1.82),
-                    paint(halo, Math.max(0.89 * disc, 0.61 * light)) + ' ' + radius(2.05),
-                    paint(halo, 0.58 * light) + ' ' + radius(3.4),
-                    paint(halo, (portrait ? 0.2 : 0.26) * light) + ' ' + radius(6.7),
-                    paint([254, 251, 246], (portrait ? 0.07 : 0.12) * light) + ' ' + radius(15),
-                    'transparent ' + radius(portrait ? 25 : 42)
+                    paint([255, 255, 247], core) + ' ' + radius(1.65),
+                    paint(halo, Math.max(0.95 * disc, 0.66 * light)) + ' ' + radius(1.97),
+                    paint(halo, 0.81 * light) + ' ' + radius(2.36),
+                    paint(halo, 0.58 * light) + ' ' + radius(3.8),
+                    paint(halo, 0.29 * light) + ' ' + radius(7.4),
+                    paint([255, 251, 241], 0.06 * light) + ' ' + radius(13),
+                    'transparent ' + radius(20)
                 ].join(',') +
                 ')'
         );
@@ -326,13 +387,17 @@ function skyWash(snapshot, { detailMode = false, portrait = false } = {}) {
             'radial-gradient(circle at ' +
                 at +
                 ',' +
-                paint([239, 248, 255], (portrait ? 0.18 : 0.38) * light) +
+                paint([255, 241, 226], 0.58 * light) +
+                ',' +
+                paint([223, 243, 255], 0.29 * light) +
+                ' ' +
+                radius(16) +
                 ',transparent ' +
-                radius(portrait ? 32 : 68) +
+                radius(portrait ? 36 : 50) +
                 ')'
         );
     }
-    if (twilight > 0.01) {
+    if (twilight > 0.01)
         layers.push(
             'radial-gradient(ellipse 69% 38% at ' +
                 sx +
@@ -342,7 +407,6 @@ function skyWash(snapshot, { detailMode = false, portrait = false } = {}) {
                 paint([255, 153, 115], 0.4 * twilight) +
                 ' 49%,transparent 100%)'
         );
-    }
     layers.push('linear-gradient(180deg,' + ramp.join(',') + ')');
     return layers.join(',');
 }
