@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 extension Double {
     func formattedTemperature(unit: TemperatureUnit, decimals: Int = 0) -> String {
@@ -69,8 +70,7 @@ enum WeatherDateFormatterCache {
         let usesLocalizedTemplate: Bool
     }
 
-    private static let lock = NSLock()
-    private static var formatters = [Key: DateFormatter]()
+    private static let formatters = Mutex([Key: DateFormatter]())
 
     static func string(
         from date: Date,
@@ -118,24 +118,24 @@ enum WeatherDateFormatterCache {
             usesLocalizedTemplate: usesLocalizedTemplate
         )
 
-        lock.lock()
-        defer { lock.unlock() }
-
-        let formatter: DateFormatter
-        if let cached = formatters[key] {
-            formatter = cached
-        } else {
-            let created = DateFormatter()
-            created.locale = locale
-            created.timeZone = timezone
-            if usesLocalizedTemplate {
-                created.setLocalizedDateFormatFromTemplate(format)
-            } else {
-                created.dateFormat = format
+        return formatters.withLock { cache in
+            if let formatter = cache[key] {
+                return operation(formatter)
             }
-            formatters[key] = created
-            formatter = created
+
+            let formatter = DateFormatter()
+            formatter.locale = locale
+            formatter.timeZone = timezone
+            if usesLocalizedTemplate {
+                formatter.setLocalizedDateFormatFromTemplate(format)
+            } else {
+                formatter.calendar = Calendar(identifier: .gregorian)
+                formatter.dateFormat = format
+            }
+            // Bound memory when switching through many cities and time zones.
+            if cache.count >= 128 { cache.removeAll(keepingCapacity: true) }
+            cache[key] = formatter
+            return operation(formatter)
         }
-        return operation(formatter)
     }
 }

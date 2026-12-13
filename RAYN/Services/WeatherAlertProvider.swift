@@ -1,5 +1,10 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+#if canImport(CryptoKit)
 import CryptoKit
+#endif
 
 enum AlertAvailability: String, Codable, Equatable {
     case available, unsupported, unavailable
@@ -43,10 +48,10 @@ enum USWeatherCoverage {
 /// The response parser does not invent a title, expiry or "no warnings" result.
 struct NWSAlertProvider: WeatherAlertProvider {
     let httpClient: HTTPClient
-    let now: () -> Date
+    let now: @Sendable () -> Date
     var dataAttributions: [DataAttribution] { [.nws] }
 
-    init(httpClient: HTTPClient = URLSessionHTTPClient(), now: @escaping () -> Date = Date.init) {
+    init(httpClient: HTTPClient = URLSessionHTTPClient(), now: @escaping @Sendable () -> Date = { Date() }) {
         self.httpClient = httpClient
         self.now = now
     }
@@ -128,15 +133,5 @@ struct NWSAlertProvider: WeatherAlertProvider {
         var severity: String?
         var description: String?
         var instruction: String?
-    }
-}
-
-enum ProviderDate {
-    static func parse(_ value: String?) -> Date? {
-        guard let value else { return nil }
-        let formatter = ISO8601DateFormatter()
-        if let date = formatter.date(from: value) { return date }
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter.date(from: value)
     }
 }

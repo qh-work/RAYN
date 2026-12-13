@@ -1,11 +1,14 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// Minimal transport boundary shared by network-backed providers.
 ///
 /// Providers own URL construction and payload mapping; this client owns only
 /// transport and HTTP status validation. Tests and downstream distributions can
 /// inject a deterministic client without touching provider or view code.
-protocol HTTPClient {
+protocol HTTPClient: Sendable {
   func data(for request: URLRequest) async throws -> Data
 }
 

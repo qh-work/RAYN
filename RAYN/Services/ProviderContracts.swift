@@ -33,7 +33,7 @@ struct DataAttribution: Identifiable, Hashable, Codable {
   }
 }
 
-protocol DataAttributionProviding {
+protocol DataAttributionProviding: Sendable {
   var dataAttributions: [DataAttribution] { get }
 }
 
@@ -72,7 +72,7 @@ extension LocationSearchProvider { var dataAttributions: [DataAttribution] { [] 
 /// RefreshCoordinator, or any view. Tests can inject the same bundle with
 /// deterministic implementations while the production launch path remains
 /// live-data-only.
-struct WeatherProviderSuite {
+struct WeatherProviderSuite: Sendable {
   let forecast: ForecastProvider
   let airQuality: AirQualityProvider
   let radar: RadarProvider

@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// One bounded, ephemeral pipeline for all visible MapKit tiles.
 /// URL keys include source, frame time and tile coordinates.

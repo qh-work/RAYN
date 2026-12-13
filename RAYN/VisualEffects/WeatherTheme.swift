@@ -1,4 +1,7 @@
+import Foundation
+#if canImport(SwiftUI)
 import SwiftUI
+#endif
 
 enum WeatherTheme: String, Codable, CaseIterable {
     case clearDay
@@ -33,6 +36,7 @@ enum WeatherTheme: String, Codable, CaseIterable {
         }
     }
 
+    #if canImport(SwiftUI)
     var colors: [Color] {
         colors(isDay: true)
     }
@@ -54,6 +58,8 @@ enum WeatherTheme: String, Codable, CaseIterable {
         case .fog: return [Color(hex: 0x253D48), Color(hex: 0x627B83), Color(hex: 0xA6B5B2)]
         }
     }
+
+    #endif
 
     var hasRain: Bool { [.drizzle, .rain, .freezingRain, .showers, .storm].contains(self) }
     var hasSnow: Bool { self == .snow }
@@ -148,6 +154,7 @@ enum WeatherCodeMapper {
     }
 }
 
+#if canImport(SwiftUI)
 extension Color {
     init(hex: UInt, alpha: Double = 1) {
         self.init(
@@ -159,3 +166,4 @@ extension Color {
         )
     }
 }
+#endif

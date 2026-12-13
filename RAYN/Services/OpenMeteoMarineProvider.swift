@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 struct OpenMeteoMarineProvider: MarineWeatherProvider {
   private let httpClient: HTTPClient

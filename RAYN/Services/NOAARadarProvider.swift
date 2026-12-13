@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 #if canImport(FoundationXML)
 import FoundationXML
 #endif
@@ -39,10 +42,10 @@ enum RadarTileURL {
 struct NOAARadarProvider: RadarProvider {
     static let endpoint = "https://opengeo.ncep.noaa.gov/geoserver/conus/conus_bref_qcd/ows"
     let httpClient: HTTPClient
-    let now: () -> Date
+    let now: @Sendable () -> Date
     var dataAttributions: [DataAttribution] { [.nws] }
 
-    init(httpClient: HTTPClient = URLSessionHTTPClient(), now: @escaping () -> Date = Date.init) {
+    init(httpClient: HTTPClient = URLSessionHTTPClient(), now: @escaping @Sendable () -> Date = { Date() }) {
         self.httpClient = httpClient
         self.now = now
     }
@@ -79,7 +82,7 @@ struct NOAARadarProvider: RadarProvider {
                 URLQueryItem(name: "height", value: "256"),
                 URLQueryItem(name: "format", value: "image/png"),
                 URLQueryItem(name: "transparent", value: "true"),
-                URLQueryItem(name: "time", value: ISO8601DateFormatter().string(from: date))
+                URLQueryItem(name: "time", value: date.ISO8601Format())
             ]
             let template = components.string!
             var frame = RadarFrame(timestamp: Int(date.timeIntervalSince1970),

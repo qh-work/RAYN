@@ -1,6 +1,10 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 @main
+@MainActor
 struct CoreChecks {
     struct Failed: Error { let message: String }
     static var count = 0
