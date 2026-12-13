@@ -6,6 +6,7 @@
 require "json"
 require "open3"
 require "pathname"
+require_relative "Artwork/check"
 
 Dir.chdir(File.expand_path("..", __dir__))
 PROJECT = "RAYN.xcodeproj"
@@ -54,8 +55,21 @@ def check_members(name, actual, expected, errors)
 end
 
 def check_catalog(path, errors)
-  ([path] + Dir.glob("#{path}/**/*.{brandassets,imageset,imagestack,imagestacklayer}")).each do |group|
+  begin
+    BrandAssets.verify(File.join(path, "AppIcon.brandassets"))
+  rescue StandardError => e
+    errors << "tvOS artwork error: #{e.message}"
+  end
+  ([path] + Dir.glob("#{path}/**/*.{brandassets,imageset,imagestack,imagestacklayer,dataset}")).each do |group|
     errors << "#{group} is missing Contents.json" unless File.file?(File.join(group, "Contents.json"))
+  end
+  metadata = File.join(path, "WeatherAtlas.dataset", "Contents.json")
+  if File.file?(metadata)
+    entries = JSON.parse(File.read(metadata)).fetch("data", [])
+    linked = entries.any? { |item| item["filename"] == "WeatherAtlas.bin" && item["idiom"] == "universal" }
+    errors << "#{metadata} needs a universal WeatherAtlas.bin entry" unless linked
+  else
+    errors << "#{metadata} is required for the city map"
   end
   Dir.glob("#{path}/**/Contents.json").each do |entry|
     metadata = JSON.parse(File.read(entry))
