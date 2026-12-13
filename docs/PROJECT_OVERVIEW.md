@@ -1,79 +1,35 @@
-# RAYN Weather Project Overview
+# RAYN Weather
 
-## One-line description
+RAYN is a native weather app for Apple TV with a companion web client. Both put the selected place, temperature, condition and daily range in the sky above the forecast. The clouds, rain, snow and sunlight respond to weather data. Local vector geography keeps the home map available without an extra provider request.
 
-RAYN Weather is an open-source, native tvOS weather studio that turns live weather into a calm, cinematic experience for televisions and projectors.
+## Find a forecast
 
-## Short introduction
-
-RAYN Weather brings current weather, hourly and 10-day forecasts, precipitation radar, air quality, sunlight, moon phase, and optional marine conditions to Apple TV. It is designed around the Siri Remote, long viewing distances, changing display sizes, and the performance limits of real living-room hardware.
-
-The app does not use a hard-coded startup city or production demo weather. Its presentation is driven by live provider responses, while unavailable coverage remains visibly unavailable. Forecast, air-quality, radar, marine, and location-search services are independently replaceable so the project can evolve without rewriting its interface.
-
-## Why RAYN Weather exists
-
-Phone weather apps are optimized for brief, close-range interaction. A television weather experience needs different priorities:
-
-- information must remain readable from across a room without becoming oversized on a smaller projection;
-- focus movement and the Back button must behave predictably with a remote;
-- animated weather should reflect the reported condition instead of playing a generic blue background;
-- expensive maps, materials, shadows, and transitions must be coordinated for sustained 4K use;
-- data provenance, coverage, update time, and licensing need to remain explicit in an open-source project.
-
-RAYN Weather treats those constraints as product requirements, not finishing touches.
-
-## Product principles
-
-1. **Live data over visual convenience.** Missing provider data produces an honest unavailable state, never invented values.
-2. **Weather drives the atmosphere.** Condition, day or night, visibility, precipitation, and wind inform the visual scene.
-3. **Designed for a remote.** Every selectable forecast and setting has a deliberate focus path and return behavior.
-4. **Responsive on established hardware.** Apple TV 4K (2nd generation, A12) is a performance reference device.
-5. **Replaceable providers.** Views consume provider-neutral models instead of vendor response types.
-6. **Open-source safe by default.** The repository excludes credentials, personal signing configuration, user location history, and private account data.
-
-## Current experience
-
-The current build includes six primary scenes:
-
-| Scene | Purpose |
+| Question | Where to look |
 | --- | --- |
-| Now | Current conditions, essential values, and a concise comfort or clothing cue. |
-| 24 hours | Discrete hourly values for temperature, precipitation probability, and wind. |
-| 10 days | A focusable vertical forecast with a detail view for every available day. |
-| Radar | Time-based precipitation imagery with explicit coverage and update status. |
-| Air quality | Pollutant and index context presented for a large display. |
-| Sun, moon, and marine | Solar and lunar detail, with marine information shown only when real coverage exists. |
+| Will the rain last? | Start with the hourly heading and the probability under each symbol. Select an hour to see temperature, wind and precipitation. |
+| Which day will be warmer? | Read the shared scale beside each day. Open a date to see how that day develops. Missing hours stay blank. |
+| How is the air? | Open the European AQI card and pick a pollutant. A measurement time and a separate receipt time identify the source data. |
+| Where has it rained? | Open the map to play the last two hours of available radar observations. Each frame has its own timestamp. |
+| How much daylight remains? | Open Astronomy for sunrise, sunset, daylight duration, the solar path and the 14-day moon calendar. Nearby sea conditions appear where available. |
 
-A full-screen settings experience controls location priority, saved places, visible scenes, automatic rotation, screen wake behavior, and motion preferences.
+## Living room
 
-## Technical profile
+The [SwiftUI client](../RAYN) uses the Siri Remote, tvOS focus sections and a configurable viewing distance. The home preview keeps five or six day rows visible. Select the forecast heading for the full list. Automatic rotation is optional and pauses for detail views. Settings also control night dimming, screen wake, preferred units and motion.
 
-- Swift and SwiftUI, with MapKit for the radar map.
-- tvOS 27 SDK and deployment target.
-- No third-party Swift package dependency.
-- `WeatherSnapshot` as the stable presentation contract.
-- Separate provider protocols for forecast, air quality, radar, marine weather, and location search.
-- Actor-based network transport and coordinated refresh/error isolation.
-- XCTest unit coverage and XCUITest Siri Remote navigation coverage.
+A new user can search for a city or request approximate location. Previously saved places are still available. The app follows the system language across nine catalog locales. The deployment target is tvOS 27. Installing on physical hardware requires signing in Xcode. See the [installation guide](INSTALLATION.md).
 
-See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the maintenance model and [`DATA_SOURCES.md`](DATA_SOURCES.md) for provider and attribution details.
+## Desk and pocket
 
-## Current limitations
+The [web client](../Web/README.md) is in Simplified Chinese. It uses standard browser APIs with keyboard and touch navigation. A wide layout spans six columns. On a portrait tablet the forecast and other readings stack in parallel. A phone keeps the hour strip and day list together before the air, map and other readings. Select a weather measurement to explore one of eight hourly series for a day.
 
-- Provider availability, update frequency, and regional coverage vary.
-- RainViewer usage is subject to its public API terms and is not a guaranteed operational service.
-- WeatherKit requires a contributor's own Apple Developer capability and signing setup.
-- The live radar scene has been exercised on Apple TV 4K (2nd generation, A12); broader long-duration and memory-pressure coverage remains ongoing for future releases.
-- The public repository is a source-distributed preview. Installing on a physical Apple TV requires each user to sign the app with their own free or paid Apple Account; App Store and TestFlight distribution are not currently available.
-- The primary interface is currently Simplified Chinese; English localization is planned.
-- This is weather information, not an emergency, aviation, or marine-navigation service.
+The first visit opens Shanghai. A viewer can explicitly save cities, switch among them, or request their current location. The page can be served from static files or built as one HTML file. Forecasts still require internet access. A separately labelled preview can carry pre-recorded public observations for offline review.
 
-## Future outlook
+## Project status and boundaries
 
-Near-term work focuses on accessibility, A12 performance instrumentation, modular scene refactoring, provider conformance tests, localization, and richer solar and lunar detail. Longer-term work may add authoritative alert adapters, additional licensed regional providers, companion Apple-platform clients, and privacy-preserving settings sync.
+[Build 11](CHANGE_RECORDS/2026-12-14-forecast-and-web.md) is a source candidate. It still needs Apple SDK, simulator, hardware, performance and accessibility checks. Earlier physical-device captures document earlier revisions. Apple TV 4K with A12 remains a reference device for [release checks](PHYSICAL_DEVICE_RELEASE_CHECKLIST.md).
 
-The maintained plan is in [`ROADMAP.md`](ROADMAP.md). Planned work is not presented as a shipped capability.
+[Providers](DATA_SOURCES.md) have independent coverage, licensing and availability. The European AQI and local official indices can differ. Radar is historical and gaps in coverage are possible. NWS alerts require an identified US region. Consult official safety information for emergencies, aviation and navigation.
 
-## Public attribution
+[Architecture](ARCHITECTURE.md) describes provider boundaries, clocks and request lifetimes. [Design](DESIGN_SYSTEM.md) explains layout, focus and visual effects. [Privacy](../PRIVACY.md) covers location and storage. [Roadmap](ROADMAP.md) tracks remaining work.
 
-RAYN Weather was created and is maintained by **QHWORK**. Source code and original repository assets are released under the MIT License; external weather data, radar tiles, platform services, and trademarks remain governed by their respective terms.
+**QHWORK** created and maintains RAYN Weather. See [project provenance](../PROVENANCE.md), the [MIT license](../LICENSE) and [third-party notices](../NOTICE.md).

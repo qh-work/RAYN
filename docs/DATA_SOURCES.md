@@ -1,71 +1,73 @@
-# 数据服务与替换边界
+# Data sources and coverage
 
-RAYN Weather 不把“精度高”理解成永远正确。天气预测、雷达观测和海浪模型有不同的时间尺度与覆盖边界，应用必须同时展示真实时间、来源配置和无覆盖状态，不能把缺失值补成看起来合理的数字。
+RAYN Weather on Apple TV and the live web app contact providers directly. The two clients use the same default services. The optional [WeatherKit build](#weatherkit-on-apple-tv) changes the tvOS forecast provider. The [offline web preview](#demos-and-test-data) shows a timestamped snapshot.
 
-## 当前实现
+See [Notices and attribution](../NOTICE.md) for usage rights, [Privacy](../PRIVACY.md) for the data sent with requests and [Project provenance](../PROVENANCE.md) for the bundled assets.
 
-| 能力 | 默认实现 | 数据类型 | 重要限制 |
-| --- | --- | --- | --- |
-| 天气预报 | Open-Meteo Forecast API | 当前、逐小时、10 天、日出日落、风、UV | 预报模型并非气象站实况；定位坐标会影响网格结果；免费接口限非商业用途并采用 CC BY 4.0 |
-| 空气质量 | Open-Meteo Air Quality API | AQI、PM2.5、PM10、O₃、NO₂、SO₂、CO | 空气质量是模型/监测融合结果，不能当作本地传感器读数；沿用同一服务许可 |
-| 海况 | Open-Meteo Marine API | 波高、波向、周期、风浪、涌浪 | 近岸或陆地点可能没有海浪模型网格；无值时保留“未覆盖”，不借用远海坐标；沿用同一服务许可 |
-| 雷达（1.3 候选） | 美国本土 NOAA WMS；其他区域或失败时使用 RainViewer | 服务实际公布的历史帧、坐标投影和图例 | NOAA 新接入尚待真实网络与实机验收；不混合两家服务的时间序列 |
-| 官方预警（1.3 候选） | NWS Alerts API | 美国官方生效预警原文、发布单位、有效期 | 不支持地区、请求失败、无有效预警分开表示；不把条件推导提醒冒充官方警报 |
+## Reading the display
 
-## 公共展示城市验证
+| Feature | Source | How to interpret it |
+| --- | --- | --- |
+| City search | [Open-Meteo Geocoding](https://open-meteo.com/en/docs/geocoding-api) using [GeoNames](https://www.geonames.org/) | Some common city names use alternate spellings and country filters. Check the region when cities share a name. |
+| Current conditions, hourly and ten-day forecasts | [Open-Meteo Forecast](https://open-meteo.com/en/docs) | These are weather model estimates for a grid near the selected point. Conditions at a particular station or address can differ. |
+| Air quality | [Open-Meteo Air Quality](https://open-meteo.com/en/docs/air-quality-api) using [Copernicus Atmosphere Monitoring Service](https://atmosphere.copernicus.eu/) data | The six bands use the **European AQI** even for cities in China and the US. Local authorities may use other scales. The index is unitless. The six pollutant concentrations are model estimates in µg/m³. |
+| Marine conditions | [Open-Meteo Marine](https://open-meteo.com/en/docs/marine-weather-api) | Wave height, direction and period, wind waves, swell, surface temperature, currents and sea level depend on the available sea grid. Coverage varies even along the coast. |
+| Official alerts | [US National Weather Service API](https://www.weather.gov/documentation/services-web-api) | The default service checks active alerts for recognized US locations. A failed check, an unsupported location and a successful check with no active alerts are distinct states. |
+| Home map | [Natural Earth](https://www.naturalearthdata.com/) geography and the selected city's forecast | Only the central marker shows a temperature. Nearby place names are landmarks. Without a radar timestamp, the map shows no precipitation data. |
+| Precipitation radar | [NOAA OpenGeo](https://opengeo.ncep.noaa.gov/geoserver/www/index.html) or [RainViewer](https://www.rainviewer.com/api/weather-maps-api.html) | Each frame represents a past radar product. Reflectivity in dBZ cannot by itself tell you the rainfall rate at the ground. A blank area can mean missing coverage. |
 
-2026 年 8 月 16 日的发布前实时抽查使用了北京、上海、纽约、深圳、伦敦和温哥华六组公共坐标。Open-Meteo Forecast 与 Air Quality 均为六地返回了当前值、未来 10 日预报和空气质量字段。地址搜索适配器还会把这些城市的常见中英文名称规范化，并附加国家过滤，避免把“伦敦”解析到加拿大安大略省或把“纽约”解析到其他同名地点。
+**Weather and time.** The data timestamp identifies the provider's reading. The refresh time records when the app received it. Both clients format forecasts in the selected city's time zone and preserve separate hourly instants when a clock change repeats an hour. The live clients reject forecast, air quality and marine readings more than two hours old or more than five minutes ahead of the receipt time. Check the displayed time after a failed refresh. The browser can retain an earlier forecast for the same city.
 
-雷达不能按城市永久承诺覆盖。RainViewer 在中国、美国、加拿大和英国运营覆盖，但具体坐标仍可能遇到站点空洞、延迟、维护或公共接口中断。海况更加依赖海洋模型网格：本次抽查中纽约、深圳和温哥华返回了海况值，北京、上海和伦敦的所测网格没有返回当前海况字段。RAYN Weather 每次刷新都按实际响应决定是否显示海况，不把这次抽查结果写成永久城市规则。
+**Air and sea.** Each client requests extra hours so the visible window can move forward between refreshes. The 24-hour air chart aligns the index and PM₂.₅, PM₁₀, O₃, NO₂, SO₂ and CO by timestamp. Missing concentrations leave gaps. Air quality guidance is general and cannot account for individual health conditions. For marine data, both clients request a sea grid cell at the selected coordinates. If the current wave height is missing, they can use the latest hourly wave value from the previous 60 minutes, keeping its original time. Without either value the marine view has no reading.
 
-## WeatherKit 替换路径
+**Alerts.** Both clients request `/alerts/active` with a point and `status=actual`. They retain the agency's wording and check the effective and expiry times. Tests, cancellations and duplicates are excluded. Browser geolocation supplies coordinates without country metadata. Select a US city by name to enable NWS checks on the web. Forecast summaries and clothing tips are app-generated guidance. For urgent decisions, follow official local warning channels.
 
-`AppleWeatherKitProvider` 已经实现了 `ForecastProvider` 转换边界。启用步骤：
+## When the clients refresh
 
-1. 使用 `Config/WeatherKit.example.xcconfig` 构建，定义 `RAYN_WEATHERKIT`；不传此配置仍使用免费默认预报源。
-2. 在自己的 Apple Developer App ID 中启用 WeatherKit capability，并用对应签名构建 tvOS 应用。
-3. 保留 `WeatherKitForecastProvider.swift` 到 `WeatherSnapshot` 的转换；不要让 View 直接读取 WeatherKit 的 `Weather`、`HourWeather` 或 `DayWeather`。
-4. 适配器请求 WeatherKit 归因元数据并传到 Settings；发布前实测法务链接、Apple Weather 标记和各机构说明，不把静态假标记当成满足归因要求。
+Selecting a place starts the forecast. Apple TV waits for the initial forecast before requesting air quality and alerts. The browser can fetch these in parallel. Astronomy can trigger a marine request. Opening radar, including through automatic rotation on Apple TV, can trigger a radar request. The intervals below are normal refresh targets while in use. Navigation, retries, manual refreshes, backgrounding and provider delays affect actual timing.
 
-WeatherKit 原生 Swift API 提供当前、分钟级降水、逐小时、逐日预报和天气警报；它需要 capability 和有效开发者配置。仓库只包含适配器，不包含任何开发者密钥。
+| Data | Apple TV | Live web |
+| --- | --- | --- |
+| Forecast | 15 minutes | 15 minutes |
+| Air quality and marine conditions | 45 minutes | 30 minutes |
+| NWS alerts | 5 minutes | 10 minutes |
+| Radar catalogue | 10 minutes | 5 minutes for NOAA, 10 minutes for RainViewer |
 
-## 雷达候选方案
+The refresh intervals are defined in [RefreshCoordinator.swift](../RAYN/Services/RefreshCoordinator.swift), [AppConfiguration.swift](../RAYN/App/AppConfiguration.swift), [session.js](../Web/src/session.js) and [radar.js](../Web/src/radar.js). Polling cannot deliver emergency push notifications.
 
-### RainViewer（全球备用适配器）
+## Radar and base maps
 
-RainViewer 的公开 Weather Maps API 返回最近约两小时、十分钟间隔的历史雷达元数据和瓦片路径。按其 [2026 API 迁移说明](https://www.rainviewer.com/api/transition-faq.html)，未来 nowcast 已停止，调色板仅保留 Universal Blue，最高缩放为 7，每 IP 每分钟 100 次请求。1.3 只消费历史帧，按应用约每 0.68 秒启动一个瓦片请求，并遵守 Retry-After；共享出口的其他设备仍可能触发服务端限流。时间戳是服务帧的时间，不代表当前位置传感器恰在该秒观测。
+**Home map.** [Apple TV](../RAYN/Features/Broadcast/HomeWeatherMap.swift) and the [web app](../Web/src/atlas.js) draw the same [local vector data](../Scripts/Atlas/README.md) in day or night colors. The site loads the map module from its own static files. Both standalone HTML builds embed it. Drawing the map requires no additional location lookup or third-party request.
 
-`RadarTileStore` 负责全部可见瓦片请求、去重、取消及 32 MB 压缩数据内存缓存；MapKit 仍有自己的渲染资源，32 MB 不是整个应用的内存上限。缓存仅优化同一真实帧的重绘，不用于启动天气回填。图例颜色来自服务公布的 Universal Blue 表，标注反射率 dBZ，不错误换算成毫米降雨量。
+Apple TV shows the temperature on this map and displays radar in a separate scene. After you open radar in the live web app, the home map can reuse the last successfully displayed frame. Its coordinates must match the selected point exactly and its observation time must be within the past two hours. The card identifies the provider and shows the frame time in the city's time zone.
 
-RainViewer 免费公共 API 适用于个人、教育和小型社区项目，要求在应用中显示可见归因，并且不保证服务可用性。若项目未来商业化、流量增大或需要 SLA，应联系 RainViewer 或更换为自有/商业雷达服务。
+**Radar replay.** Both clients select a single series of up to 13 advertised frames from the previous two hours. An untouched view follows the latest mosaic. After a manual selection, a refreshed catalogue uses the closest available frame to the original selection. A frame timestamp belongs to the mosaic. Individual radar stations can contribute observations from different moments.
 
-Open-Meteo 免费接口当前要求非商业用途、CC BY 4.0 归因，并限制为每天 10,000 次、每小时 5,000 次和每分钟 600 次调用。项目若加入广告、订阅或用于商业产品，不能继续默认依赖免费接口，应改用其商业套餐或替换 Provider。
+- **Contiguous US.** The regional selector checks both US country metadata and coordinates. It reads the time dimension of NOAA's `conus_bref_qcd` WMS layer, then requests the chosen `TIME` and an EPSG:3857 bounding box. If NOAA cannot supply a usable catalogue, the clients request the entire series from RainViewer. Each replay uses a single provider.
+- **Other locations and fallback.** RainViewer supplies historical frames at roughly ten-minute intervals, using the Universal Blue palette. Its [API transition guide](https://www.rainviewer.com/api/transition-faq.html) lists a maximum zoom of 7 and a limit of 100 requests per IP per minute. The tvOS tile loader spaces RainViewer tile starts by 680 ms. The browser spaces RainViewer requests by 700 ms. Both handle rate limiting, but devices on a shared connection can still exceed the limit.
+- **Apple TV.** MapKit supplies the base map. [RadarTileStore](../RAYN/Services/RadarTileStore.swift) coalesces tile requests and sets a 32 MiB cost limit on its in-memory cache of compressed images. MapKit rendering uses additional memory. Debug simulator builds require `RAYN_SIMULATOR_RADAR=1` to display live tiles.
+- **Web.** Over HTTP or HTTPS the browser loads visible [OpenStreetMap](https://www.openstreetmap.org/copyright) tiles. A local `file:` page or a failed base map uses a latitude/longitude grid. Radar imagery still requires network access in the live build.
 
-### NOAA 官方雷达（1.3 候选实现，待实时验收）
+Radar availability can change with station outages, maintenance, geography and service limits. There is no dedicated mainland China feed. A regional replacement needs permission to display timestamped imagery, a known projection and a matching legend. [DWD radar products](https://opendata.dwd.de/weather/radar/) are a possible future source for central Europe and would require a separate decoder and mapping layer.
 
-`NOAARadarProvider` 使用 [NOAA OpenGeo 官方目录](https://opengeo.ncep.noaa.gov/geoserver/www/index.html) 下 `conus/conus_bref_qcd/ows` 服务。解析 WMS capabilities 的真实时间维度，只保留过去两小时内至多 13 帧；GetMap 固定该帧的 TIME，采用 EPSG:3857 边界框。图例地址随 `RadarTileDescriptor` 提供，View 不拼 NOAA 地址。
+## Astronomy
 
-区域选择同时检查国家和经纬度，不能仅凭矩形范围把加拿大城市归为美国。美国本土的 NOAA 请求失败或没有帧时，整体使用 RainViewer 的序列；不把“latest”图像附上编造的历史时间。当前已通过样例解析和 tvOS 类型检查，不代表该服务在真实网络、全部坐标和电视上已经验证可用。
+The forecast provider supplies sunrise, sunset, moonrise, moonset and daylight data where available. Some events do not occur on a given local day. The clients estimate solar position and golden-hour windows locally, using solar elevations of −4° and +6°.
 
-### NWS 官方预警（1.3 候选实现）
+The [Swift](../RAYN/Models/LunarEphemeris.swift) and [JavaScript](../Web/src/ephemeris.js) lunar calculations use a shortened series from Jean Meeus, *Astronomical Algorithms*, chapter 47. They estimate phase, age, illumination and the bright limb's angle. The diagram shades a fixed NASA lunar visualization in a north-up, Earth-centred view. The Moon's apparent orientation from a particular horizon can differ. Use a specialist ephemeris for eclipses or precision observations.
 
-使用 `/alerts/active?point=latitude,longitude&status=actual`，携带可联系到公开仓库的 User-Agent。过滤过期、未来生效、测试及取消消息，以服务 ID 生成稳定列表标识；实际警报关键字段损坏时请求失败，而非显示无预警。预警原文不机器翻译，周围操作文案支持九种语言。默认约每五分钟刷新；不是推送式紧急警报工具，不能替代官方应急通知。
+## WeatherKit on Apple TV
 
-### DWD Open Data（区域适配候选）
+1. Enable [WeatherKit](https://developer.apple.com/documentation/weatherkit/) for your own App ID and configure your signing team and provisioning profile.
+2. Build with `-xcconfig Config/WeatherKit.example.xcconfig`. The [example configuration](../Config/WeatherKit.example.xcconfig) defines `RAYN_WEATHERKIT` and selects the entitlement. The repository contains no developer keys.
+3. Verify the Apple Weather mark, legal link and provider credits in the signed build. [AppleWeatherKitProvider](../RAYN/Services/WeatherKitForecastProvider.swift) requests attribution metadata alongside the forecast and maps the result into RAYN's weather model.
 
-德国气象局 DWD 提供官方雷达合成和站点雷达开放数据。它更适合德国/中欧区域，但常见数据是 RADOLAN、HDF5 或二进制网格，需要独立的解码、投影和瓦片服务层，不能在客户端假设它与 RainViewer 使用同一格式。
+WeatherKit can supply alerts where available. Search, air quality, marine conditions, radar and the separate NWS check retain their own providers and terms. The browser has no WeatherKit integration. [ProviderConfiguration.swift](../RAYN/Services/ProviderConfiguration.swift) controls the tvOS build choices, including a RainViewer-only radar option.
 
-### 中国区域
+## Demos and test data
 
-中国区域应优先接入能够公开授权、稳定提供时间序列和瓦片/网格的官方或商业服务。不能通过抓取网页图片、登录后的私人接口或未授权镜像来声称“实时准确”。在没有合规稳定接口时，雷达页应显示无覆盖，而不是显示一张与当前位置无关的图。
+- **Apple TV.** Manual Debug captures select public coordinates and request live data. Only the Debug UI test runner combines `RAYN_CAPTURE_LOCATION` with `RAYN_UI_TEST_WEATHER=1` to use [isolated synthetic providers](../RAYN/App/UITestWeather.swift). Weather pages in that mode show **UI TEST**. Release builds exclude those providers and ignore the capture options. The [archived Apple TV screenshots and video](media/README.md) show earlier builds.
+- **Web.** The site and `RAYN.html` request live data. [The standalone builder](../Web/tools/standalone.js) can instead package a separately supplied snapshot as `RAYN-Preview.html`. The preview includes home maps for Shanghai, Beijing, New York, London, Paris and Los Angeles. Only New York includes historical NOAA radar. Its home map shows the latest eligible frame at the snapshot time. The preview makes no automatic provider requests and does not check live alerts. The snapshot and generated HTML are outside version control.
+- **Tests.** The [2026 US Naval Observatory phase table](../Scripts/Fixtures/usno-phases-2026.json) supplies 50 reference events for offline checks. Neither app reads the table to calculate live lunar phases.
 
-## 参考链接
-
-- [Apple WeatherKit](https://developer.apple.com/documentation/weatherkit/)
-- [WeatherKit REST API](https://developer.apple.com/documentation/weatherkitrestapi)
-- [Create a WeatherKit Services ID and private key](https://developer.apple.com/help/account/capabilities/create-a-services-identifier-and-private-key-for-weatherkit/)
-- [RainViewer Weather Maps API](https://www.rainviewer.com/api/weather-maps-api.html)
-- [RainViewer API terms and attribution](https://www.rainviewer.com/api.html)
-- [Open-Meteo terms, limits and privacy](https://open-meteo.com/en/terms)
-- [NOAA NEXRAD MapServer](https://gis.ncdc.noaa.gov/arcgis/rest/services/cdo/nexrad/MapServer)
-- [DWD Open Data radar directory](https://opendata.dwd.de/weather/radar/)
+A public-coordinate check on 16 August 2026 returned forecasts and air data for Beijing, Shanghai, New York, Shenzhen, London and Vancouver. Only the tested points in New York, Shenzhen and Vancouver returned marine readings. These historical results describe that check alone. Each request determines current coverage.

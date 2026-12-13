@@ -1,16 +1,28 @@
-# RAYN Weather Media
+# RAYN Weather media
 
-Every item in this directory is a capture of a real RAYN Weather Debug build using live provider responses. These are product captures, not concept art or substituted weather mockups.
+## Build 11 web client
 
-Repository media uses only public city coordinates. Beijing is used for the general scene gallery, and New York City is used for radar and the walkthrough. No personal location is included. Live values can differ when the providers are queried again.
+These images come from the running web client using public city coordinates and live weather responses. The phone and tablet examples use responsive browser viewports. The readings reflect the capture time and can change when refreshed.
 
-## Walkthrough
+| Shanghai · night | New York · day |
+| --- | --- |
+| ![Current conditions and rain in Shanghai](web/shanghai.jpg) | ![Daytime forecast and local map around New York](web/new-york.jpg) |
+| ![Hourly chart](web/hours.jpg) | ![Daily forecast inspector](web/day.jpg) |
+| ![Air quality and pollutant trends](web/air.jpg) | ![Daylight, moon phase and marine readings](web/astronomy.jpg) |
+
+[Phone layout](web/phone.jpg) · [Tablet layout](web/tablet.jpg) · [Web setup](../../Web/README.md)
+
+## Earlier tvOS captures
+
+The walkthrough and gallery below document an earlier native build. Use [the current hardware checklist](../PHYSICAL_DEVICE_RELEASE_CHECKLIST.md) for build 11. These older images were captured with public locations, Beijing for the general scenes and New York City for radar and the walkthrough.
+
+### Walkthrough
 
 [Watch the 34-second tvOS 27 walkthrough](RAYN-tvOS27-demo.mp4)
 
 The walkthrough was recorded from the tvOS 27 simulator at 1920 × 1080. The radar scene uses the same live RainViewer tile renderer as hardware. The separate radar screenshot below was captured on an Apple TV 4K (2nd generation, A12) to confirm the hardware path.
 
-## Screenshots
+### Screenshots
 
 | Current conditions | 24-hour forecast |
 | --- | --- |

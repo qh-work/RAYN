@@ -1,28 +1,55 @@
-# RAYN Weather Design Language
+# RAYN design system
 
-RAYN uses native tvOS materials, SF Symbols, focus behavior, typography, and accessibility settings to create an Apple-platform weather experience without copying private Apple assets.
+Center the place, temperature, condition and daily high and low in the open sky. Give the digits the most space and raise the degree sign. Use the selected place’s local time and date. Selecting the temperature opens current conditions. Keep the first forecast visible below the reading. Moon phase and the lunar calendar belong in Astronomy.
 
-## Visual hierarchy
+## Layout references
 
-- The active location is the page identity. It is a large, isolated leading title in the upper-left broadcast header, readable from a living-room distance and visually separated from navigation and weather content.
-- The location title is also the direct city switcher. Its disclosure symbol communicates that current location and saved cities are available without opening Settings.
-- A single weather value or status is centered inside its card.
-- Peer values are distributed symmetrically with equal visual weight.
-- Compact navigation groups are centered when they fit and remain horizontally scrollable when localization makes them wider than the viewport.
-- Leading alignment is reserved for prose, alerts, lists, and settings where a stable reading edge improves comprehension.
-- Secondary metadata may align to an edge, but it must not compete with the location identity.
+Apple’s [landscape iPad example](https://www.apple.com.cn/newsroom/2022/10/ipados-16-is-available-today/) pairs a wide hourly strip with a tall map. The [portrait iPad guide](https://support.apple.com/zh-cn/guide/ipad/ipadcb13eaca/ipados) places air quality and instruments beside a column of forecasts. The [iPhone guide](https://support.apple.com/zh-cn/guide/iphone/iph1ac0b35f/ios) stacks hours above days and keeps map and location controls within thumb reach. These references inform the reading order. RAYN draws its own sky, charts and map.
 
-## Type and distance
+## Home layouts
 
-Core type roles live in `RAYNDesign.Typography`. Every size is multiplied by the user's viewing-distance scale, so the hierarchy remains consistent on televisions and projectors of different apparent sizes.
+| Surface | Arrangement |
+| --- | --- |
+| Apple TV · six columns | Reserve the upper third for the reading and toolbar. Hours span four columns beside a two-column map. Days sit below on the left, air quality in the middle. UV, daylight, wind and humidity complete the screen. |
+| Web · six columns from 1000 CSS px | Hours span four columns. The map spans the other two and extends down two rows. Up to ten days run down the left alongside air quality and smaller readings. |
+| Web · four columns at 680–999 CSS px | Air quality, wind and UV lead on the left. Hours and days occupy the right half. The map appears below beside visibility and pressure. |
+| Web · two columns through 679 CSS px | Hours, days, air quality and the map each span both columns. Smaller readings follow in pairs. Radar and the city list flank the bottom city buttons. With one place, Astronomy replaces the buttons. |
 
-## Materials and focus
+[TV Home](../RAYN/Features/Broadcast/CurrentWeatherScene.swift) uses a 1920 × 1080 reference and roughly 5% outer margins. Use `tvType` for viewing distance and Bold Text. Near, standard and far allow 12, 11 and 9 hourly slots respectively, or 10, 10 and 8 with a 12-hour clock. The daily preview fits six days, five at far distance.
 
-- Cards use a native-style static glass surface with continuous corners and restrained borders. Backdrop materials and shadows are reserved for deliberately detached surfaces because a full-screen 4K material pass is expensive during tvOS focus changes.
-- Interactive controls use the native tvOS glass button style and adapt their foreground color when focused.
-- Reduce Transparency and Increased Contrast remain authoritative accessibility settings.
-- Extra stacked blur layers and decorative effects are avoided to preserve smooth focus and scene transitions on Apple TV 4K (2nd generation).
+[Web Home](../Web/src/home.js) uses a scrolling [CSS grid](../Web/styles/home.css). The toolbar retains a small reading as the page scrolls. Detail pages enter compact mode separately at widths up to 960 CSS px or aspect ratios of 6∶5 and narrower.
 
-## Maintenance rule
+## Reading the forecast
 
-New broadcast components should use the shared roles in `RAYNDesign` and follow the alignment rules above. A new component should not default to a leading-aligned grid merely because it contains multiple labels.
+- Start with Now. Insert sunrise and sunset by instant, keeping coincident hours selectable. Web users can switch between temperature, precipitation probability and wind. Temperature mode shows precipitation chances from 20%.
+- Prioritize active official alerts, then failed alert checks, local advisories and forecast trends. Require six consecutive hours for a trend. One dry hour between showers cannot establish that rain is ending.
+- Share one temperature scale across displayed days. Celsius values determine tint in either unit system. Show today’s marker only for an observation from today. Pair European AQI with its named band. Preserve gaps in pollutant and UV data.
+- Only the selected city carries a temperature on the [local map](DATA_SOURCES.md). Nearby names provide orientation. TV loads radar on demand. Web Home can reuse a recent frame for the same location with its timestamp and provider. Missing radar coverage gives no indication of rainfall.
+
+## Inspecting a day
+
+Open a date to see that day's range and weather. Keep the source timestamp for every observation. On Apple TV the date sheet offers a focusable hourly chart when hourly viewing is enabled and readings exist. On the web choose temperature, feels-like temperature, rain probability, wind, UV, humidity, visibility or pressure. A native range control drives the cursor. It supports touch, mouse and keyboard input. An empty hour leaves a visible gap.
+
+The four small web trend lines show the next 24 hourly slots. Values above the curves are observations. Use enough contrast for lows, precipitation percentages and forecasts against the brightest day sky. Test daylight and night independently.
+
+## Icon and Top Shelf
+
+The [SVG sources](../Scripts/Artwork/README.md) keep the sky, sun and cloud with three RAYN rain strokes on separate tvOS layers. The [static Top Shelf artwork](../Scripts/Artwork/TopShelf.svg) has no forecast values or interactive controls. Use Apple’s [app icon](https://developer.apple.com/design/human-interface-guidelines/app-icons) and [Top Shelf](https://developer.apple.com/design/human-interface-guidelines/top-shelf) guidance when reviewing it in the system launcher.
+
+## Focus and navigation
+
+On tvOS the city switcher gets initial focus. Swipes move between controls grouped into focus sections. Select opens the target. The three-point outline grows to five points with Increased Contrast while card geometry stays fixed. Closing a day detail restores the selected row or nearest available date.
+
+Back dismisses details or returns to the configured home. At home tvOS handles Back. Play/Pause controls radar playback or optional scene rotation elsewhere. Overlays and air quality detail suspend rotation.
+
+On the web preserve native Tab order. Arrow keys use control geometry while respecting text editing, radar scrubbing and compact vertical scrolling. Swiping the reading changes cities. Dragging the hour strip scrolls the forecast. Restore focus and scroll position when the place and layout still match.
+
+## Light and motion
+
+[SwiftUI](../RAYN/VisualEffects/DynamicSkyView.swift) and the [browser](../Web/src/atmosphere.js) use solar elevation, bearing, cloud cover and visibility. The decorative sun follows a short arc on the left, moving to the right in compact web mode. Stationary stars fade with twilight, cloud and mist. Astronomy supplies calculated angles and event times.
+
+Darken the center and edges behind white text. Detail pages suppress the sun and stars and soften precipitation. TV panels use tinted gradients. Web panels use translucent fills and local blur. Reduce Transparency makes panels opaque and hides TV precipitation.
+
+Refresh sunlight every minute on TV and every five minutes on the web. Reuse a 320 × 180 cloud texture. Only precipitation needs continuous sky animation. Wind drives illustrative particle drift. TV caps the particle surface at 1536 pixels wide and requests up to 30 frames per second. Text and charts retain display resolution. Reduced motion freezes particles. Inactive views stop animation. Dim Flashing Lights disables TV storm flashes.
+
+Build the tvOS target in Xcode and [verify on hardware](PHYSICAL_DEVICE_RELEASE_CHECKLIST.md). Check remote focus, contrast and sustained performance with long names, signed and three-digit temperatures, bright clouds and rain at night.

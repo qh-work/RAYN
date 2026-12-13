@@ -1,12 +1,11 @@
 cff-version: 1.2.0
 message: "If you use RAYN Weather in research, education, or another open-source project, please cite the software."
-title: RAYN Weather for Apple TV
+title: RAYN Weather
 type: software
 authors:
   - alias: QHWORK
-version: 1.0.1
-date-released: 2026-08-17
+version: "1.3.0+11"
 license: MIT
 repository-code: "https://github.com/qh-work/RAYN"
 url: "https://github.com/qh-work/RAYN"
-abstract: "A native, provider-neutral weather studio for Apple TV and tvOS 27."
+abstract: "A native tvOS 27 weather app and a companion web client for hourly and daily forecasts, air quality, radar and astronomy."

@@ -19,11 +19,14 @@ To stop using device location, turn off **Settings → Cities & Location → Use
 - **City search.** After you type at least two characters and pause briefly, the browser sends the search to Open-Meteo. It may try another spelling. You do not need to press Enter.
 - **Device location.** Choosing **使用当前位置** (Use Current Location) asks the browser for one reading. RAYN rounds both coordinates to two decimal places before sending requests. Switch cities or close the page to stop reusing that location. Revoke future access in your browser's site permissions.
 - **Local data.** RAYN saves only display preferences, up to 50 starred cities with coordinates and time zones, and the selected favorite's ID in browser local storage. Unstar a city to remove it. Close the page and clear its site data and browser cache to remove saved settings, favorites and cached responses.
+- **Session memory.** To switch cities quickly, the tab can keep up to six recent city forecasts. This cache excludes device locations. After you open radar, the tab can also keep the last successfully displayed frame and its center coordinates. The home map reuses it only for the same coordinates and only while the observation is at most two hours old. RAYN does not write these caches to local storage.
 - **Offline preview.** `RAYN-Preview.html` uses bundled observations and radar images. It searches only the included cities, makes no automatic provider requests, and neither reads nor saves your RAYN preferences. Opening an external link still contacts its destination.
 
 ## Which services receive data
 
 Both live versions refresh weather while in use. For a city you pick, RAYN uses its published coordinates, which can have more decimal places than a device location. Service operators can see your IP address and the request URL.
+
+**Home maps use local geography.** Apple TV and the standalone HTML files include the map data. The website loads the same data from its own static files, with no coordinates in the map file URLs. Drawing this map requires no additional device location reading or contact with a third-party map or radar service.
 
 | Feature | Recipient and purpose |
 | --- | --- |
@@ -31,7 +34,7 @@ Both live versions refresh weather while in use. For a city you pick, RAYN uses 
 | Weather and air quality | Open-Meteo receives coordinates to return forecasts and air quality. Viewing Astronomy or marine conditions can also request sea conditions for that point. |
 | Official alerts | RAYN sends coordinates for recognized US locations to the [National Weather Service](https://www.weather.gov/privacy) to check active warnings. The browser supplies no country label with a location reading, so choose a US city by name for alerts. |
 | Radar | Opening radar, including through automatic rotation on Apple TV, sends map bounds, tile numbers or center coordinates to [NOAA](https://www.noaa.gov/protecting-your-privacy) for the contiguous US or [RainViewer](https://www.rainviewer.com/privacy.html) elsewhere or as a fallback. |
-| Base maps | Apple TV uses Apple Maps. The live web app requests visible tiles from [OpenStreetMap](https://osmfoundation.org/wiki/Privacy_Policy) when served over HTTP or HTTPS. |
+| Radar base maps | In the radar view, Apple TV uses Apple Maps. The live web app requests visible tiles from [OpenStreetMap](https://osmfoundation.org/wiki/Privacy_Policy) when served over HTTP or HTTPS. |
 
 Apple TV builds configured for [WeatherKit](https://www.apple.com/legal/privacy/data/en/weather/) send forecast coordinates to Apple and request Apple Weather attribution. Other providers may still supply search, air quality, marine conditions, alerts and radar.
 

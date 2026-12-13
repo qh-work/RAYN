@@ -11,9 +11,9 @@ Thank you for helping improve RAYN Weather. Contributions should preserve the pr
 
 ## Architecture rules
 
-- Views consume `WeatherSnapshot` and provider-neutral models only.
+- SwiftUI views consume `WeatherSnapshot` and provider-neutral models. Use the [corresponding browser adapters](docs/ARCHITECTURE.md) for the web client.
 - Decode external JSON and perform unit conversion inside the corresponding provider adapter.
-- Register provider choices in `ProviderConfiguration.swift`; do not scatter source switches through the UI.
+- Register tvOS provider choices in `ProviderConfiguration.swift`. Keep source selection out of presentation code.
 - Missing or uncovered data stays missing. Do not invent values, radar frames, or a fallback city.
 - Test fixtures may be used only by tests and previews that cannot enter the production startup path.
 - Record provider attribution, coverage, licensing, and refresh semantics in `docs/DATA_SOURCES.md`.
@@ -28,24 +28,24 @@ Thank you for helping improve RAYN Weather. Contributions should preserve the pr
 
 ## Verification
 
-Run the deterministic suite before submitting:
+Use Xcode 27 and a tvOS 27 simulator on a Mac. The [verification helper](docs/INSTALLATION.md) runs project, language, core and XCTest checks. Add `--ui` to run the offline Siri Remote suite. For focus, navigation, radar or rendering changes, check on [physical hardware](docs/PHYSICAL_DEVICE_RELEASE_CHECKLIST.md) when available.
 
-```bash
-DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer \
-xcodebuild -project RAYN.xcodeproj -scheme RAYN \
-  -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation),OS=27.0' \
-  CODE_SIGNING_ALLOWED=NO -only-testing:RAYNTests test
-```
+~~~sh
+bash Scripts/verify-mac.command --ui
+~~~
 
-Changes involving focus, navigation, radar, or rendering should also run the relevant UI tests and be checked on physical hardware when available.
+Linux can run the [portable checks](docs/CHANGE_RECORDS/2026-12-14-forecast-and-web.md#reproduce-the-linux-checks). List separately any checks that require Apple platforms.
 
-For any user-facing copy change, also run:
+For the browser, use Node.js 20 or later and the [Playwright setup](Web/README.md#检查改动). Run from the repository root.
 
-```bash
-ruby Scripts/validate-localizations.rb
-```
+~~~sh
+npm --prefix Web test
+python3 Web/test/browser.py
+~~~
 
-Keep all supported languages complete in the String Catalogs. Use stable enum or model values for logic; never branch by comparing a localized display string.
+Check a page using the keyboard and touch controls. Confirm that other places' data never appears during a city change. Use public locations for shared screenshots. Document the provider and capture date for samples.
+
+Keep all supported languages complete in the String Catalogs. Use stable enum or model values for logic. Translating a display string should leave behavior unchanged.
 
 ## Commit and pull-request style
 

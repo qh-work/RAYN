@@ -1,144 +1,68 @@
-# RAYN Weather for Apple TV
+# RAYN Weather
 
-**Weather, alive.**
+English · [简体中文](README.zh-CN.md) · [Apple TV installation](docs/INSTALLATION.md) · [Web guide](Web/README.md)
 
-[![tvOS CI](https://github.com/qh-work/RAYN/actions/workflows/ci.yml/badge.svg)](https://github.com/qh-work/RAYN/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/qh-work/RAYN?display_name=tag&sort=semver)](https://github.com/qh-work/RAYN/releases/latest)
-[![GitHub stars](https://img.shields.io/github/stars/qh-work/RAYN?style=flat)](https://github.com/qh-work/RAYN/stargazers)
+RAYN brings the local forecast to Apple TV and the browser. Check the temperature and daily range at a glance. Pick an hour, a day or a reading for the detail behind it.
 
-> **Project status:** Public open-source preview. Source builds, tests, hardware validation, and self-install instructions are available; App Store and TestFlight distribution are not currently provided.
+**1.3.0 build 11 is a source preview.** The redesigned tvOS client still needs an Xcode 27 build and physical Apple TV checks. The project is distributed as source. There is no App Store or TestFlight release.
 
-[简体中文](README.zh-CN.md) | English
+![Shanghai at night in the web client. The hourly forecast sits beside a map, with daily ranges, air quality and four smaller readings below.](docs/media/web/shanghai.jpg)
 
-RAYN Weather is a native, open-source weather studio for Apple TV. It turns live weather, air quality, radar, sunlight, moon, and marine conditions into a cinematic interface designed for televisions and projectors—not a phone layout stretched onto a big screen.
+These are [live web captures](docs/media/README.md). See [New York in daylight](docs/media/web/new-york.jpg), [tablet](docs/media/web/tablet.jpg), [phone](docs/media/web/phone.jpg), [hourly outlook](docs/media/web/hours.jpg), [day inspector](docs/media/web/day.jpg), [air quality](docs/media/web/air.jpg) and [astronomy](docs/media/web/astronomy.jpg). Older tvOS captures are marked separately.
 
-The production launch path uses real network data only. It does not fall back to demo weather, a hard-coded city, or invented radar imagery when a provider is unavailable.
+## Run on a Mac
 
-## Preview
+### Apple TV
 
-![RAYN Weather current conditions on tvOS 27](docs/media/screenshots/01-current-weather.png)
+Install Xcode 27 or newer and the tvOS 27 simulator runtime. From the repository root, run the following command to check the project and open the simulator using Shanghai’s public coordinates and live providers.
 
-More live captures and a tvOS 27 walkthrough are available in the [media gallery](docs/media/README.md).
-
-[Watch the 34-second tvOS 27 walkthrough](docs/media/RAYN-tvOS27-demo.mp4)
-
-## Highlights
-
-- Native SwiftUI application built for tvOS 27.
-- Weather-aware animated backgrounds for clear skies, clouds, rain, freezing rain, snow, hail, fog, haze, and thunderstorms.
-- Remote-friendly hourly and 10-day forecasts with focusable values and per-day detail views.
-- Radar playback with lazy map creation, bounded tile caching, and transition safeguards for Apple TV 4K (2nd generation, A12).
-- Air quality, sun, moon phase, and optional marine conditions without fake fallback values.
-- Selectable Sun and Moon details with a high 24-hour solar arc, 10-day daylight trend, realistic lunar illumination, and 14-day phase calendar.
-- Location-first startup, saved-place fallback, and no default city baked into the production path.
-- User-configurable scene order plus large-screen layouts that respond to viewing-distance, contrast, transparency, and motion settings.
-- Provider-neutral architecture so forecast, air quality, radar, marine, and location-search services can be replaced independently.
-- Automatic system-language support for English, French, German, Spanish, Italian, Japanese, Korean, Simplified Chinese, and Traditional Chinese.
-- No advertising, analytics SDK, account system, or third-party Swift package dependency.
-
-## Languages
-
-RAYN Weather follows the Apple TV system language automatically. The complete interface, weather conditions, accessibility labels, dates, and dynamic summaries are localized for:
-
-- English, French, German, Spanish, and Italian
-- Japanese and Korean
-- Simplified Chinese and Traditional Chinese
-
-Other system languages fall back to English. Location-search requests use the matching supported language when the provider offers it, while saved provider data remains independent from the interface language.
-
-Translations live in Xcode String Catalogs under `RAYN/Resources`. Run `ruby scripts/validate-localizations.rb` after adding or changing user-facing text; the validator rejects missing locales, stale entries, and unsafe format placeholders.
-
-## Requirements
-
-- Xcode 27 beta or newer with the tvOS 27 SDK.
-- A tvOS 27 simulator or Apple TV capable of running the configured deployment target.
-- Internet access for live providers.
-- An Apple Development team only when installing on physical hardware; Xcode's free Personal Team is sufficient for a seven-day self-signed installation.
-
-## Install or build
-
-No paid Apple Developer Program membership is required to build RAYN Weather for your own Apple TV. A free Apple Account can sign the app through Xcode's Personal Team, but Apple's free provisioning profile expires after seven days and then requires another build and install. See the step-by-step [Apple TV installation guide](docs/INSTALLATION.md).
-
-Clone the repository, open `RAYN.xcodeproj`, select the `RAYN` scheme, and run it on an Apple TV simulator.
-
-For command-line verification:
-
-```bash
-DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer \
-xcodebuild -project RAYN.xcodeproj -scheme RAYN \
-  -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation),OS=27.0' \
-  CODE_SIGNING_ALLOWED=NO test
+```sh
+bash Scripts/verify-mac.command --run --city shanghai --scene current
 ```
 
-The project intentionally stores no personal Development Team. For a physical Apple TV, choose your own team in Xcode and change the example bundle identifier if it conflicts with an existing App ID.
+For a regular first launch, open [RAYN.xcodeproj](RAYN.xcodeproj), select the RAYN scheme and press **⌘R**. Choose a city or request approximate location. Existing saved places and preferences carry over. For a physical Apple TV, follow the [pairing and signing guide](docs/INSTALLATION.md). The optional WeatherKit configuration needs its own entitlement.
 
-## Live data and licensing
+### Browser
 
-The `release/1.3` work includes a **not-yet-released candidate**, not a validated stable update. See its [implementation and verification record](docs/CHANGE_RECORDS/2026-08-30-1.3-candidate.md). Existing gallery images are from earlier builds, not evidence of the candidate's appearance or performance.
+With Node.js 20 or newer, run the following commands and open [the local page](http://127.0.0.1:4173/).
 
-| Capability | Default provider | Public-build constraint |
-| --- | --- | --- |
-| Forecast and location search | [Open-Meteo](https://open-meteo.com/) | Free API is non-commercial, CC BY 4.0, and rate-limited. |
-| Air quality | [Open-Meteo Air Quality](https://open-meteo.com/en/docs/air-quality-api) | Model data is not a local sensor reading. |
-| Marine weather | [Open-Meteo Marine](https://open-meteo.com/en/docs/marine-weather-api) | Inland and uncovered coordinates may return no marine values. |
-| Radar | NOAA WMS in the contiguous US, [RainViewer](https://www.rainviewer.com/api/transition-faq.html) elsewhere or on NOAA failure | Coverage varies; historical frames only; source attribution required; new NOAA path awaits live acceptance. |
-| Official alerts | [US National Weather Service](https://www.weather.gov/documentation/services-web-api) | US coverage; unsupported and failed checks are distinct from no active alerts. |
-| Optional forecast adapter | [Apple WeatherKit](https://developer.apple.com/weatherkit/) | Requires your own capability, signing configuration, and Apple attribution. |
-
-Provider terms are not relicensed by this repository. Review [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) and [`NOTICE.md`](NOTICE.md) before distributing a fork, especially for commercial use.
-
-## Architecture
-
-```text
-External services
-      ↓
-Provider protocols and adapters
-      ↓
-RefreshCoordinator
-      ↓
-WeatherSnapshot
-      ↓
-SwiftUI scenes, animations, and tvOS focus
+```sh
+cd Web
+npm start
 ```
 
-`WeatherSnapshot` is the boundary between data providers and presentation. Views do not decode provider JSON or construct provider URLs. Service selection is centralized in [`RAYN/Services/ProviderConfiguration.swift`](RAYN/Services/ProviderConfiguration.swift).
+The Simplified Chinese web client opens on Shanghai by default. Search, save cities or opt in to location. You can run the source directly. Install the locked development dependencies only when [building standalone HTML](Web/README.md).
 
-```text
-RAYN/
-├── App/             startup, location priority, and settings state
-├── Models/          provider-neutral weather models
-├── Services/        protocols, HTTP transport, adapters, and refresh orchestration
-├── Features/        broadcast scenes and settings
-├── VisualEffects/   weather-state visual mapping and animation
-├── Shared/          large-screen layout, glass, and focus components
-└── Resources/       app icon and privacy manifest
-```
+## Explore the forecast
 
-Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before changing a provider or scene, and follow [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) when adding or revising broadcast UI. The A12 performance investigation and remaining refactoring priorities are documented in [`docs/CODE_REVIEW.md`](docs/CODE_REVIEW.md).
+| Area | What to look for |
+| --- | --- |
+| Current weather | City, temperature, condition and daily extremes. Select the temperature for feels-like readings, clothing guidance and detailed conditions. |
+| Hourly | Sunrise and sunset appear at their actual times. Select a forecast hour or open the 24-hour chart. The heading gives priority to official warnings. |
+| Daily | All days share one temperature scale. The white marker shows today’s reading. Open any day for the forecast by hour where available. |
+| Air and local conditions | European AQI, six pollutant trends, UV, wind direction, gusts, humidity and dew point. Each source reports its own availability. |
+| Map and radar | Browse recent precipitation observations by time. The local map labels nearby places. Only the selected city carries a temperature. |
+| Astronomy | Follow daylight, explore the 14-day lunar calendar and view marine conditions where coverage exists. |
 
-For the product story, current limitations, and public-facing introduction, see [`docs/PROJECT_OVERVIEW.md`](docs/PROJECT_OVERVIEW.md). Planned work is tracked separately in [`docs/ROADMAP.md`](docs/ROADMAP.md), so future ideas are not confused with shipped behavior.
+On TV, use the Siri Remote to move focus, Select to open an item and Back to return. The home preview shows six days, or five at the far viewing distance. Select its heading to open the full list. Settings include scene order, optional automatic rotation, viewing distance, night dimming, wake behavior and motion controls.
 
-## Testing
+The native client follows the system language. English, French, German, Spanish, Italian, Japanese, Korean, Simplified Chinese and Traditional Chinese are supported. Provider names and original official warnings can use the source language.
 
-- Unit tests cover weather-code mapping, themes, model conversion, provider configuration, source attribution, and failure isolation.
-- Localization tests verify that all nine language bundles are packaged and that Simplified and Traditional Chinese stay distinct.
-- UI tests cover hourly-to-daily-to-radar handoff, all 10 daily detail selections, settings navigation, scene traversal, and focus restoration.
-- Privacy-safe performance signposts cover scene handoff, refresh, radar-map readiness, and radar-frame presentation for Instruments checks on A12 hardware.
-- CI builds with the public Xcode 27 runner and executes deterministic unit tests.
-- MapKit composition and remote focus are checked on physical Apple TV hardware before each release.
+## Data and privacy
 
-## Contributing
+- Open-Meteo supplies the default forecast, geocoding, air quality and marine data. The European AQI uses CAMS model data and can differ from local monitoring stations and other AQI scales.
+- Identified US locations can receive National Weather Service alerts. Radar uses NOAA in the contiguous US and RainViewer for other regions or fallback. Missing echoes may reflect incomplete coverage.
+- Solar position, reported clouds, visibility, wind and precipitation inform the sky. Lunar illumination is calculated locally over a NASA lunar surface visualization.
+- The normal clients use real provider responses. The browser labels older readings and suppresses expired forecasts. Offline review builds and Debug UI fixtures are isolated from normal startup.
+- Public services have licensing and usage limits. Read [Data sources](docs/DATA_SOURCES.md), [Notices](NOTICE.md) and [Privacy](PRIVACY.md) before deploying. Consult official sources for emergencies, aviation and marine navigation.
 
-Issues and pull requests are welcome. Please read [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), and [`SECURITY.md`](SECURITY.md) first.
+## Development
 
-The production application must continue to use real provider responses. Fixtures belong in tests and must never become a startup fallback.
+| Task | Starting point |
+| --- | --- |
+| Understand the design | [Design system](docs/DESIGN_SYSTEM.md) · [Architecture](docs/ARCHITECTURE.md) |
+| Verify changes | [Build 11 change record](docs/CHANGE_RECORDS/2026-12-14-forecast-and-web.md) · [Hardware checklist](docs/PHYSICAL_DEVICE_RELEASE_CHECKLIST.md) |
+| Track the project | [Changelog](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Releases](https://github.com/qh-work/RAYN/releases) |
+| Contribute | [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md) |
 
-## Creator
-
-RAYN Weather was created and is maintained by **QHWORK**. See [`AUTHORS.md`](AUTHORS.md) for the public attribution policy and [`PROVENANCE.md`](PROVENANCE.md) for the signed origin record and verification instructions.
-
-## License and disclaimer
-
-Source code and original repository assets are available under the [MIT License](LICENSE). Third-party data, platform services, trademarks, and provider output remain subject to their own terms.
-
-RAYN Weather is not affiliated with or endorsed by Apple, Open-Meteo, RainViewer, or any government weather agency. Forecasts can be delayed, incomplete, or inaccurate and must not be used as the sole source for emergency, aviation, marine-navigation, or other safety-critical decisions.
+**QHWORK** created and maintains RAYN Weather. See [Authors](AUTHORS.md) and the [signed origin record](PROVENANCE.md). Original code and artwork are available under the [MIT License](LICENSE). Third-party content, services and trademarks retain their respective terms. RAYN is independent of Apple and the listed data providers.

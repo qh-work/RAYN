@@ -30,6 +30,8 @@ GitHub can associate the signing key with the `qh-work` account and display a **
 
 ## Third-party files in this repository
 
+**Home maps.** The [atlas generator](Scripts/Atlas/generate.py) derives a local vector archive from six [Natural Earth public-domain layers](https://www.naturalearthdata.com/about/terms-of-use/) at 1:10 million scale. It simplifies and clips geometry, encodes localized place names and writes the same bytes to the [tvOS asset](RAYN/Resources/Assets.xcassets/WeatherAtlas.dataset/WeatherAtlas.bin) and the [base64 web module](Web/src/atlas-data.js). The [build notes](Scripts/Atlas/README.md) list the inputs and versions. Run `python3 Scripts/Atlas/generate.py --check` to verify the two copies offline.
+
 **Lunar surface.** NASA Goddard Space Flight Center rendered [*Full Moon*](https://images.nasa.gov/details/GSFC_20171208_Archive_e000868) using Lunar Reconnaissance Orbiter data from LOLA and LROC. The [medium JPEG](https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e000868/GSFC_20171208_Archive_e000868~medium.jpg) is stored unchanged in the [Apple TV asset catalogue](RAYN/Resources/Assets.xcassets/MoonSurface.imageset/MoonSurface.jpg) and [web assets](Web/assets/moon.jpg). Each client fits this visualization to the lunar disk and renders the illumination locally.
 
 **Lunar event reference.** The [US Naval Observatory's 2026 phase response](https://aa.usno.navy.mil/api/moon/phases/year?year=2026) contains 50 principal lunar phases with times in UTC. The [JSON fixture](Scripts/Fixtures/usno-phases-2026.json) is read by the [Swift](Scripts/Checks/LunarChecks.swift) and [web](Web/test/ephemeris.test.js) test suites. The apps calculate phases at runtime using the method described in [Data sources](docs/DATA_SOURCES.md#astronomy).
@@ -40,6 +42,8 @@ GitHub can associate the signing key with the `qh-work` account and display a **
 
 | Repository file | SHA-256 |
 | --- | --- |
+| `WeatherAtlas.bin` | `fa53d1eeda0d854b27a9ce087907b8946e51825c38ee9001e3315fd2a230261b` |
+| `Web/src/atlas-data.js` | `08abb32a8c9bd16df5f228942f9e1b46a8b499df2fbf1a777d9cf77d9ddd751b` |
 | Both lunar JPEGs | `d377d9f55ad9877ae2f7e67489ed19aa97251147897e4fface5664eceb00cdb5` |
 | `Scripts/Fixtures/usno-phases-2026.json` | `4732182fad44c91fc82564481b0a5f33efbd89b422236d3fc3bd874cc82fc4fc` |
 | `Web/assets/inter.woff2` | `7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90` |

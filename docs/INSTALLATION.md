@@ -1,72 +1,84 @@
-# Install RAYN Weather on Apple TV
+# Run RAYN Weather
 
-RAYN Weather is distributed as source code. There is currently no universal signed IPA, App Store listing, or TestFlight build. Each person installs the app with their own Apple Account so no maintainer certificate, device identifier, or private signing material needs to be shared.
+Choose the [Apple TV app](#check-the-native-app-on-a-mac) or the [web app](#run-the-web-app). This source revision still needs Xcode, signing and physical TV verification. It includes no signed IPA, TestFlight invitation or App Store build.
 
-## What you need
+Download the matching [repository](https://github.com/qh-work/RAYN) branch or extract the full archive. Start in the directory containing `RAYN.xcodeproj`, `Scripts` and `Web`.
 
-- A Mac running Xcode 27 beta or newer with the tvOS 27 SDK.
-- An Apple TV running tvOS 27, on the same network as the Mac.
-- Any personal Apple Account added to Xcode. Paid Apple Developer Program membership is not required for installation on your own device.
-- Internet access for the live weather and radar providers.
+[Mac mini 与 Apple TV 中文安装及验证指南](MAC_MINI.md)
 
-The default provider configuration uses Open-Meteo, regional NOAA/NWS services and RainViewer. It does not require WeatherKit or a WeatherKit entitlement. The 1.3 regional service additions still need live release acceptance.
+## Check the native app on a Mac
 
-For an optional WeatherKit build, enable WeatherKit on your own App ID and use `-xcconfig Config/WeatherKit.example.xcconfig` with your usual `xcodebuild` invocation. This defines `RAYN_WEATHERKIT` and applies the included capability entitlement. Supply your own signing team locally; do not commit it or any signing material. Without this flag, the app continues to use Open-Meteo. Capability-enabled device testing and Apple attribution review are required before distributing that variant.
+Use full Xcode 27 or later. The checks require a compatible Mac running at least macOS 26 and Ruby 2.6 or later with JSON. Finish Xcode setup, install the tvOS SDKs and tvOS 27 simulator runtime under [Settings → Components](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components), then select that Xcode under **Settings → Locations → Command Line Tools**.
 
-## Install with a free Apple Account
+~~~bash
+bash Scripts/verify-mac.command
+~~~
 
-1. Clone the repository or download its source archive:
+This checks the project, translations, core logic and tvOS types, builds Debug and runs `RAYNTests` on an Apple TV 4K simulator. No Apple Account, signing or live service check is required. The script reuses a compatible simulator or creates and removes a temporary one.
 
-   ```bash
-   git clone https://github.com/qh-work/RAYN.git
-   ```
+Append options to the same command to include additional checks.
 
-2. Open `RAYN.xcodeproj` in Xcode.
-3. Open **Xcode > Settings > Accounts**, add your Apple Account, and let Xcode create a **Personal Team**.
-4. Select the blue `RAYN` project, choose the `RAYN` app target, then open **Signing & Capabilities**.
-5. Leave **Automatically manage signing** enabled and select your Personal Team.
-6. If Xcode reports that the bundle identifier is unavailable, replace `com.rayn.weather.tv` with a unique identifier such as `com.example.raynweather`. This changes only your local build.
-7. Pair the Apple TV:
-   - Connect the Mac and Apple TV to the same network.
-   - On Apple TV, open **Settings > Remotes and Devices > Remote App and Devices**.
-   - In Xcode, open **Window > Devices and Simulators** (or Device Hub), select the discovered Apple TV, choose Pair, and enter the code displayed on the television.
-   - tvOS does not use a separate Developer Mode switch. Pairing through Xcode exposes the required developer settings automatically.
-8. Select the `RAYN` scheme and the paired Apple TV as the run destination, then choose **Product > Run**.
+| Options | Result |
+| --- | --- |
+| `--release` | Unsigned device SDK build, without installation. |
+| `--run --city shanghai --scene current` | Simulator launch with public coordinates, isolated settings and live weather. |
+| `--screenshot --city beijing --scene astronomy --wait 20` | PNG from a fresh simulator. Check that the forecast loaded before sharing. |
+| `--ui` | Offline Siri Remote tests with isolated settings and synthetic weather in Debug. |
+| `--live` | Public weather service checks. Requires internet access. |
 
-Xcode builds, signs, installs, and launches **RAYN Weather**. A simulator build does not require an Apple Account or device signing.
+Find logs in the printed `.build/verify-mac.XXXXXX/` directory. Open `Unit.xcresult` and any `UI.xcresult` in Xcode. The 36 UI tests cover focus, daily and hourly views, long alerts, failures and layouts in nine languages. A skipped UI test or unreadable UI summary fails the check.
 
-## Free-account limits
+Only the Debug UI runner requests synthetic data. Its weather pages show **UI TEST**. Radar playback uses local timestamps without map tiles. Manual runs and screenshots still use live services. Release builds exclude the test providers.
 
-Apple currently applies these Personal Team limits:
+### Check the bundled map
 
-- App IDs expire after 7 days.
-- Registered devices expire after 7 days.
-- Up to 3 devices and up to 3 installed development apps per device.
-- The provisioning profile expires after 7 days, after which the app must be built and installed again from Xcode.
+The home map uses local Natural Earth data. Only the selected city's temperature comes from the forecast. Selecting the map opens live radar, whose tiles are normally disabled in the simulator. Check playback on the TV.
 
-These limits are controlled by Apple, not by this repository.
+`WeatherAtlasTests` loads the map from the built app to check its layers, labels, coordinates and error handling. To compare the native and web source files offline, run this separate command with Python 3 from the repository root.
 
-## Permanent or public distribution
+~~~bash
+python3 Scripts/Atlas/generate.py --check
+~~~
 
-App Store, TestFlight, Ad Hoc, and other long-lived signed distribution require an appropriate Apple Developer Program membership, certificates, provisioning, and compliance review. The repository intentionally contains none of those private assets. An unsigned or maintainer-signed IPA would not give arbitrary Apple TVs a safe, permanent installation path.
+Keep `--check` to avoid regenerating files. The command compares both copies and prints the byte count and SHA-256. See the [archive guide](../Scripts/Atlas/README.md) for sources and regeneration.
 
-## Troubleshooting
+## Install on your Apple TV
 
-- **No Team appears:** add an Apple Account in Xcode Settings and accept any current Apple developer agreement shown by Xcode.
-- **Bundle identifier unavailable:** use a unique reverse-domain identifier for your local build.
-- **Apple TV is not discovered:** confirm both devices are on the same network, leave the Apple TV pairing screen open, and unpair stale Mac connections if necessary.
-- **The app stopped opening after a week:** select the Apple TV in Xcode and run the project again to renew the free profile.
-- **WeatherKit signing error:** keep `forecastSource` set to `.openMeteo`; WeatherKit is an optional adapter and is not required by the default build.
+1. Connect the Mac and Apple TV running tvOS 27.0 or later to the same network with IPv6 enabled. On the TV, leave **Settings → Remotes and Devices → Remote App and Devices** open.
+2. In **Xcode → Open Developer Tool → [Device Hub](https://developer.apple.com/documentation/xcode/managing-your-simulated-and-physical-devices-in-device-hub)**, choose **+ → Pair Nearby Device…**. Select the TV, click **Next** and enter the code shown on the TV. Pairing [enables developer settings](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device) automatically on tvOS.
+3. Sign in under **Xcode → Settings → Apple Accounts**. A free Personal Team can install the default build for personal use.
+4. Open `RAYN.xcodeproj`. Under **RAYN app target → Signing & Capabilities**, enable **Automatically manage signing** and select your team. If `com.rayn.weather.tv` is unavailable, use a unique local bundle identifier. Keep signing settings private.
+5. Choose the **RAYN** scheme, select the paired TV and [press ⌘R](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices). Search for a city or choose **Use Current Location**. Upgrades retain the [location preference](../PRIVACY.md).
 
-## 中文快速说明
+On the home screen, focus starts on the upper-left city switcher. Move down to the centered temperature, then to the hourly strip. From the hourly heading, move right to the map. The [device checklist](PHYSICAL_DEVICE_RELEASE_CHECKLIST.md) covers daily previews, the four metric cards and focus restoration.
 
-你不需要购买 Apple Developer Program 会员即可把 RAYN Weather 安装到自己的 Apple TV。用免费 Apple 账号登录 Xcode，在项目的 **Signing & Capabilities** 中选择 **Personal Team**，将 Bundle Identifier 改成自己的唯一值，然后把 Mac 与 Apple TV 放在同一网络中完成配对并按运行键即可。
+[Personal Team limits](https://developer.apple.com/help/account/basics/about-your-developer-account/) include 10 App IDs, three registered devices and three apps per device. Registrations and provisioning profiles expire after seven days. Rebuild and reinstall in Xcode to renew. Public distribution requires appropriate Apple Developer Program membership and provisioning.
 
-免费签名有效期为 7 天，过期后需要再次用 Xcode 构建安装；它不是 App Store 或 TestFlight 的替代方案。Apple TV 没有单独的 Developer Mode 开关，通过 Xcode 配对后会自动出现开发所需设置。
+### Troubleshooting and optional WeatherKit
 
-## Apple references
+- **Missing TV** — Check network isolation, IPv6, local network permissions and Xcode support for the TV's system version.
+- **Missing team** — Check your Apple Account and pending developer agreements in Xcode.
+- **WeatherKit** — The default Open-Meteo build needs no WeatherKit entitlement. For the optional adapter, enable WeatherKit on your own App ID and pass `-xcconfig Config/WeatherKit.example.xcconfig` to a separate, locally signed `xcodebuild` invocation. Verify the entitlement and Apple Weather attribution on hardware.
 
-- [Developer account and Personal Team limits](https://developer.apple.com/help/account/basics/about-your-developer-account)
-- [Run an app on a simulated or physical device](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices)
-- [Pair an Apple TV with Xcode](https://help.apple.com/xcode/mac/current/en.lproj/devbc48d1bad.html)
-- [Developer Mode behavior, including tvOS](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)
+## Run the web app
+
+With Node.js 20 or later and npm, start the built-in local server.
+
+~~~bash
+cd Web
+npm start
+~~~
+
+Open [http://127.0.0.1:4173/](http://127.0.0.1:4173/). Navigate with arrow keys, Enter and Escape, or click or tap. The page requests live weather for Shanghai unless a preset URL or saved favorite selects another city. Device location is optional. Stop the server with **Control-C**.
+
+The served site includes a scoped web app manifest and icons for the Dock and Home Screen. Use **File → Add to Dock** in a supported version of Safari on Mac. A shortcut to the local site still requires the server to be running on that Mac.
+
+To test and build the single-file version, stay in `Web/`. Keep `Scripts/Fixtures/` alongside the web project for lunar tests.
+
+~~~bash
+npm ci --ignore-scripts
+npm test
+npm run build
+~~~
+
+The generated `Web/dist/RAYN.html` bundles the city map but still requests live weather. Use the server for the radar's OpenStreetMap base layer. If supplied separately, `RAYN-Preview.html` uses dated samples and searches only its included cities. See the [web guide](../Web/README.md).

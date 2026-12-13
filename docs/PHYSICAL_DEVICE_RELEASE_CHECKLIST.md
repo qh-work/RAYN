@@ -1,42 +1,49 @@
 # Physical Apple TV release checklist
 
-Use this checklist for every public RAYN Weather release. Do not commit a personal Development Team, device identifier, provisioning profile, or Apple Account detail.
+**Pending for this revision.** Record the commit, app version and build, Xcode and tvOS versions, TV model, display mode, test date and skips. Keep signing details, device IDs and personal locations private.
 
-## Build and data integrity
+## Build and launch
 
-- [ ] Build the Release configuration with the current tvOS SDK and the maintainer's local signing team.
-- [ ] Confirm production startup requests live data and does not fall back to fixtures, a hard-coded city, cached startup weather, or generated radar imagery.
-- [ ] Confirm the selected location follows current location first, then the user's saved location.
-- [ ] Confirm provider attribution and source-update time remain available in Settings.
-- [ ] Confirm missing radar, marine, moonrise, or moonset values remain explicitly unavailable instead of becoming zero or placeholders presented as observations.
+- [ ] Follow the [installation guide](INSTALLATION.md). Run `python3 Scripts/Atlas/generate.py --check` from a clean checkout and record the map archive digest. Then run `bash Scripts/verify-mac.command --release --ui --live`.
+- [ ] Review `Unit.xcresult` and `UI.xcresult`. Expect 36 offline UI tests, including separate Far checks in all nine languages. Record actual passes, failures and skips. A skipped UI test fails verification. Keep synthetic **UI TEST** attachments separate from live device captures.
+- [ ] Pair the TV and choose your signing team in Xcode. Select the **RAYN** scheme, set **Edit Scheme → Run → Info → Build Configuration** to **Release** and run on the TV. The script builds Release unsigned.
+- [ ] On the tvOS Home Screen, inspect the [three-layer icon](../Scripts/Artwork/README.md) at rest and in focus. Move RAYN to the top row and check that the static Top Shelf image keeps the cloud, sun, rain and lettering visible at standard and wide crops.
+- [ ] On first launch, confirm the city picker appears before any location prompt. Deny location with no saved city and verify that the app offers search and explains the permission issue. Re-enable permission in tvOS Settings and return to RAYN. Search and relaunch. Test opting in, denial with and without a saved city, switching back to manual selection and upgrading with saved preferences.
+- [ ] Switch time zones, disconnect, reconnect and resume from the tvOS Home Screen. Verify city, local time, units, footer freshness and attribution. Check cold-start errors and stale readings after refresh failure. Never show a different city's data.
 
-## Remote and focus
+## Siri Remote and forecast
 
-- [ ] From every root scene, Menu returns to the tvOS Home Screen.
-- [ ] Every available day in the 10-day list can receive focus, open details, close with Menu, and restore focus to the same day.
-- [ ] Sun and Moon cards can receive focus, open their detail panels, and close with Menu or the visible Close button.
-- [ ] Settings opens from the gear, every scene can be enabled or disabled, and scene-order arrows work without trapping focus.
-- [ ] Focus enlargement and shadows are not clipped at navigation, hourly, daily, lunar-calendar, or screen-safe-area edges.
+- [ ] Start on the upper-left city switcher. Check the centered city name against the selected city. Reach radar, astronomy and settings across the top. Move down to the central temperature, then to the hourly heading and time slots. Moving focus must never open a page.
+- [ ] Move right from the hourly heading to the map. Confirm the map shows one temperature for the selected city, with geographic labels around it. Check day and night styling. The bundled map should remain visible if the connection drops after the weather loads. Select it to open live radar.
+- [ ] Select a future hour and check the 24-hour page opens at that time. Verify the slots around sunrise or sunset. Today's event opens Astronomy. Tomorrow's opens the matching daily detail.
+- [ ] Move down from Now in the hourly strip to the lower-left daily heading. Select a preview date, advance past the last preview and close. Focus should return to the last visible date. From the heading, open the 10-day page and test all dates and both endpoints.
+- [ ] From a day's details, open its hourly chart. Check initial focus near the current hour today and local noon on a future date. Move across the chart, including missing or repeated hours where available. Readings should follow focus and stay on the selected date. Test both the on-screen back button and the remote. Focus returns to the chart entry, then to the original day. Hide the hourly scene and confirm the entry disappears.
+- [ ] Open air quality, then check the four cards below the air and map panels. UV, wind and humidity open conditions and should regain focus on dismissal. The solar card opens Astronomy.
+- [ ] Enter Current Conditions. Move down through the four rows of measurements to weather advisories and back up. The focused row should stay visible without covering the fixed heading. Move left to Official Alerts.
+- [ ] Open official alerts and check warnings that can replace the hourly heading. Distinguish unsupported coverage, failed requests and a successful check with no active alerts.
+- [ ] Open Sun and Moon, navigate both calendar weeks and use Back and Close. Check phase illumination, local midnight, missing rise or set times, and marine coverage inland and on the coast.
+- [ ] Reorder and hide primary scenes. Keep one visible. Check for inactive focus stops and verify the header offers air quality and alerts with Now hidden. Test automatic rotation, pause and settings.
+- [ ] Back (Menu on older remotes) closes one overlay at a time, returns a secondary page to the app's home page, then exits to tvOS. With Now hidden, the first visible primary page is home.
 
-## A12 performance path
+## Picture and accessibility
 
-- [ ] On Apple TV 4K (2nd generation), repeat 24-hour → 10-day → radar → 10-day at least ten times.
-- [ ] Record one cold and one warm run with the Scene Transition, Weather Refresh, Radar Map Ready, and Radar Frame Presented signposts.
-- [ ] Confirm MapKit initialization does not overlap the outgoing heavy scene and radar frames do not flash through the air-quality page.
-- [ ] Confirm radar playback keeps native display cadence unless Reduce Motion is enabled by the user.
-- [ ] Confirm memory does not grow continuously over repeated radar loops and controls remain responsive on a slow connection.
+- [ ] From the sofa, check 1080p and 4K on a bright TV and a projector. Inspect long names, negative temperatures, both unit systems, focus outlines and footer edges. Check readability against day, night, rain, fog and snow.
+- [ ] With complete data, check the table below. Count Now and solar events as slots. Look for clipping or overlap at the top corners, between the city and temperature, across the hourly strip, and along the lower cards. Read the date and clock in the selected city's time zone.
+- [ ] Check VoiceOver, Increase Contrast, Reduce Transparency, system and in-app Reduce Motion, flash limits and night dimming. Verify AQI and alerts are understandable without color. Scroll **Settings → About & Attribution → Privacy Policy** before selecting a city.
 
-## Display and accessibility
+| Viewing distance | 24-hour clock | 12-hour clock | Preview days |
+| --- | ---: | ---: | ---: |
+| Near | 12 slots | 10 slots | 6 |
+| Standard | 11 slots | 10 slots | 6 |
+| Far | 9 slots | 8 slots | 5 |
 
-- [ ] Check 1080p and 4K output with the normal, near, and far viewing-distance choices.
-- [ ] Check a bright television and a projector for readable highlights without oversized fixed icons.
-- [ ] Check Reduce Motion, Reduce Transparency, Increased Contrast, and VoiceOver.
-- [ ] Confirm current, hourly, air-quality, Sun, and Moon layouts stay above the persistent live ticker without text overlap.
+## Radar and A12 performance
 
-## Public release
+- [ ] On Apple TV 4K (2nd generation, A12), repeat **24 Hours → 10-Day Forecast → Precipitation Radar → 10-Day Forecast** at least ten times. Record cold and warm Instruments traces with `Scene Transition`, `Weather Refresh`, `Radar Map Ready` and `Radar Frame Presented` signposts.
+- [ ] Confirm MapKit starts after the outgoing scene clears. Watch for unintended air-quality flashes, lost input and sustained memory growth during repeated loops and slow connections.
+- [ ] Check a contiguous US city and a RainViewer region. Match timestamps to visible frames through loading, stepping, Play/Pause, retries and city changes. Verify Reduce Motion stops autoplay. Separate provider delays from rendering hitches.
 
-- [ ] Run unit tests, the localization validator, and focused remote-navigation UI tests.
-- [ ] Capture screenshots with a public city coordinate only; never publish the maintainer's current location.
-- [ ] Update `CHANGELOG.md`, `docs/ROADMAP.md`, the media gallery, and a dated change record.
-- [ ] Inspect tracked files for credentials, local signing identities, personal paths, generated build products, and private location data.
-- [ ] Verify the commit signature, push the signed tag, and check CI before publishing the GitHub release notes.
+## Before publishing
+
+- [ ] Review public-city captures for privacy, attribution, time and loading errors. Keep raw traces and logs private.
+- [ ] Complete the [open-source checklist](OPEN_SOURCE_CHECKLIST.md) and record outstanding hardware and provider checks.

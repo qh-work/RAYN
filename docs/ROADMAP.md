@@ -1,19 +1,21 @@
 # RAYN Weather Roadmap
 
-RAYN Weather aims to become a dependable, provider-neutral weather experience for the largest screen in the home. This roadmap describes direction, not a promise of release dates. Items move only after they work with live data, pass focus and accessibility checks, and remain responsive on Apple TV 4K (2nd generation, A12).
+RAYN Weather aims to become a dependable, provider-neutral weather experience for the largest screen in the home. Dates below identify implementation records. Items move only after they work with live data, pass focus and accessibility checks, and remain responsive on Apple TV 4K (2nd generation, A12).
 
 ## What is available now
 
-The list below describes the existing product, not certification of every environment. Version 1.3 remains a candidate; its [change record](CHANGE_RECORDS/2026-08-30-1.3-candidate.md) is the authority for completed checks and release blockers.
+Version 1.3 is a source candidate. The [build 11 record](CHANGE_RECORDS/2026-12-14-forecast-and-web.md) separates completed checks from remaining Apple SDK and device acceptance. The [August record](CHANGE_RECORDS/2026-08-30-1.3-candidate.md) covers the previous revision.
 
-- Native SwiftUI application built for tvOS 27.
+- Native SwiftUI application targeting tvOS 27 with nine interface languages.
+- [Simplified Chinese web app](../Web/README.md) for desktops, tablets and phones, with a standalone HTML build.
+- Local day and night maps, weather-driven skies, full-day hourly charts and an independent offline UI test mode.
 - Current, hourly, and 10-day forecasts backed by live provider responses.
 - Selectable 10-day rows with a dedicated detail view for every available day.
 - Weather-driven animated scenes for clear, cloudy, rainy, snowy, foggy, hazy, icy, and storm conditions.
 - Precipitation radar playback with deferred MapKit creation, cancellation, bounded in-memory tile caching, and frame handoff safeguards.
 - Air-quality, sunlight, moon-phase, and conditional marine views.
 - Selectable Sun and Moon details with a 24-hour solar path, 10-day daylight trend, realistic lunar illumination, and a 14-day lunar calendar.
-- Current-location-first startup, saved locations, scene visibility controls, reduced motion, and opt-in automatic rotation.
+- City search and optional device location on first launch, saved locations, scene visibility controls, reduced motion and opt-in automatic rotation.
 - Remote-configurable scene order plus high-contrast and Reduce Transparency material adaptations.
 - Independent forecast, air-quality, radar, marine, and location-search provider boundaries.
 - Unit tests, remote-navigation UI tests, privacy documentation, provider attribution, and a public CI workflow.
@@ -46,19 +48,16 @@ See [`docs/CHANGE_RECORDS/2026-08-19-macos-weather-polish.md`](CHANGE_RECORDS/20
 
 ## Near term — solidify the 1.x foundation
 
-### 1.3 candidate implementation — 2026-08-30
+### 1.3 candidate · build 11
 
-- [x] Code: shared cancellable radar pipeline, visible-tile-only requests, draw-driven pending-layer handoff and a timeout/retry UI.
-- [x] Code: per-location refresh isolation, honest stale state and stricter live-response validation.
-- [x] Code: US official-alert adapter, regional NOAA WMS adapter and provider-owned legends; optional WeatherKit build template.
-- [x] Checks: 31 deterministic core regressions, tvOS provider/MapKit type checking and nine-language catalog validation.
-- [ ] Full SwiftUI application build and remote-navigation tests on the current Xcode beta.
-- [ ] Real NOAA/NWS/WeatherKit endpoint and attribution acceptance for enabled variants.
-- [ ] A12 cold/warm traces, repeated focus navigation, long-running radar, and 1080p/4K accessibility/visual review.
-- [ ] Updated public-city screenshots and demonstration video; asset-provenance review.
-- [ ] Signed release tag, green remote CI, physical installation of that same version, and public announcement.
-
-Do not convert code-complete checkboxes into a performance guarantee or announce 1.3 as stable until the remaining gates pass.
+- [x] Separate request lifetimes, local forecast windows and provider adapters. Preserve the selected observation during radar refresh.
+- [x] Add weather, map, air and astronomy views to the browser. Validate keyboard, touch, narrow screen, stale-data and retry behavior.
+- [x] Add local atlas decoding, layered tvOS artwork and scripted simulator checks. Keep normal launches independent of offline test providers.
+- [x] Exercise live Open-Meteo, NWS, NOAA and RainViewer paths on public locations.
+- [ ] Build the current revision against the Apple SDK. Run bundled localization checks, native unit tests and the Siri Remote suite. Check the optional signed WeatherKit variant separately.
+- [ ] Check cold and warm launches, prolonged radar playback, VoiceOver, overscan and focus handoffs on 1080p and 4K displays, including A12 hardware.
+- [ ] Capture current simulator and hardware media. Check attribution and redistribution terms before publication.
+- [ ] Confirm CI and install the same signed revision on hardware before declaring a release.
 
 ### Performance and reliability
 
@@ -77,7 +76,7 @@ Do not convert code-complete checkboxes into a performance guarantee or announce
 ### Weather detail
 
 - Add provider-specific solar precision metadata and test the calculated position against a reference implementation before changing the current approximation.
-- Add a provider-neutral lunar rise/set capability so sources other than WeatherKit can contribute verified moon events.
+- Compare provider-supplied moonrise and moonset events at high latitudes and around civil-date changes.
 - Keep marine information compact and conditional, with better explanation of coastal coverage and unavailable values.
 - Expand severe-condition messaging to providers that supply authoritative regional alerts, with jurisdiction and expiration metadata.
 
@@ -85,15 +84,15 @@ Do not convert code-complete checkboxes into a performance guarantee or announce
 
 - Maintain localization parity across the nine supported interface locales as new features land.
 - Publish provider conformance tests and a sample adapter that can be implemented without changing views.
-- Add screenshot-diff checks for core layouts and a documented physical-device release checklist.
+- Add screenshot comparison checks for core layouts alongside the physical-device release checklist.
 - Improve contributor documentation for Xcode signing, WeatherKit capability setup, and data-attribution review.
 
 ## Mid term — RAYN Weather 2
 
 - Ship a production-ready WeatherKit adapter path with required Apple attribution and a clear bring-your-own-Apple-Developer configuration.
 - Add alternative, properly licensed radar adapters, with regional coverage and update-frequency metadata exposed through the common radar contract.
-- Add official weather-alert support when a configured provider supplies authoritative alerts for the selected region.
-- Support multiple saved places with a deliberate remote-control flow and per-place refresh status.
+- Extend the existing official alert support to other regions with verifiable, licensed sources.
+- Explore per-place refresh indicators while keeping saved-city navigation responsive.
 - Add a small set of legibility-tested visual modes without disconnecting visuals from real weather conditions. Scene ordering shipped in 1.2.
 - Introduce provider comparison diagnostics for maintainers. RAYN Weather will not silently blend conflicting sources or label estimates as observations.
 

@@ -6,7 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-### 1.3 candidate — not yet released
+### 1.3.0 build 11 · source candidate
+
+- Rebuilt the tvOS home view around the local reading, hour strip, daily ranges, air quality, four smaller readings and a local map. Added date-specific hourly exploration, stable focus after returning, a layered app icon and two static Top Shelf sizes.
+- Added a responsive Simplified Chinese [web client](Web/README.md) with an optional single-file build. It supports city search and favorites, interactive forecasts, air quality, sun and moon calculations, marine data and radar playback.
+- Split app state, refresh scheduling, location selection and navigation. A new viewer can search or request approximate location. Existing preferences and saved places migrate.
+- Fixed time-sensitive readings when the hour or local date changes. Both clients distinguish missing samples, skipped hours and repeated local times. A manually selected radar time survives catalog resampling.
+- Added deterministic Debug-only UI providers, a [Mac verification command](docs/MAC_MINI.md), Linux host coverage and cross-engine keyboard and touch tests. Native SDK, simulator and physical-device checks remain pending for this revision. See [the build 11 record](docs/CHANGE_RECORDS/2026-12-14-forecast-and-web.md).
+
+### Earlier 1.3 candidate · August 2026
 
 - Added provider-neutral official-alert availability, NWS US alert parsing and a home-screen detail sheet; malformed messages cannot silently become an all-clear.
 - Added a regional NOAA WMS radar adapter with advertised frame times and source-provided legend metadata, falling back to RainViewer without blending sources.
@@ -18,7 +26,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Improved home spacing, clothing readability, solar-curve proportions and lunar shading. Daylight bars now use a truthful 0–24 hour scale and preserve missing values.
 - Added an optional WeatherKit build configuration and runtime legal attribution. Kept QHWORK authorship and nine-language parity.
 
-#### Candidate verification
+#### August candidate verification
 
 - 31 deterministic core checks pass, including tile coalescing, cancellation, concurrency, response validation and official-alert boundaries.
 - Production provider and extracted MapKit code pass type checking against the tvOS 27 SDK. Nine-language catalogs and whitespace checks pass.
