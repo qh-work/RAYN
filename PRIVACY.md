@@ -1,24 +1,44 @@
-# Privacy
+# RAYN Weather privacy policy
 
-This statement describes the upstream RAYN Weather project. Forks and redistributed builds may behave differently and must publish their own accurate disclosures.
+Last updated 14 December 2026 · Maintained by [QHWORK](AUTHORS.md)
 
-## Data RAYN Weather does not collect
+**You can use RAYN without sharing your device location.** Choose a city by name. Both apps contact weather services directly. RAYN has no accounts, ads, analytics or tracking SDKs. The project maintainer receives no copy of your searches, location, saved cities or preferences through the apps.
 
-The upstream application has no RAYN Weather account system, advertising SDK, analytics SDK, telemetry endpoint, or user-profile service. The project maintainer does not receive a user's location history, favorites, or settings from the application.
+## Apple TV
 
-## Location and network requests
+- **First launch.** RAYN waits for you to choose a city or enable **Use Current Location** before requesting weather. Upgrades keep your saved setting, which may already be on. A missing or invalid setting defaults to off.
+- **City search.** RAYN sends the place name to Open-Meteo when you submit a search. Selecting a result saves the city on this Apple TV and switches RAYN to manual mode.
+- **Device location.** When enabled, RAYN requests a single reading from [Apple Location Services](https://www.apple.com/legal/privacy/data/en/location-services/) at launch or when you select this option. It rounds both coordinates to two decimal places before asking [Apple Maps](https://www.apple.com/legal/privacy/data/en/apple-maps/) for a city name and time zone or requesting weather. If positioning fails, RAYN can use a saved city and retry later.
+- **Local data.** tvOS preferences hold settings, upgrade flags, saved cities with coordinates and time zones, and the selected city's ID. RAYN keeps weather, device locations and radar tiles in memory. Its weather and search requests use a temporary network session. Local performance diagnostics exclude coordinates, searches and weather values.
 
-- RAYN Weather requests location permission only when the user enables current-location weather.
-- Coordinates needed for a weather query are sent to the configured forecast, air-quality, marine, location or official-alert provider. The 1.3 candidate sends US alert coordinates to NWS and requests NOAA radar tiles for applicable US map areas, with RainViewer as the regional fallback.
-- Radar and MapKit requests can reveal the requested map area and the device's network address to the relevant service operator.
-- Provider operators may retain server logs under their own privacy policies. See [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md).
+To stop using device location, turn off **Settings → Cities & Location → Use Current Location**. You can also revoke permission in Apple TV's Location Services settings. Remove individual cities with the trash button under **Saved Locations**. Deleting the app clears its local preferences.
 
-## Local storage
+## Web
 
-Saved locations, presentation preferences, and migration flags are stored locally using platform preferences. The production startup path does not persist a weather-history database or a location-history log.
+- **Live version.** Opening the page or `RAYN.html` requests weather for a preset city specified in the URL, the last selected favorite, or Shanghai by default. A web host can see the page URL and your IP address. The browser may keep page history and cached responses.
+- **City search.** After you type at least two characters and pause briefly, the browser sends the search to Open-Meteo. It may try another spelling. You do not need to press Enter.
+- **Device location.** Choosing **使用当前位置** (Use Current Location) asks the browser for one reading. RAYN rounds both coordinates to two decimal places before sending requests. Switch cities or close the page to stop reusing that location. Revoke future access in your browser's site permissions.
+- **Local data.** RAYN saves only display preferences, up to 50 starred cities with coordinates and time zones, and the selected favorite's ID in browser local storage. Unstar a city to remove it. Close the page and clear its site data and browser cache to remove saved settings, favorites and cached responses.
+- **Offline preview.** `RAYN-Preview.html` uses bundled observations and radar images. It searches only the included cities, makes no automatic provider requests, and neither reads nor saves your RAYN preferences. Opening an external link still contacts its destination.
 
-Radar tiles use a bounded, in-memory cache keyed by source, frame and map tile. It is not a persistent location history or a startup substitute for a weather response. Diagnostic signposts identify interactions and scenes, not weather values, coordinates or favorite names.
+## Which services receive data
 
-## Permissions
+Both live versions refresh weather while in use. For a city you pick, RAYN uses its published coordinates, which can have more decimal places than a device location. Service operators can see your IP address and the request URL.
 
-The privacy manifest is stored at `RAYN/Resources/PrivacyInfo.xcprivacy`. A distributor that adds analytics, accounts, different providers, or other tracking must update both the manifest and this statement.
+| Feature | Recipient and purpose |
+| --- | --- |
+| Search | [Open-Meteo](https://open-meteo.com/en/terms) receives the search name, language and sometimes a country filter to find cities. |
+| Weather and air quality | Open-Meteo receives coordinates to return forecasts and air quality. Viewing Astronomy or marine conditions can also request sea conditions for that point. |
+| Official alerts | RAYN sends coordinates for recognized US locations to the [National Weather Service](https://www.weather.gov/privacy) to check active warnings. The browser supplies no country label with a location reading, so choose a US city by name for alerts. |
+| Radar | Opening radar, including through automatic rotation on Apple TV, sends map bounds, tile numbers or center coordinates to [NOAA](https://www.noaa.gov/protecting-your-privacy) for the contiguous US or [RainViewer](https://www.rainviewer.com/privacy.html) elsewhere or as a fallback. |
+| Base maps | Apple TV uses Apple Maps. The live web app requests visible tiles from [OpenStreetMap](https://osmfoundation.org/wiki/Privacy_Policy) when served over HTTP or HTTPS. |
+
+Apple TV builds configured for [WeatherKit](https://www.apple.com/legal/privacy/data/en/weather/) send forecast coordinates to Apple and request Apple Weather attribution. Other providers may still supply search, air quality, marine conditions, alerts and radar.
+
+## Retention and contact
+
+[Open-Meteo's free API terms](https://open-meteo.com/en/terms) say troubleshooting logs may contain geographic coordinates and are kept for **up to 90 days**. Each service controls its own logs. Clearing local data does not erase requests already sent. For access or deletion requests concerning provider records, contact the operator through its policy above.
+
+For questions about RAYN, contact **QHWORK** through [GitHub Issues](https://github.com/qh-work/RAYN/issues). Issues are public. Ask for a private contact channel before sharing sensitive details. Report security concerns [privately](SECURITY.md).
+
+This policy covers the upstream project. Distributors should review the [data sources](docs/DATA_SOURCES.md) and [tvOS privacy manifest](RAYN/Resources/PrivacyInfo.xcprivacy) and publish disclosures that match their own builds.

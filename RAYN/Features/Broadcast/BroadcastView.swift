@@ -9,16 +9,8 @@ private var shouldOpenLocationPickerForCapture: Bool {
     #endif
 }
 
-enum ScenePerformancePolicy {
-    // Heavy SwiftUI scenes are handed over serially. The outgoing scene is
-    // fully faded before the next hierarchy is inserted, while the shorter
-    // handoff leaves less dead time between a remote press and new content.
-    static let fadeOutDuration = 0.06
-    static let fadeInDuration = 0.11
-}
-
 struct BroadcastView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
     @Environment(\.resetFocus) private var resetFocus
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @State private var presentedScene: BroadcastScene = .current
@@ -26,255 +18,139 @@ struct BroadcastView: View {
     @State private var sceneTransitionTask: Task<Void, Never>?
     @State private var transitionGeneration = 0
     @State private var transitionInterval: OSSignpostIntervalState?
-    @State private var selectedDailyDayID: Date?
-    @State private var hasAssignedInitialFocus = false
+    @State private var initialHour: Date?
+    @State private var radarPlaybackCommand = 0
     @State private var showLocationPicker = shouldOpenLocationPickerForCapture
     @State private var openSettingsAfterLocationPicker = false
     @Namespace private var broadcastFocusScope
 
-    private var effectiveReduceMotion: Bool {
-        appState.settings.reduceMotion || systemReduceMotion
-    }
-
-    private var nightDimOpacity: Double {
-        RAYNNightDimming.opacity(
-            isDay: appState.snapshot?.current.isDay ?? true,
-            enabled: appState.settings.nightDimMode
-        )
-    }
+    private var effectiveReduceMotion: Bool { appState.settings.reduceMotion || systemReduceMotion }
 
     var body: some View {
+        @Bindable var state = appState
         GeometryReader { geometry in
-            let layoutScale = RAYNLayout.scale(for: geometry.size, viewingDistance: appState.settings.viewingDistance)
-
+            let settings = appState.settings
+            let snapshot = appState.snapshot
             ZStack {
-                DynamicSkyView(
-                    theme: appState.snapshot?.theme ?? .clearNight,
-                    isDay: appState.snapshot?.current.isDay ?? false,
-                    intensity: appState.settings.dynamicIntensity,
-                    reduceMotion: effectiveReduceMotion,
-                    lightningEnabled: appState.settings.lightningEnabled
-                )
-                .equatable()
+                DynamicSkyView(location: snapshot?.location, theme: snapshot?.theme ?? .clearNight,
+                               cloudCover: snapshot?.current.cloudCover ?? 0, windSpeed: snapshot?.current.windSpeed ?? 0,
+                               windDirection: snapshot?.current.windDirection ?? 0,
+                               precipitation: snapshot?.current.precipitation ?? 0,
+                               visibility: snapshot?.current.visibility ?? 100,
+                               intensity: settings.dynamicIntensity, reduceMotion: effectiveReduceMotion,
+                               lightningEnabled: settings.lightningEnabled, detailMode: presentedScene != .current)
+                    .equatable()
 
-                if let snapshot = appState.snapshot {
+                if let snapshot {
                     VStack(spacing: 0) {
-                        topNavigation(snapshot: snapshot, layoutScale: layoutScale)
+                        BroadcastHeader(snapshot: snapshot, scope: broadcastFocusScope) {
+                            showLocationPicker = true
+                        }
+                        .frame(height: geometry.size.height * 0.067)
+
                         sceneContent(scene: presentedScene, snapshot: snapshot)
+                            .padding(.vertical, presentedScene == .current ? geometry.size.height * 0.022 : 0)
+                            .id(snapshot.location.id)
                             .opacity(sceneOpacity)
                             .allowsHitTesting(sceneOpacity > 0.99)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                        bottomTicker(snapshot: snapshot, layoutScale: layoutScale)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .accessibilityElement(children: .contain)
+                            .accessibilityIdentifier("scene-" + presentedScene.rawValue)
+
+                        BroadcastFooter(snapshot: snapshot)
+                            .frame(height: geometry.size.height * 0.041)
                     }
                     .focusScope(broadcastFocusScope)
-                    .padding(.horizontal, max(80, 58 * layoutScale))
-                    .padding(.top, max(60, 36 * layoutScale))
-                    .padding(.bottom, max(60, 30 * layoutScale))
+                    .padding(.horizontal, geometry.size.width * 0.052)
+                    .padding(.vertical, geometry.size.height / 18)
                 } else {
-                    liveDataPlaceholder(layoutScale: layoutScale)
+                    WeatherPlaceholder {
+                        openSettingsAfterLocationPicker = true
+                        appState.showSettings = true
+                    }
                 }
 
-                if nightDimOpacity > 0 {
+                if settings.nightDimMode, let snapshot {
                     Color.black
-                        .opacity(nightDimOpacity)
-                        .ignoresSafeArea()
+                        .opacity(RAYNNightDimming.opacity(isDay: snapshot.current.isDay, enabled: true))
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
-                        .animation(
-                            effectiveReduceMotion ? nil : .easeInOut(duration: 0.6),
-                            value: nightDimOpacity
-                        )
                 }
             }
-            .environment(\.raynLayoutScale, layoutScale)
+            .foregroundStyle(.white)
+            .environment(\.raynLayoutScale, RAYNLayout.scale(for: geometry.size, viewingDistance: settings.viewingDistance))
         }
         .ignoresSafeArea()
         .preferredColorScheme(.dark)
-        .onMoveCommand { _ in
-            // Directional input belongs to the tvOS focus engine. Mutating the
-            // scene here made one swipe both move tab focus and change pages,
-            // so Radar could briefly or permanently land on Air Quality.
-            appState.noteFocusInteraction()
-        }
+        // The focus engine owns directional movement. A swipe must not
+        // activate a tab and advance a page in the same event.
+        .onMoveCommand { _ in appState.noteFocusInteraction() }
         .onPlayPauseCommand {
-            appState.togglePause()
+            if presentedScene == .radar {
+                radarPlaybackCommand &+= 1
+                appState.noteFocusInteraction()
+            } else if appState.settings.automaticRotation {
+                appState.togglePause()
+            }
         }
-        // Supplying nil on the root scene leaves the Menu/Back command to
-        // tvOS, so a press exits to the Home Screen. Secondary weather scenes
-        // still consume one press to return here first.
-        .onExitCommand(perform: shouldInterceptExitCommand ? handleExitCommand : nil)
+        .onExitCommand(perform: appState.currentScene == appState.navigator.home ? nil : goHome)
         .task {
             presentedScene = appState.currentScene
+            sceneOpacity = 1
             appState.start()
         }
-        .task(id: appState.snapshot != nil) {
-            guard appState.snapshot != nil,
-                  !hasAssignedInitialFocus,
-                  appState.currentScene == .current else { return }
-            // The live hierarchy replaces a non-focusable loading view. Ask
-            // for focus after that replacement has completed; a preference
-            // alone is not reevaluated consistently by tvOS in this case.
-            try? await Task.sleep(nanoseconds: 150_000_000)
-            guard !Task.isCancelled else { return }
-            hasAssignedInitialFocus = true
-            resetFocus(in: broadcastFocusScope)
+        .task(id: appState.snapshot?.location.id) {
+            guard appState.snapshot != nil else { return }
+            await Task.yield()
+            if !Task.isCancelled { resetFocus(in: broadcastFocusScope) }
         }
-        .onChange(of: appState.currentScene) { _, nextScene in
-            present(nextScene)
+        .onChange(of: appState.currentScene) { _, nextScene in present(nextScene) }
+        .onChange(of: showLocationPicker, initial: true) { _, visible in
+            appState.navigator.setOverlay(.cities, presented: visible)
         }
         .onDisappear {
-            transitionGeneration += 1
+            transitionGeneration &+= 1
             sceneTransitionTask?.cancel()
+            sceneOpacity = 1
             finishTransitionMeasurement()
         }
-        .fullScreenCover(isPresented: $appState.showSettings) {
-            SettingsView()
-                .environmentObject(appState)
+        .fullScreenCover(isPresented: $state.showSettings, onDismiss: {
+            openSettingsAfterLocationPicker = false
+        }) {
+            SettingsView(focusSearchOnOpen: openSettingsAfterLocationPicker)
         }
         .fullScreenCover(isPresented: $showLocationPicker, onDismiss: {
-            guard openSettingsAfterLocationPicker else { return }
-            openSettingsAfterLocationPicker = false
-            appState.showSettings = true
+            if openSettingsAfterLocationPicker {
+                appState.showSettings = true
+            }
         }) {
             LocationPickerView {
                 openSettingsAfterLocationPicker = true
                 showLocationPicker = false
             }
-            .environmentObject(appState)
         }
     }
 
-    private var shouldInterceptExitCommand: Bool {
-        appState.currentScene != .current
-    }
-
-    private func handleExitCommand() {
-        if selectedDailyDayID != nil {
-            selectedDailyDayID = nil
-        } else {
-            appState.select(scene: .current)
-        }
-    }
-
-    private func topNavigation(snapshot: WeatherSnapshot, layoutScale: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 18 * layoutScale) {
-            HStack(spacing: 28 * layoutScale) {
-                Button {
-                    showLocationPicker = true
-                    appState.revealControls()
-                } label: {
-                    HStack(alignment: .center, spacing: 15 * layoutScale) {
-                        Text(snapshot.location.name)
-                            .font(.system(size: RAYNDesign.Typography.locationTitle * layoutScale, weight: .semibold, design: .rounded))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.56)
-                            .layoutPriority(1)
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 27 * layoutScale, weight: .bold))
-                            .opacity(0.62)
-                    }
-                }
-                .buttonStyle(FocusButtonStyle())
-                .foregroundStyle(.white)
-                .accessibilityLabel("Cities & Location")
-                .accessibilityIdentifier("location-switcher")
-
-                Spacer(minLength: 24 * layoutScale)
-
-                Button {
-                    appState.showSettings = true
-                    appState.revealControls()
-                } label: {
-                    Image(systemName: "gearshape.fill")
-                        .font(.system(size: 27 * layoutScale, weight: .semibold))
-                        .frame(width: 52 * layoutScale, height: 52 * layoutScale)
-                }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .focusAdaptiveGlassForeground()
-                .accessibilityLabel("Settings")
-            }
-            .frame(maxWidth: .infinity)
-            // The full header acts as a directional focus guide to the gear.
-            // Otherwise the small top-right target is unreachable from most
-            // tab positions on a 16:9 television layout.
-            .focusSection()
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10 * layoutScale) {
-                    ForEach(appState.visibleScenes) { scene in
-                        Button {
-                            appState.select(scene: scene)
-                        } label: {
-                            Label(navigationTitle(for: scene, snapshot: snapshot), systemImage: scene.symbolName)
-                                .font(.system(size: 21 * layoutScale, weight: .semibold, design: .rounded))
-                                .lineLimit(1)
-                                .fixedSize(horizontal: true, vertical: false)
-                                .padding(.horizontal, 14 * layoutScale)
-                                .padding(.vertical, 9 * layoutScale)
-                        }
-                        .buttonStyle(.glass)
-                        .tint(scene == appState.currentScene ? .cyan : .white)
-                        .focusAdaptiveGlassForeground()
-                        // All scenes except the 10-day list have no primary
-                        // content control. Keep their active tab available as
-                        // tvOS's deterministic recovery target if a scene
-                        // handoff temporarily leaves the focus system empty.
-                        .prefersDefaultFocus(
-                            scene == appState.currentScene && scene != .daily,
-                            in: broadcastFocusScope
-                        )
-                    }
-                }
-                // Native glass buttons expand and cast a wider shadow while
-                // focused. Keep a small horizontal focus gutter at both ends.
-                .padding(.horizontal, 10 * layoutScale)
-                .opacity(appState.controlsVisible ? 1 : 0)
-                .animation(
-                    effectiveReduceMotion ? nil : .easeOut(duration: 0.25),
-                    value: appState.controlsVisible
-                )
-            }
-            // Scroll views clip to their bounds by default, which visibly cut
-            // the native tvOS focus halo above and below the navigation row.
-            .scrollClipDisabled()
-            .defaultScrollAnchor(.center)
-            // Allow only the focus halo overscan; do not let scrolled content
-            // paint across the rest of the header.
-            .clipShape(Rectangle().inset(by: -20 * layoutScale))
-            .focusSection()
-        }
-        .frame(height: 166 * layoutScale)
-    }
-
-    private func navigationTitle(for scene: BroadcastScene, snapshot: WeatherSnapshot) -> String {
-        guard scene == .astronomy, snapshot.marine != nil else { return scene.title }
-        return String(localized: "Sun, Moon & Marine")
-    }
+    private func goHome() { appState.select(scene: appState.navigator.home) }
 
     @ViewBuilder
     private func sceneContent(scene: BroadcastScene, snapshot: WeatherSnapshot) -> some View {
         switch scene {
         case .current:
-            ScrollView(.vertical) {
-                CurrentWeatherScene(snapshot: snapshot) {
-                    appState.select(scene: .airQuality)
-                }
-                .padding(18)
+            CurrentWeatherScene(snapshot: snapshot) { time in
+                initialHour = time
+                appState.select(scene: .hourly)
             }
-            .scrollClipDisabled()
         case .hourly:
-            HourlyForecastScene(snapshot: snapshot)
+            HourlyForecastScene(snapshot: snapshot, initialHour: initialHour)
         case .daily:
-            DailyForecastScene(snapshot: snapshot, selectedDayID: $selectedDailyDayID)
+            DailyForecastScene(snapshot: snapshot)
         case .radar:
-            RadarScene(snapshot: snapshot)
+            RadarScene(snapshot: snapshot, playbackCommand: radarPlaybackCommand)
         case .airQuality:
             AirQualityScene(snapshot: snapshot)
         case .astronomy:
-            ScrollView(.vertical) {
-                AstronomyScene(snapshot: snapshot).padding(18)
-            }
-            .scrollClipDisabled()
+            AstronomyScene(snapshot: snapshot)
         }
     }
 
@@ -283,9 +159,7 @@ struct BroadcastView: View {
         transitionGeneration += 1
         let generation = transitionGeneration
         finishTransitionMeasurement()
-        if nextScene != .daily {
-            selectedDailyDayID = nil
-        }
+        if nextScene != .hourly { initialHour = nil }
 
         guard nextScene != presentedScene else {
             if effectiveReduceMotion {
@@ -341,101 +215,286 @@ struct BroadcastView: View {
             transitionInterval = nil
         }
     }
+}
 
-    private func bottomTicker(snapshot: WeatherSnapshot, layoutScale: CGFloat) -> some View {
-        HStack(spacing: 0) {
-            HStack(spacing: 18 * layoutScale) {
-                if snapshot.isOffline {
-                    Label("Update Failed", systemImage: "wifi.exclamationmark")
-                        .font(.system(size: 24 * layoutScale, weight: .semibold))
-                        .foregroundStyle(.yellow)
+private struct BroadcastLocationButton: View {
+    let name: String
+    let large: Bool
+    let openCities: () -> Void
+
+    var body: some View {
+        Button(action: openCities) {
+            HStack(spacing: large ? 13 : 10) {
+                if large {
+                    Image(systemName: "location.fill").tvType(31).accessibilityHidden(true)
+                }
+                Text(name)
+                    .tvType(large ? 42 : 31, .semibold).singleLine(0.67)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: large ? 19 : 17, weight: .medium))
+                    .frame(width: large ? 22 : 18)
+                    .foregroundStyle(.white.opacity(0.82))
+                    .accessibilityHidden(true)
+            }
+        }
+        .buttonStyle(FocusButtonStyle(radius: large ? 28 : 18))
+        .accessibilityLabel("Cities & Location")
+        .accessibilityValue(Text(name))
+        .accessibilityIdentifier("location-switcher")
+    }
+}
+
+private struct BroadcastHeader: View {
+    let snapshot: WeatherSnapshot
+    let scope: Namespace.ID
+    let openCities: () -> Void
+    @Environment(AppState.self) private var appState
+    @FocusState private var focused: BroadcastScene?
+    @State private var showAlerts = false
+
+    var body: some View {
+        Group {
+            if appState.currentScene == .current {
+                homeBar
+            } else {
+                navigationBar
+            }
+        }
+        .focusSection()
+        .opacity(appState.controlsVisible ? 1 : 0.84)
+        .fullScreenCover(isPresented: $showAlerts) {
+            OfficialAlertsView().pausesRotation(.alerts)
+        }
+        .onChange(of: focused) { _, value in
+            if value != nil { appState.noteFocusInteraction() }
+        }
+    }
+
+    private var homeBar: some View {
+        HStack(spacing: 34) {
+            BroadcastLocationButton(name: snapshot.location.name, large: true, openCities: openCities)
+                .prefersDefaultFocus(true, in: scope)
+            Rule(vertical: true).frame(height: 33)
+            TimelineView(.everyMinute) { timeline in
+                Text(appState.settings.clock(for: snapshot).dateLabel(timeline.date))
+                    .tvType(27).foregroundStyle(.white.opacity(0.9)).singleLine()
+            }
+            Spacer(minLength: 30)
+            if let focused, appState.controlsVisible {
+                Text(focused.title).tvType(24, .medium).singleLine()
+                    .foregroundStyle(.white.opacity(0.85))
+                    .accessibilityHidden(true)
+            }
+            clock.layoutPriority(1)
+            HStack(spacing: 16) {
+                if appState.visibleScenes.contains(.radar) {
+                    shortcut(.radar, symbol: "dot.radiowaves.left.and.right")
+                }
+                if appState.visibleScenes.contains(.astronomy) {
+                    shortcut(.astronomy, symbol: "sun.horizon")
+                }
+                settingsButton
+            }
+            .padding(.horizontal, 17)
+            .padding(.vertical, 9)
+            .background(Capsule().fill(.white.opacity(0.08)))
+            .overlay(Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 1))
+            .layoutPriority(2)
+        }
+    }
+
+    private var clock: some View {
+        TimelineView(.everyMinute) { time in
+            Text(appState.settings.clock(for: snapshot).time(time.date))
+                .tvType(32, .medium).monospacedDigit().singleLine()
+                .accessibilityIdentifier("local-clock")
+        }
+    }
+
+    private var settingsButton: some View {
+        Button { appState.showSettings = true } label: {
+            Image(systemName: "gearshape")
+                .font(.system(size: 31, weight: .medium))
+                .frame(width: 48, height: 52)
+        }
+        .buttonStyle(FocusButtonStyle(radius: 35, inset: -4))
+        .accessibilityLabel("Settings")
+        .accessibilityIdentifier("settings-button")
+    }
+
+    private func shortcut(_ scene: BroadcastScene, symbol: String) -> some View {
+        Button {
+            appState.select(scene: scene)
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 31, weight: .medium))
+                .frame(width: 49, height: 52)
+        }
+        .buttonStyle(FocusButtonStyle(radius: 35, inset: -4))
+        .focused($focused, equals: scene)
+        .accessibilityLabel(Text(scene.title))
+        .accessibilityIdentifier("nav-" + scene.rawValue)
+    }
+
+    private var navigationBar: some View {
+        HStack(spacing: 20) {
+            BroadcastLocationButton(name: snapshot.location.name, large: false, openCities: openCities)
+                .frame(width: 220, alignment: .leading)
+
+            HStack(spacing: 12) {
+                ForEach(appState.visibleScenes) { scene in
+                    let selected = scene == appState.currentScene
+                    Button {
+                        appState.select(scene: scene)
+                    } label: {
+                        Text(scene.title)
+                            .tvType(27, selected ? .semibold : .medium)
+                            .singleLine(0.68)
+                            .padding(.horizontal, 23)
+                            .frame(height: 61)
+                            .foregroundStyle(selected ? Color.raynInk : .white.opacity(focused == scene ? 1 : 0.78))
+                            .background(Capsule().fill(.white.opacity(selected ? 0.96 : 0)))
+                    }
+                    .buttonStyle(FocusButtonStyle(radius: 34, inset: -5))
+                    .focused($focused, equals: scene)
+                    .prefersDefaultFocus((selected && scene != .daily) || (appState.currentScene == .airQuality && scene == appState.navigator.home), in: scope)
+                    .accessibilityIdentifier("nav-" + scene.rawValue)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+                // Hiding the current-conditions tab must not hide its detail destinations.
+                if !appState.visibleScenes.contains(.current) {
+                    Button { appState.select(scene: .airQuality) } label: {
+                        Image(systemName: "aqi.medium").font(.system(size: 28)).frame(width: 56, height: 52)
+                    }
+                    .buttonStyle(FocusButtonStyle(radius: 30, inset: -3))
+                    .accessibilityLabel("Air Quality")
+                    .accessibilityIdentifier("air-summary")
+                    Button { showAlerts = true } label: {
+                        TimelineView(.everyMinute) { time in
+                            let active = !snapshot.activeAlerts(at: time.date).isEmpty
+                            Image(systemName: active ? "exclamationmark.triangle.fill" : "exclamationmark.shield")
+                                .font(.system(size: 28))
+                                .foregroundStyle(active ? Color.raynGold : .white)
+                                .frame(width: 56, height: 52)
+                        }
+                    }
+                    .buttonStyle(FocusButtonStyle(radius: 30, inset: -3))
+                    .accessibilityLabel("Official Alerts")
+                    .accessibilityIdentifier("official-alerts")
+                }
+            }
+            .frame(maxWidth: .infinity)
+
+            HStack(spacing: 22) {
+                clock
+                settingsButton
+            }
+            .frame(width: 220, alignment: .trailing)
+        }
+    }
+}
+
+private struct BroadcastFooter: View {
+    let snapshot: WeatherSnapshot
+    @Environment(AppState.self) private var appState
+
+    var body: some View {
+        let air = appState.currentScene == .airQuality ? snapshot.airQuality : nil
+        HStack(spacing: 25) {
+            if appState.currentScene == .current {
+                Text(verbatim: AppConfiguration.productName).tracking(4).fontWeight(.semibold)
+                    .accessibilityHidden(true)
+            }
+            HStack(spacing: 11) {
+                if appState.locationFailed {
+                    Image(systemName: "location.slash")
+                    Text("Location was unavailable, so the saved location was used.")
                 } else {
-                    LiveIndicator()
+                    Circle().fill(Color.raynMint).frame(width: 10, height: 10)
+                    Text("Live")
                 }
-                Rectangle()
-                    .fill(.white.opacity(0.20))
-                    .frame(width: 1, height: 30 * layoutScale)
-                TickerClock()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(.white.opacity(0.92))
+            DataFreshnessLabel(updatedAt: air?.updatedAt ?? snapshot.updatedAt, fetchedAt: air == nil ? snapshot.fetchedAt : air?.fetchedAt,
+                               clock: appState.settings.clock(for: snapshot))
+            if appState.isPaused && appState.settings.automaticRotation {
+                Label("Paused", systemImage: "pause.fill").foregroundStyle(Color.raynGold)
+                    .accessibilityIdentifier("rotation-paused")
+            }
+            Spacer(minLength: 18)
+            if air != nil || (appState.currentScene == .current && snapshot.airQuality != nil && snapshot.source == "Open-Meteo") {
+                Text(verbatim: "CAMS ENSEMBLE   ·   Open-Meteo   ·   CC BY 4.0")
+            } else {
+                Text(verbatim: snapshot.source == "Open-Meteo" ? "Open-Meteo   ·   CC BY 4.0" : snapshot.source)
+            }
+            Rule(vertical: true).frame(height: 23)
+            Text(verbatim: appState.settings.temperatureUnit == .celsius ? "°C" : "°F")
+        }
+        .tvType(23)
+        .singleLine()
+        .foregroundStyle(.white.opacity(0.82))
+    }
+}
 
-            HStack(spacing: 18 * layoutScale) {
-                if appState.isPaused {
-                    Label("Paused", systemImage: "pause.fill")
-                        .font(.system(size: 19 * layoutScale, weight: .bold, design: .rounded))
-                        .foregroundStyle(.yellow)
-                }
-                DataFreshnessLabel(
-                    updatedAt: snapshot.updatedAt,
-                    fetchedAt: snapshot.fetchedAt,
-                    timezoneIdentifier: snapshot.timezoneIdentifier,
-                    fontSize: 24
-                )
+private struct WeatherPlaceholder: View {
+    let openSearch: () -> Void
+    @Environment(AppState.self) private var appState
+    private var needsCity: Bool { !appState.settings.useCurrentLocation && appState.weather.location == nil }
+    private var unavailable: Bool { appState.dataState == .unavailable }
+
+    var body: some View {
+        VStack(spacing: 26) {
+            RAYNWordmark().padding(.bottom, 29)
+            if needsCity {
+                Text("Where would you like to see the weather?")
+                    .tvType(54, .medium).accessibilityAddTraits(.isHeader)
+                Text("Search for a city, or let RAYN use this Apple TV’s approximate location.")
+                    .tvType(29).foregroundStyle(.white.opacity(0.8))
+            } else {
+                if !unavailable { ProgressView().controlSize(.large) }
+                Text(unavailable ? String(localized: "Live weather is temporarily unavailable") : String(localized: "Loading live weather"))
+                    .tvType(44, .medium)
+                Text(detail).tvType(27).foregroundStyle(.white.opacity(0.78))
             }
-            .frame(maxWidth: .infinity, alignment: .trailing)
+            HStack(spacing: 28) {
+                if needsCity || unavailable {
+                    Button(action: openSearch) {
+                        ActionLabel(title: String(localized: "Search Cities"), symbol: "magnifyingglass")
+                    }
+                    .accessibilityIdentifier("welcome-search")
+                }
+                if needsCity {
+                    Button { appState.chooseCurrentLocation() } label: {
+                        ActionLabel(title: String(localized: "Use Current Location"), symbol: "location")
+                    }
+                    .accessibilityIdentifier("welcome-location")
+                } else if unavailable {
+                    Button { appState.refresh(force: true) } label: {
+                        ActionLabel(title: String(localized: "Try Again"), symbol: "arrow.clockwise")
+                    }
+                    .accessibilityIdentifier("weather-retry")
+                }
+                Button { appState.showSettings = true } label: {
+                    ActionLabel(title: String(localized: "Settings"), symbol: "gearshape")
+                }
+                .accessibilityIdentifier("settings-button")
+            }
+            .padding(.top, 22)
+            .buttonStyle(FocusButtonStyle(radius: 32, inset: 0, filled: true))
         }
-        .padding(.horizontal, 32 * layoutScale)
-        .frame(height: 72 * layoutScale)
-        .background(
-            Capsule()
-                .fill(
-                    LinearGradient(
-                        colors: [Color(hex: 0x07152C).opacity(0.94), Color(hex: 0x102A49).opacity(0.82)],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                )
-        )
-        .overlay {
-            Capsule().stroke(.white.opacity(0.08), lineWidth: 1)
-        }
-        .padding(.top, 20 * layoutScale)
+        .frame(maxWidth: 1440)
+        .multilineTextAlignment(.center)
     }
 
-    private func liveDataPlaceholder(layoutScale: CGFloat) -> some View {
-        VStack(spacing: 24 * layoutScale) {
-            Image(systemName: appState.dataState == .unavailable ? "wifi.exclamationmark" : "cloud.sun.fill")
-                .font(.system(size: 72 * layoutScale, weight: .medium))
-                .foregroundStyle(.white.opacity(0.88))
-                .symbolEffect(.pulse, options: .repeating, isActive: appState.dataState == .loading)
-            Text(
-                appState.dataState == .unavailable
-                    ? String(localized: "Live weather is temporarily unavailable")
-                    : String(localized: "Loading live weather")
-            )
-                .font(.system(size: 34 * layoutScale, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white)
-            Text(placeholderDetail)
-                .font(.system(size: 21 * layoutScale, weight: .medium, design: .rounded))
-                .foregroundStyle(.white.opacity(0.62))
-            if appState.dataState == .unavailable {
-                Button("Try Again") {
-                    appState.refresh(force: true)
-                }
-                .buttonStyle(.glass)
-                .tint(.cyan)
-                .focusAdaptiveGlassForeground()
-            }
-        }
-    }
-
-    private var placeholderDetail: String {
+    private var detail: String {
         switch appState.dataState {
-        case .locating:
-            return String(localized: "Reading the Apple TV's current location")
-        case .loading:
-            return appState.selectedLocation.id == SavedLocation.currentPlaceholder.id
-                ? String(localized: "Preparing weather services")
-                : String(localized: "Loading live weather for \(appState.selectedLocation.name)")
+        case .locating: return String(localized: "Reading the Apple TV's current location")
+        case .loading: return String(localized: "Loading live weather for \(appState.selectedLocation.name)")
         case .unavailable:
-            if appState.failedSources.contains(AppFailureSource.locationSearch) {
-                return String(localized: "Search for and select a location in Settings.")
-            }
-            return appState.failedSources.contains(AppFailureSource.currentLocation)
-                ? String(localized: "Location was unavailable, so the saved location was used.")
+            return appState.weather.location == nil
+                ? String(localized: "Search for and select a location in Settings.")
                 : String(localized: "Check the Apple TV's network connection.")
-        case .waiting, .live, .stale:
-            return String(localized: "Preparing…")
+        case .waiting, .live: return String(localized: "Preparing…")
         }
     }
 }

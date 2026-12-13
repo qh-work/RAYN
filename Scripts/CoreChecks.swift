@@ -76,43 +76,28 @@ struct CoreChecks {
             _ = try NOAARadarProvider.advertisedTimes("2026-08-30T10:00:00Z/2026-08-30T12:00:00Z/PT0M", at: now)
             throw Failed(message: "zero duration accepted")
         } catch is WeatherProviderError { count += 1; print("PASS invalid WMS interval rejected") }
-        let lunarJSON = Data(#"{"timezone":"America/New_York","current":{"time":"2026-08-30T08:00","temperature_2m":20},"daily":{"time":["2026-08-30"],"sunrise":[null],"sunset":[null],"moonrise":[null],"moonset":["2026-08-30T10:00"]}}"#.utf8)
-        let payload = try JSONDecoder().decode(OpenMeteoForecastPayload.self, from: lunarJSON)
-        let fixture = OpenMeteoForecastProvider().makeSnapshot(from: payload, location: location)
+        var wire = ForecastFixture(zone: location.timezoneIdentifier, epoch: Int(now.timeIntervalSince1970))
+        wire.daily["moonrise"] = [NSNull()]
+        wire.daily["moonset"] = [Int(now.timeIntervalSince1970) + 7200]
+        let provider = OpenMeteoForecastProvider(httpClient: StaticClient(data: try wire.data()), now: { now })
+        let fixture = try await provider.fetchForecast(for: location)
         try expect(fixture.current.moonrise == nil && fixture.current.moonset != nil, "null moon event does not erase valid event")
         let restored = try JSONDecoder().decode(WeatherSnapshot.self, from: JSONEncoder().encode(fixture))
         try expect(restored == fixture, "snapshot compatibility round trip")
-        let malformed = OpenMeteoForecastProvider(httpClient: StaticClient(data: lunarJSON))
-        do {
-            _ = try await malformed.fetchForecast(for: location)
-            throw Failed(message: "incomplete live response accepted")
-        } catch is WeatherProviderError { count += 1; print("PASS incomplete production forecast rejected") }
-        let coordinator = RefreshCoordinator(forecastProvider: FailingForecast(),
-                                            airQualityProvider: FailingAir(), radarProvider: FailingRadar(),
-                                            marineProvider: FailingMarine())
-        let failedRefresh = await coordinator.refresh(location: location, fallback: fixture, sources: [.forecast])
-        try expect(failedRefresh.snapshot == nil, "same-city forecast failure does not republish stale values")
-        var other = location
-        other.id = UUID()
-        other.latitude = 34
-        let switched = await coordinator.refresh(location: other, fallback: fixture, sources: [.forecast])
-        try expect(switched.forecastAttempted && switched.snapshot == nil, "city switch resets throttling and rejects old values")
-        let startup = await coordinator.refresh(location: other, force: true, sources: [.forecast])
-        try expect(startup.snapshot == nil, "failed startup has no fallback weather")
-        let merger = RefreshCoordinator(forecastProvider: FixtureForecast(snapshot: fixture), airQualityProvider: FailingAir(),
-                                        radarProvider: FailingRadar(), marineProvider: FailingMarine())
-        var previous = fixture
-        previous.radar = radar
-        let merged = await merger.refresh(location: location, fallback: previous, force: true, sources: [.forecast])
-        try expect(merged.snapshot?.radar == radar, "forecast-only refresh preserves supplementary data")
-        previous.alerts = alerts.alerts
-        var allClear = fixture
-        allClear.alertAvailability = .available
-        let clearer = RefreshCoordinator(forecastProvider: FixtureForecast(snapshot: allClear),
-                                         airQualityProvider: FailingAir(), radarProvider: FailingRadar(),
-                                         marineProvider: FailingMarine())
-        let cleared = await clearer.refresh(location: location, fallback: previous, force: true, sources: [.forecast])
-        try expect(cleared.snapshot?.alerts.isEmpty == true, "explicit official all-clear removes previous alerts")
+        try expect(ObservationWindow.includes(now.addingTimeInterval(-3_599), received: now),
+                   "hourly source data remains valid through its publication hour")
+        try expect(!ObservationWindow.includes(now.addingTimeInterval(-7_201), received: now),
+                   "stale measurement cannot become live after a successful transport")
+        try expect(!ObservationWindow.includes(now.addingTimeInterval(301), received: now),
+                   "implausible future measurement rejected")
+        try await checkProjection(wire: wire, location: location, now: now)
+        try await checkSessions(fixture: fixture, alerts: alerts, radar: radar, now: now)
+        try checkNavigationAndPresentation(fixture: fixture, radar: radar, now: now)
+        try await checkAirQuality()
+        try await checkRadarProviders(at: now)
+        try await checkLifecycle(fixture: fixture, now: now)
+        try checkLunarEphemeris()
+        try checkSkyEffects()
         try await checkTilePipeline(at: now)
         print("Completed \(count) deterministic core checks.")
     }
@@ -195,23 +180,7 @@ private actor TileTransport {
                 HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
     }
 }
-private struct StaticClient: HTTPClient {
+struct StaticClient: HTTPClient {
     let data: Data
     func data(for request: URLRequest) async throws -> Data { data }
-}
-private struct FailingForecast: ForecastProvider {
-    func fetchForecast(for location: SavedLocation) async throws -> WeatherSnapshot { throw WeatherProviderError.invalidResponse }
-}
-private struct FixtureForecast: ForecastProvider {
-    let snapshot: WeatherSnapshot
-    func fetchForecast(for location: SavedLocation) async throws -> WeatherSnapshot { snapshot }
-}
-private struct FailingAir: AirQualityProvider {
-    func fetchAirQuality(for location: SavedLocation) async throws -> AirQualitySnapshot { throw WeatherProviderError.invalidResponse }
-}
-private struct FailingRadar: RadarProvider {
-    func fetchRadar(for location: SavedLocation) async throws -> RadarSnapshot { throw WeatherProviderError.invalidResponse }
-}
-private struct FailingMarine: MarineWeatherProvider {
-    func fetchMarineWeather(for location: SavedLocation) async throws -> MarineSnapshot? { throw WeatherProviderError.invalidResponse }
 }

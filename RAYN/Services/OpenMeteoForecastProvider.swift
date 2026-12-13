@@ -5,9 +5,11 @@ import FoundationNetworking
 
 struct OpenMeteoForecastProvider: ForecastProvider {
   private let httpClient: HTTPClient
+  private let now: @Sendable () -> Date
 
-  init(httpClient: HTTPClient = URLSessionHTTPClient()) {
+  init(httpClient: HTTPClient = URLSessionHTTPClient(), now: @escaping @Sendable () -> Date = { Date() }) {
     self.httpClient = httpClient
+    self.now = now
   }
   let dataAttributions: [DataAttribution] = [.openMeteo]
 
@@ -17,21 +19,22 @@ struct OpenMeteoForecastProvider: ForecastProvider {
       URLQueryItem(name: "latitude", value: String(location.latitude)),
       URLQueryItem(name: "longitude", value: String(location.longitude)),
       URLQueryItem(name: "timezone", value: "auto"),
+      URLQueryItem(name: "timeformat", value: "unixtime"),
       URLQueryItem(name: "forecast_days", value: "10"),
       URLQueryItem(
         name: "current",
         value:
-          "temperature_2m,relative_humidity_2m,apparent_temperature,dew_point_2m,is_day,precipitation,rain,snowfall,weather_code,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,pressure_msl,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,uv_index"
+          "temperature_2m,relative_humidity_2m,apparent_temperature,dew_point_2m,is_day,precipitation,rain,snowfall,weather_code,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,uv_index"
       ),
       URLQueryItem(
         name: "hourly",
         value:
-          "temperature_2m,apparent_temperature,precipitation_probability,precipitation,rain,snowfall,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,uv_index,is_day"
+          "temperature_2m,apparent_temperature,precipitation_probability,precipitation,snowfall,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,uv_index,is_day"
       ),
       URLQueryItem(
         name: "daily",
         value:
-          "temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,sunrise,sunset,moonrise,moonset,moon_phase,uv_index_max,daylight_duration"
+          "temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,sunrise,sunset,moonrise,moonset,uv_index_max,daylight_duration"
       ),
     ]
     guard let url = components?.url else { throw WeatherProviderError.invalidURL }
@@ -45,204 +48,150 @@ struct OpenMeteoForecastProvider: ForecastProvider {
     let data = try await httpClient.data(for: request)
 
     let payload = try JSONDecoder().decode(OpenMeteoForecastPayload.self, from: data)
-    try validateLivePayload(payload)
-    return makeSnapshot(from: payload, location: location)
+    return try makeSnapshot(from: payload, location: location, fetchedAt: now())
   }
 
-  /// The production request promises a current observation and ten daily
-  /// points. If either contract is broken, fail visibly instead of filling a
-  /// card with plausible-looking defaults. `makeSnapshot` remains tolerant so
-  /// unit tests can exercise partial JSON conversion in isolation.
-  private func validateLivePayload(_ payload: OpenMeteoForecastPayload) throws {
-    guard let current = payload.current,
-      let time = current.time, !time.isEmpty,
-      current.temperature != nil,
-      current.relativeHumidity != nil,
-      current.apparentTemperature != nil,
-      current.dewPoint != nil,
-      current.isDay != nil,
-      current.precipitation != nil,
-      current.weatherCode != nil,
-      current.cloudCover != nil,
-      current.pressure != nil,
-      current.windSpeed != nil,
-      current.windDirection != nil,
-      current.windGust != nil,
-      current.visibility != nil,
-      current.uvIndex != nil,
-      let daily = payload.daily,
-      let dates = daily.time, dates.count >= 10,
-      let highs = daily.temperatureMax, highs.count >= 10,
-      let lows = daily.temperatureMin, lows.count >= 10,
-      let codes = daily.weatherCode, codes.count >= 10,
-      let probabilities = daily.precipitationProbabilityMax, probabilities.count >= 10,
-      let precipitation = daily.precipitationSum, precipitation.count >= 10,
-      let wind = daily.windSpeedMax, wind.count >= 10,
-      let gust = daily.windGustMax, gust.count >= 10,
-      let hourly = payload.hourly, let hours = hourly.time, !hours.isEmpty,
-      let temperatures = hourly.temperature, temperatures.count == hours.count,
-      let apparent = hourly.apparentTemperature, apparent.count == hours.count,
-      let hourlyRainChance = hourly.precipitationProbability, hourlyRainChance.count == hours.count,
-      let hourlyRain = hourly.precipitation, hourlyRain.count == hours.count,
-      let hourlySnow = hourly.snowfall, hourlySnow.count == hours.count,
-      let hourlyWind = hourly.windSpeed, hourlyWind.count == hours.count,
-      let hourlyDirection = hourly.windDirection, hourlyDirection.count == hours.count,
-      let hourlyCode = hourly.weatherCode, hourlyCode.count == hours.count,
-      let hourlyDay = hourly.isDay, hourlyDay.count == hours.count
-    else {
+  /// Validate and project in one pass. Provider epochs are absolute instants.
+  /// In particular, the two occurrences of 01:00 at the end of daylight
+  /// saving time remain different forecast points and different focus IDs.
+  func makeSnapshot(from payload: OpenMeteoForecastPayload, location: SavedLocation,
+                    fetchedAt: Date = Date()) throws -> WeatherSnapshot {
+    guard let zoneID = payload.timezone, let zone = TimeZone(identifier: zoneID),
+          let current = payload.current, let timestamp = current.time, timestamp > 0,
+          let hours = payload.hourly, let days = payload.daily else {
       throw WeatherProviderError.invalidResponse
     }
-    guard let timezoneName = payload.timezone, let timezone = TimeZone(identifier: timezoneName),
-          let currentDate = WeatherDateParser.date(from: time, timezone: timezone),
-          dates.allSatisfy({ WeatherDateParser.date(from: $0, timezone: timezone) != nil }),
-          hours.allSatisfy({ WeatherDateParser.date(from: $0, timezone: timezone) != nil }),
-          hours.compactMap({ WeatherDateParser.date(from: $0, timezone: timezone) })
-            .filter({ $0 >= currentDate.addingTimeInterval(-3600) }).count >= 24 else {
+    let observed = Date(timeIntervalSince1970: timestamp)
+    let hourly = try hours.upcoming(from: observed)
+    let daily = try days.upcoming(from: observed, zone: zone)
+    guard let first = daily.first, let currentHour = hourly.first else {
       throw WeatherProviderError.invalidResponse
     }
-  }
-
-  func makeSnapshot(from payload: OpenMeteoForecastPayload, location: SavedLocation)
-    -> WeatherSnapshot
-  {
-    let timezone = TimeZone(identifier: payload.timezone ?? location.timezoneIdentifier) ?? .current
-    let now = Date()
-    let currentPayload = payload.current
-    let dailyPayload = payload.daily
-    let currentTime = WeatherDateParser.date(from: currentPayload?.time, timezone: timezone) ?? now
-    let currentCode = currentPayload?.weatherCode ?? 2
-    let high = dailyPayload?.temperatureMax?.first ?? (currentPayload?.temperature ?? 20) + 3
-    let low = dailyPayload?.temperatureMin?.first ?? (currentPayload?.temperature ?? 20) - 4
-    let sunrise = dailyPayload?.sunrise?.first.flatMap {
-      WeatherDateParser.date(from: $0, timezone: timezone)
-    }
-    let sunset = dailyPayload?.sunset?.first.flatMap {
-      WeatherDateParser.date(from: $0, timezone: timezone)
-    }
-    var current = CurrentConditions(
-      temperature: currentPayload?.temperature ?? 0,
-      feelsLike: currentPayload?.apparentTemperature ?? currentPayload?.temperature ?? 0,
-      high: high,
-      low: low,
-      relativeHumidity: currentPayload?.relativeHumidity ?? 0,
-      dewPoint: currentPayload?.dewPoint ?? 0,
-      pressure: currentPayload?.pressure ?? 0,
-      visibility: (currentPayload?.visibility ?? 100_000) / 1000,
-      cloudCover: currentPayload?.cloudCover ?? 0,
-      windSpeed: currentPayload?.windSpeed ?? 0,
-      windDirection: currentPayload?.windDirection ?? 0,
-      windGust: currentPayload?.windGust ?? 0,
-      uvIndex: currentPayload?.uvIndex ?? 0,
-      precipitationProbability: 0,
-      precipitation: currentPayload?.precipitation ?? 0,
-      weatherCode: currentCode,
-      isDay: (currentPayload?.isDay ?? 1) == 1,
-      sunrise: sunrise,
-      sunset: sunset,
-      rain: currentPayload?.rain,
-      snowfall: currentPayload?.snowfall,
-      cloudCoverLow: currentPayload?.cloudCoverLow,
-      cloudCoverMid: currentPayload?.cloudCoverMid,
-      cloudCoverHigh: currentPayload?.cloudCoverHigh,
-      daylightDuration: dailyPayload?.daylightDuration?.first ?? nil,
-      moonrise: dailyPayload?.moonrise?.first.flatMap {
-        WeatherDateParser.date(from: $0, timezone: timezone)
-      },
-      moonset: dailyPayload?.moonset?.first.flatMap {
-        WeatherDateParser.date(from: $0, timezone: timezone)
-      }
-    )
-
-    let hourlyTimes = payload.hourly?.time ?? []
-    let upcomingIndices = hourlyTimes.indices.filter {
-      guard let date = WeatherDateParser.date(from: hourlyTimes[$0], timezone: timezone) else { return false }
-      return date >= currentTime.addingTimeInterval(-3600)
-    }
-    var hourly = upcomingIndices.prefix(48).map { index in
-      let time =
-        WeatherDateParser.date(from: hourlyTimes[index], timezone: timezone)
-        ?? currentTime.addingTimeInterval(Double(index) * 3600)
-      let code = payload.hourly?.weatherCode?[safe: index] ?? currentCode
-      return HourlyForecastPoint(
-        time: time,
-        temperature: payload.hourly?.temperature?[safe: index] ?? current.temperature,
-        apparentTemperature: payload.hourly?.apparentTemperature?[safe: index] ?? current.feelsLike,
-        precipitationProbability: payload.hourly?.precipitationProbability?[safe: index] ?? 0,
-        precipitation: payload.hourly?.precipitation?[safe: index] ?? 0,
-        snowfall: payload.hourly?.snowfall?[safe: index] ?? 0,
-        windSpeed: payload.hourly?.windSpeed?[safe: index] ?? current.windSpeed,
-        windDirection: payload.hourly?.windDirection?[safe: index] ?? current.windDirection,
-        weatherCode: code,
-        isDay: (payload.hourly?.isDay?[safe: index] ?? 1) == 1,
-        windGust: payload.hourly?.windGust?[safe: index],
-        visibility: payload.hourly?.visibility?[safe: index].map { $0 / 1000 },
-        uvIndex: payload.hourly?.uvIndex?[safe: index]
-      )
-    }
-    if hourly.isEmpty {
-      hourly = [
-        HourlyForecastPoint(
-          time: currentTime, temperature: current.temperature,
-          apparentTemperature: current.feelsLike, precipitationProbability: 0,
-          precipitation: current.precipitation, snowfall: 0, windSpeed: current.windSpeed,
-          windDirection: current.windDirection, weatherCode: currentCode, isDay: current.isDay,
-          windGust: current.windGust, visibility: current.visibility, uvIndex: current.uvIndex)
-      ]
-    }
-    if let nearest = hourly.min(by: {
-      abs($0.time.timeIntervalSince(currentTime)) < abs($1.time.timeIntervalSince(currentTime))
-    }) {
-      current.precipitationProbability = nearest.precipitationProbability
-    }
-
-    let dailyTimes = dailyPayload?.time ?? []
-    let daily = dailyTimes.indices.prefix(10).map { index in
-      DailyForecastPoint(
-        date: WeatherDateParser.date(from: dailyTimes[index], timezone: timezone)
-          ?? currentTime.addingTimeInterval(Double(index) * 86400),
-        high: dailyPayload?.temperatureMax?[safe: index] ?? high,
-        low: dailyPayload?.temperatureMin?[safe: index] ?? low,
-        weatherCode: dailyPayload?.weatherCode?[safe: index] ?? currentCode,
-        precipitationProbability: dailyPayload?.precipitationProbabilityMax?[safe: index] ?? 0,
-        precipitation: dailyPayload?.precipitationSum?[safe: index] ?? 0,
-        windSpeed: dailyPayload?.windSpeedMax?[safe: index] ?? current.windSpeed,
-        windGust: dailyPayload?.windGustMax?[safe: index] ?? current.windGust,
-        sunrise: dailyPayload?.sunrise?[safe: index].flatMap {
-          WeatherDateParser.date(from: $0, timezone: timezone)
-        },
-        sunset: dailyPayload?.sunset?[safe: index].flatMap {
-          WeatherDateParser.date(from: $0, timezone: timezone)
-        },
-        uvIndex: dailyPayload?.uvIndexMax?[safe: index] ?? nil,
-        daylightDuration: dailyPayload?.daylightDuration?[safe: index] ?? nil
-      )
-    }
-
+    let conditions = try current.conditions(today: first, probability: currentHour.precipitationProbability)
+    var place = location
+    place.timezoneIdentifier = zoneID
     var snapshot = WeatherSnapshot(
-      location: location,
-      timezoneIdentifier: payload.timezone ?? location.timezoneIdentifier,
-      current: current,
-      hourly: hourly,
-      daily: daily,
-      airQuality: nil,
-      radar: .unavailable,
-      marine: nil,
-      alerts: [],
-      summary: .empty,
-      updatedAt: currentTime,
-      fetchedAt: now,
-      source: "Open-Meteo",
-      isOffline: false,
-      theme: WeatherTheme.from(
-        weatherCode: currentCode,
-        isDay: current.isDay,
-        precipitation: current.precipitation,
-        windSpeed: current.windSpeed,
-        visibility: current.visibility
-      )
+      location: place, timezoneIdentifier: zoneID, current: conditions, hourly: hourly, daily: daily,
+      airQuality: nil, radar: .unavailable, marine: nil, alerts: [], sourceAttributions: dataAttributions,
+      summary: .empty, updatedAt: observed, fetchedAt: fetchedAt, source: "Open-Meteo", isOffline: false,
+      theme: WeatherTheme.from(weatherCode: conditions.weatherCode, isDay: conditions.isDay,
+                               precipitation: conditions.precipitation, windSpeed: conditions.windSpeed,
+                               visibility: conditions.visibility)
     )
-    snapshot.summary = WeatherSummaryBuilder.make(from: snapshot)
+    snapshot.summary = WeatherSummaryBuilder.make(from: snapshot, at: fetchedAt)
     return snapshot
+  }
+}
+
+// A polar-night response may have no current UV observation even when the
+// hourly forecast contains a real zero. Keep the two readings independent.
+private func validatedUVIndex(_ value: Double?) throws -> Double? {
+  guard let value else { return nil }
+  guard value.isFinite, value >= 0 else { throw WeatherProviderError.invalidResponse }
+  return value
+}
+
+private extension OpenMeteoForecastPayload.CurrentPayload {
+  func conditions(today: DailyForecastPoint, probability: Double) throws -> CurrentConditions {
+    guard let temperature, let apparentTemperature, let dewPoint,
+          let relativeHumidity, (0...100).contains(relativeHumidity),
+          let pressure, pressure > 0, let visibility, visibility >= 0,
+          let cloudCover, (0...100).contains(cloudCover),
+          let windSpeed, windSpeed >= 0, let windDirection, (0...360).contains(windDirection),
+          let windGust, windGust >= 0,
+          let precipitation, precipitation >= 0, let weatherCode, let isDay, isDay == 0 || isDay == 1 else {
+      throw WeatherProviderError.invalidResponse
+    }
+    return CurrentConditions(
+      temperature: temperature, feelsLike: apparentTemperature, high: today.high, low: today.low,
+      relativeHumidity: relativeHumidity, dewPoint: dewPoint, pressure: pressure, visibility: visibility / 1000,
+      cloudCover: cloudCover, windSpeed: windSpeed, windDirection: windDirection, windGust: windGust,
+      uvIndex: try validatedUVIndex(uvIndex), precipitationProbability: probability, precipitation: precipitation,
+      weatherCode: weatherCode, isDay: isDay == 1, sunrise: today.sunrise, sunset: today.sunset,
+      rain: rain, snowfall: snowfall, cloudCoverLow: cloudCoverLow, cloudCoverMid: cloudCoverMid,
+      cloudCoverHigh: cloudCoverHigh, daylightDuration: today.daylightDuration,
+      moonrise: today.moonrise, moonset: today.moonset
+    )
+  }
+}
+
+private extension OpenMeteoForecastPayload.HourlyPayload {
+  func upcoming(from date: Date) throws -> [HourlyForecastPoint] {
+    guard let time, let temperature, let apparentTemperature, let precipitationProbability,
+          let precipitation, let snowfall, let windSpeed, let windDirection, let weatherCode, let isDay,
+          [temperature.count, apparentTemperature.count, precipitationProbability.count, precipitation.count,
+           snowfall.count, windSpeed.count, windDirection.count, weatherCode.count, isDay.count]
+            .allSatisfy({ $0 == time.count }),
+          let start = time.firstIndex(where: { $0 > date.timeIntervalSince1970 - 3600 }),
+          time[start] <= date.timeIntervalSince1970, time.count - start >= 24 else {
+      throw WeatherProviderError.invalidResponse
+    }
+    var result: [HourlyForecastPoint] = []
+    result.reserveCapacity(48)
+    for index in start..<min(start + 48, time.count) {
+      guard index == start || time[index] - time[index - 1] == 3600,
+            (0...100).contains(precipitationProbability[index]),
+            precipitation[index] >= 0, snowfall[index] >= 0, windSpeed[index] >= 0,
+            (0...360).contains(windDirection[index]), isDay[index] == 0 || isDay[index] == 1 else {
+        throw WeatherProviderError.invalidResponse
+      }
+      let visibilityMeters: Double? = visibility?[safe: index] ?? nil
+      result.append(HourlyForecastPoint(
+        time: Date(timeIntervalSince1970: time[index]), temperature: temperature[index],
+        apparentTemperature: apparentTemperature[index], precipitationProbability: precipitationProbability[index],
+        precipitation: precipitation[index], snowfall: snowfall[index], windSpeed: windSpeed[index],
+        windDirection: windDirection[index], weatherCode: weatherCode[index], isDay: isDay[index] == 1,
+        windGust: windGust?[safe: index] ?? nil, visibility: visibilityMeters.map { $0 / 1000 },
+        uvIndex: try validatedUVIndex(uvIndex?[safe: index] ?? nil)
+      ))
+    }
+    return result
+  }
+}
+
+private extension OpenMeteoForecastPayload.DailyPayload {
+  func upcoming(from observed: Date, zone: TimeZone) throws -> [DailyForecastPoint] {
+    guard let time, let temperatureMax, let temperatureMin, let weatherCode, let precipitationProbabilityMax,
+          let precipitationSum, let windSpeedMax, let windGustMax,
+          [time.count, temperatureMax.count, temperatureMin.count, weatherCode.count, precipitationProbabilityMax.count,
+           precipitationSum.count, windSpeedMax.count, windGustMax.count].allSatisfy({ $0 >= 10 }) else {
+      throw WeatherProviderError.invalidResponse
+    }
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = zone
+    let midnight = calendar.startOfDay(for: observed)
+    func event(_ values: [TimeInterval?]?, at index: Int) -> Date? {
+      guard let seconds = values?[safe: index] ?? nil, seconds > 0 else { return nil }
+      return Date(timeIntervalSince1970: seconds)
+    }
+    var result: [DailyForecastPoint] = []
+    for index in 0..<10 {
+      // Some Open-Meteo grids align day epochs to the *current* UTC offset
+      // across DST. Match the local calendar day via its middle, then use
+      // local midnight as its stable identity. Never invent a missing day.
+      let middle = Date(timeIntervalSince1970: time[index] + 43_200)
+      guard let date = calendar.date(byAdding: .day, value: index, to: midnight),
+            calendar.isDate(date, inSameDayAs: middle), temperatureMax[index] >= temperatureMin[index],
+            (0...100).contains(precipitationProbabilityMax[index]), precipitationSum[index] >= 0,
+            windSpeedMax[index] >= 0, windGustMax[index] >= 0 else {
+        throw WeatherProviderError.invalidResponse
+      }
+      let duration = daylightDuration?[safe: index] ?? nil
+      if let duration, !(0...86_400).contains(duration) { throw WeatherProviderError.invalidResponse }
+      // Open-Meteo uses midnight at one or both ends of a polar day as
+      // placeholders. Preserve the measured duration and real lunar events.
+      let noSolarEvents = duration == 0 || duration == 86_400
+      result.append(DailyForecastPoint(
+        date: date, high: temperatureMax[index], low: temperatureMin[index], weatherCode: weatherCode[index],
+        precipitationProbability: precipitationProbabilityMax[index], precipitation: precipitationSum[index],
+        windSpeed: windSpeedMax[index], windGust: windGustMax[index],
+        sunrise: noSolarEvents ? nil : event(sunrise, at: index),
+        sunset: noSolarEvents ? nil : event(sunset, at: index),
+        uvIndex: try validatedUVIndex(uvIndexMax?[safe: index] ?? nil), daylightDuration: duration,
+        moonrise: event(moonrise, at: index), moonset: event(moonset, at: index)
+      ))
+    }
+    return result
   }
 }
 
@@ -253,7 +202,7 @@ struct OpenMeteoForecastPayload: Decodable {
   var daily: DailyPayload?
 
   struct CurrentPayload: Decodable {
-    var time: String?
+    var time: TimeInterval?
     var temperature: Double?
     var relativeHumidity: Double?
     var apparentTemperature: Double?
@@ -299,7 +248,7 @@ struct OpenMeteoForecastPayload: Decodable {
   }
 
   struct HourlyPayload: Decodable {
-    var time: [String]?
+    var time: [TimeInterval]?
     var temperature: [Double]?
     var apparentTemperature: [Double]?
     var precipitationProbability: [Double]?
@@ -308,9 +257,9 @@ struct OpenMeteoForecastPayload: Decodable {
     var weatherCode: [Int]?
     var windSpeed: [Double]?
     var windDirection: [Double]?
-    var windGust: [Double]?
-    var visibility: [Double]?
-    var uvIndex: [Double]?
+    var windGust: [Double?]?
+    var visibility: [Double?]?
+    var uvIndex: [Double?]?
     var isDay: [Int]?
 
     enum CodingKeys: String, CodingKey {
@@ -331,7 +280,7 @@ struct OpenMeteoForecastPayload: Decodable {
   }
 
   struct DailyPayload: Decodable {
-    var time: [String]?
+    var time: [TimeInterval]?
     var temperatureMax: [Double]?
     var temperatureMin: [Double]?
     var weatherCode: [Int]?
@@ -339,14 +288,13 @@ struct OpenMeteoForecastPayload: Decodable {
     var precipitationSum: [Double]?
     var windSpeedMax: [Double]?
     var windGustMax: [Double]?
-    var sunrise: [String?]?
-    var sunset: [String?]?
-    var moonrise: [String?]?
-    var moonset: [String?]?
+    var sunrise: [TimeInterval?]?
+    var sunset: [TimeInterval?]?
+    var moonrise: [TimeInterval?]?
+    var moonset: [TimeInterval?]?
     // Polar regions and lunar edge cases legitimately return null entries.
     // Decode points independently so one absent event cannot discard the
     // complete live forecast response.
-    var moonPhase: [Double?]?
     var uvIndexMax: [Double?]?
     var daylightDuration: [Double?]?
 
@@ -363,7 +311,6 @@ struct OpenMeteoForecastPayload: Decodable {
       case sunset
       case moonrise
       case moonset
-      case moonPhase = "moon_phase"
       case uvIndexMax = "uv_index_max"
       case daylightDuration = "daylight_duration"
     }

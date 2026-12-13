@@ -1,6 +1,2964 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "The chance of precipitation reaches %@ in the next 24 hours." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The chance of precipitation reaches %@ in the next 24 hours."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le risque de précipitations atteint %@ dans les prochaines 24 heures."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In den nächsten 24 Stunden steigt das Niederschlagsrisiko auf bis zu %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La probabilidad de precipitación alcanza el %@ en las próximas 24 horas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La probabilità di precipitazioni raggiunge il %@ nelle prossime 24 ore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今後24時間の降水確率は最大%@です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "향후 24시간 동안 강수 확률은 최대 %@입니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未来 24 小时降水概率最高为 %@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未來 24 小時降水機率最高為 %@。"
+          }
+        }
+      }
+    },
+    "Expected Precipitation" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expected Precipitation"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Précipitations prévues"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erwarteter Niederschlag"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precipitación prevista"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precipitazioni previste"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "予想降水量"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "예상 강수량"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预计降水量"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預計降水量"
+          }
+        }
+      }
+    },
+    "Precipitation Chance" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precipitation Chance"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risque de précipitations"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niederschlagsrisiko"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prob. de precipitación"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prob. di precipitazioni"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "降水確率"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "강수 확률"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "降水概率"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "降水機率"
+          }
+        }
+      }
+    },
+    "Snow likely for the next 6 hours." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snow likely for the next 6 hours."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neige probable dans les 6 prochaines heures."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In den nächsten 6 Stunden ist Schnee wahrscheinlich."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se prevé nieve en las próximas 6 horas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probabile neve nelle prossime 6 ore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今後6時間は雪が降る見込みです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앞으로 6시간 동안 눈이 내릴 것으로 예상됩니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预计未来 6 小时仍有雪。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預計未來 6 小時仍有雪。"
+          }
+        }
+      }
+    },
+    "Drizzle likely for the next 6 hours." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drizzle likely for the next 6 hours."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bruine probable dans les 6 prochaines heures."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In den nächsten 6 Stunden ist Nieselregen wahrscheinlich."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se prevé llovizna en las próximas 6 horas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probabile pioviggine nelle prossime 6 ore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今後6時間は霧雨が降る見込みです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앞으로 6시간 동안 이슬비가 내릴 것으로 예상됩니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预计未来 6 小时仍有毛毛雨。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預計未來 6 小時仍有毛毛雨。"
+          }
+        }
+      }
+    },
+    "Tomorrow" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tomorrow"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demain"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Morgen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mañana"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Domani"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明日"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내일"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明天"
+          }
+        }
+      }
+    },
+    "RAYN has no accounts, ads or tracking. Send privacy questions to QHWORK on GitHub. Issues are public. Do not post personal details." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RAYN has no accounts, ads or tracking. Send privacy questions to QHWORK on GitHub. Issues are public. Do not post personal details."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RAYN ne propose ni comptes, ni publicité, ni suivi. Pour toute question sur la confidentialité, contactez QHWORK sur GitHub. Les demandes sont publiques. N’y publiez aucune donnée personnelle."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RAYN hat keine Konten und verwendet weder Werbung noch Tracking. Wende dich bei Datenschutzfragen auf GitHub an QHWORK. Beiträge sind öffentlich. Teile dort keine persönlichen Daten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RAYN no tiene cuentas, publicidad ni seguimiento. Para consultas de privacidad, contacta con QHWORK en GitHub. Las consultas son públicas. No publiques datos personales."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RAYN non prevede account, pubblicità o tracciamento. Per domande sulla privacy, contatta QHWORK su GitHub. Le richieste sono pubbliche. Non pubblicare dati personali."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RAYNにはアカウント、広告、トラッキングはありません。プライバシーに関するご質問はGitHubでQHWORKにお寄せください。投稿は公開されます。個人情報は記載しないでください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RAYN은 계정, 광고 또는 추적 기능을 사용하지 않습니다. 개인정보 관련 문의는 GitHub에서 QHWORK에 보내세요. 게시물은 공개되므로 개인정보를 올리지 마세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RAYN 无需账号，没有广告或跟踪。如有隐私问题，可在 GitHub 上联系 QHWORK。问题区对外公开，请勿发布个人信息。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RAYN 無須帳號，沒有廣告或追蹤。如有隱私問題，可在 GitHub 聯絡 QHWORK。討論區公開，請勿張貼個人資訊。"
+          }
+        }
+      }
+    },
+    "Contact" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contact"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contact"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontakt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contacto"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contatti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お問い合わせ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "문의"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "联系我们"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "聯絡我們"
+          }
+        }
+      }
+    },
+    "RAYN stores only settings and saved cities on this Apple TV. In Cities & Location, remove cities or turn off Use Current Location. Deleting RAYN clears its local data." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RAYN stores only settings and saved cities on this Apple TV. In Cities & Location, remove cities or turn off Use Current Location. Deleting RAYN clears its local data."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RAYN conserve uniquement les réglages et les villes enregistrées sur cette Apple TV. Dans « Villes et localisation », vous pouvez retirer des villes ou désactiver « Utiliser la position actuelle ». Supprimer RAYN efface ses données locales."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RAYN speichert auf diesem Apple TV nur Einstellungen und gespeicherte Städte. Unter „Städte und Standort“ kannst du Städte entfernen oder „Aktuellen Standort verwenden“ ausschalten. Wenn du RAYN löschst, werden die lokalen App-Daten entfernt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RAYN solo almacena los ajustes y las ciudades guardadas en este Apple TV. En «Ciudades y ubicación» puedes eliminar ciudades o desactivar «Usar ubicación actual». Al eliminar RAYN se borran sus datos locales."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su questa Apple TV, RAYN conserva solo le impostazioni e le città salvate. In “Città e posizione” puoi rimuovere le città o disattivare “Usa posizione attuale”. Eliminando RAYN, cancelli i dati locali dell’app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RAYNがこのApple TVに保存するのは、設定と登録した都市だけです。「都市と場所」で都市を削除したり、「現在の位置を使用」をオフにしたりできます。RAYNを削除すると、アプリのローカルデータも消去されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RAYN은 이 Apple TV에 설정과 저장한 도시만 보관합니다. ‘도시 및 위치’에서 도시를 삭제하거나 ‘현재 위치 사용’을 끌 수 있습니다. RAYN을 삭제하면 앱의 로컬 데이터도 지워집니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RAYN 仅在这台 Apple TV 上保存设置和收藏城市。你可以在“城市与位置”中移除城市或关闭“使用当前位置”。删除 RAYN 即可清除本机应用数据。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RAYN 只在這部 Apple TV 上儲存設定和收藏的城市。你可在「城市與位置」移除城市或關閉「使用目前位置」。刪除 RAYN 即可清除本機的 App 資料。"
+          }
+        }
+      }
+    },
+    "Providers can see your IP address. Open-Meteo may keep logs containing coordinates for up to 90 days for troubleshooting. Contact each provider to request deletion of its records." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Providers can see your IP address. Open-Meteo may keep logs containing coordinates for up to 90 days for troubleshooting. Contact each provider to request deletion of its records."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les fournisseurs peuvent voir votre adresse IP. Pour résoudre des problèmes techniques, Open-Meteo peut conserver des journaux contenant des coordonnées pendant 90 jours au maximum. Pour demander la suppression de ces données, contactez chaque fournisseur concerné."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anbieter können deine IP-Adresse sehen. Zur Fehlerbehebung kann Open-Meteo Protokolle mit Koordinaten bis zu 90 Tage aufbewahren. Bitte den jeweiligen Anbieter direkt um die Löschung seiner Aufzeichnungen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los proveedores pueden ver tu dirección IP. Para resolver problemas técnicos, Open-Meteo puede conservar registros con coordenadas hasta 90 días. Contacta con cada proveedor para solicitar que elimine sus registros."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I fornitori possono vedere il tuo indirizzo IP. Per risolvere problemi tecnici, Open-Meteo può conservare registri contenenti coordinate per un massimo di 90 giorni. Rivolgiti a ciascun fornitore per chiedere la cancellazione dei suoi registri."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提供元にはIPアドレスが伝わります。Open-Meteoは問題の調査のため、座標を含むログを最長90日間保存する場合があります。ログの削除は各提供元にご依頼ください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제공업체는 사용자의 IP 주소를 볼 수 있습니다. Open-Meteo는 문제 해결을 위해 좌표가 포함된 기록을 최대 90일간 보관할 수 있습니다. 기록 삭제는 각 제공업체에 요청하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务商可以看到你的 IP 地址。为排查故障，Open-Meteo 可能保留含坐标的日志，最长 90 天。如需删除记录，请分别联系相关服务商。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服務商可以看到你的 IP 位址。為排除故障，Open-Meteo 可能保留含座標的紀錄，最長 90 天。如需刪除紀錄，請分別聯絡相關服務商。"
+          }
+        }
+      }
+    },
+    "Provider logs" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Provider logs"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Journaux des fournisseurs"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protokolle der Anbieter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registros de los proveedores"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registri dei fornitori"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提供元のログ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제공업체 기록"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务商日志"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服務商紀錄"
+          }
+        }
+      }
+    },
+    "The US National Weather Service checks coordinates for US alerts. Opening radar sends the map area to Apple Maps and to NOAA or RainViewer." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The US National Weather Service checks coordinates for US alerts. Opening radar sends the map area to Apple Maps and to NOAA or RainViewer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service météorologique national des États-Unis utilise les coordonnées pour vérifier les alertes américaines. Ouvrir le radar transmet la zone affichée à Plans d’Apple ainsi qu’à la NOAA ou à RainViewer."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der US-Wetterdienst prüft anhand der Koordinaten, ob Warnungen für Orte in den USA vorliegen. Beim Öffnen des Radars geht der Kartenausschnitt an Apple Karten und an die NOAA oder RainViewer."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Servicio Meteorológico Nacional de EE. UU. usa las coordenadas para consultar alertas del país. Al abrir el radar, se envía la zona del mapa a Mapas de Apple y a la NOAA o a RainViewer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il servizio meteorologico nazionale degli Stati Uniti usa le coordinate per verificare le allerte negli USA. Quando apri il radar, RAYN invia l’area visualizzata a Mappe di Apple e alla NOAA o a RainViewer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "米国の地点では、米国国立気象局が座標に基づいて警報の有無を確認します。レーダーを開くと、地図の表示範囲がAppleの「マップ」と、NOAAまたはRainViewerに送信されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "미국 국립기상청은 좌표를 기준으로 미국 내 경보를 확인합니다. 레이더를 열면 지도에 표시된 영역이 Apple 지도와 NOAA 또는 RainViewer로 전송됩니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "美国国家气象局根据坐标查询美国境内的预警。打开雷达时，RAYN 会将地图显示范围发送给 Apple 地图以及 NOAA 或 RainViewer。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "美國國家氣象局依座標查詢美國境內的預警。開啟雷達時，RAYN 會將地圖顯示範圍傳送給 Apple 地圖以及 NOAA 或 RainViewer。"
+          }
+        }
+      }
+    },
+    "Alerts and radar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerts and radar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alertes et radar"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warnungen und Radar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alertas y radar"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allerte e radar"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "警報とレーダー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "경보 및 레이더"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预警与雷达"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預警與雷達"
+          }
+        }
+      }
+    },
+    "Open-Meteo uses coordinates for weather and air quality. Opening Astronomy also requests marine conditions. Some versions use Apple WeatherKit for forecasts." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open-Meteo uses coordinates for weather and air quality. Opening Astronomy also requests marine conditions. Some versions use Apple WeatherKit for forecasts."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open-Meteo utilise les coordonnées pour fournir la météo et la qualité de l’air. Ouvrir la rubrique Astronomie déclenche aussi une demande de données marines. Certaines versions utilisent WeatherKit d’Apple pour les prévisions."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open-Meteo nutzt die Koordinaten für Wetter und Luftqualität. Wenn du „Astronomie“ öffnest, fragt RAYN auch Daten zum Seegang ab. Einige Versionen nutzen Apple WeatherKit für Vorhersagen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open-Meteo usa las coordenadas para ofrecer datos del tiempo y de la calidad del aire. Al abrir Astronomía también se solicita el estado del mar. Algunas versiones usan WeatherKit de Apple para las previsiones."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open-Meteo usa le coordinate per fornire dati su meteo e qualità dell’aria. Quando apri Astronomia, RAYN richiede anche le condizioni del mare. Alcune versioni usano WeatherKit di Apple per le previsioni."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open-Meteoは座標を使って天気と大気質の情報を提供します。「天文」を開くと海況データも取得します。一部のバージョンでは天気予報にAppleのWeatherKitを使います。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open-Meteo는 좌표를 이용해 날씨와 대기질 정보를 제공합니다. ‘천문’을 열면 해상 정보도 요청합니다. 일부 버전에서는 일기 예보에 Apple WeatherKit을 사용합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open-Meteo 根据坐标提供天气和空气质量数据。打开“天文”时还会查询海况。部分版本使用 Apple WeatherKit 提供预报。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open-Meteo 依座標提供天氣和空氣品質資料。開啟「天文」時還會查詢海況。部分版本使用 Apple WeatherKit 提供預報。"
+          }
+        }
+      }
+    },
+    "Weather services" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weather services"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Services météo"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wetterdienste"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servicios meteorológicos"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servizi meteo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "気象情報サービス"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "날씨 서비스"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "天气服务"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "天氣服務"
+          }
+        }
+      }
+    },
+    "When you submit a search, Open-Meteo receives the place name, language and any country filter. Selecting a result saves that city and uses its published coordinates." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When you submit a search, Open-Meteo receives the place name, language and any country filter. Selecting a result saves that city and uses its published coordinates."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lorsque vous lancez une recherche, Open-Meteo reçoit le nom du lieu, la langue et le filtre par pays éventuel. RAYN enregistre la ville que vous sélectionnez et utilise ses coordonnées publiques."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Absenden der Suche erhält Open-Meteo den Ortsnamen, die Sprache und gegebenenfalls den Länderfilter. RAYN speichert die gewählte Stadt und verwendet ihre veröffentlichten Koordinaten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al enviar una búsqueda, Open-Meteo recibe el nombre del lugar, el idioma y el filtro de país, si lo hay. RAYN guarda la ciudad que elijas y utiliza sus coordenadas públicas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando avvii una ricerca, Open-Meteo riceve il nome del luogo, la lingua e l’eventuale filtro per Paese. RAYN salva la città che scegli e ne usa le coordinate pubbliche."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "検索を実行すると、地名、言語、指定があれば国の絞り込み条件がOpen-Meteoに送信されます。RAYNは選択した都市を保存し、その都市の公開座標を使います。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "검색을 실행하면 지명, 언어, 국가 필터(있는 경우)가 Open-Meteo로 전송됩니다. RAYN은 선택한 도시를 저장하고 해당 도시의 공개 좌표를 사용합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提交搜索时，Open-Meteo 会收到地名、语言和适用的国家筛选条件。选中城市后，RAYN 会收藏该城市并使用其公开坐标。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送出搜尋時，Open-Meteo 會收到地名、語言和適用的國家篩選條件。選取城市後，RAYN 會收藏該城市並使用其公開座標。"
+          }
+        }
+      }
+    },
+    "Location is off on a new install. Upgrades keep your setting. With permission, RAYN rounds both coordinates to two decimal places before asking Apple Maps for a city name or requesting weather." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location is off on a new install. Upgrades keep your setting. With permission, RAYN rounds both coordinates to two decimal places before asking Apple Maps for a city name or requesting weather."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À la première installation, la localisation est désactivée. Les mises à jour conservent votre choix. Avec votre accord, RAYN arrondit les coordonnées à deux décimales avant de demander le nom de la ville à Plans d’Apple ou de consulter la météo."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei der ersten Installation ist die Ortung deaktiviert. Updates behalten deine Einstellung bei. Mit deiner Erlaubnis rundet RAYN die Koordinaten auf zwei Nachkommastellen, bevor die App den Ortsnamen bei Apple Karten oder das Wetter abfragt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ubicación está desactivada al instalar la app por primera vez. Las actualizaciones conservan tu elección. Con tu permiso, RAYN redondea las coordenadas a dos decimales antes de consultar el nombre de la ciudad en Mapas de Apple o pedir datos del tiempo."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alla prima installazione la posizione è disattivata. Gli aggiornamenti mantengono la tua scelta. Con il tuo consenso, RAYN arrotonda le coordinate a due decimali prima di chiedere il nome della città a Mappe di Apple o di richiedere i dati meteo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "初期設定では位置情報はオフです。アップデート後も設定は変わりません。許可すると、RAYNは緯度と経度を小数点以下2桁に丸めてから、Appleの「マップ」に都市名を問い合わせたり、気象情報を取得したりします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "처음 설치하면 위치 사용이 꺼져 있으며 업데이트 후에도 기존 설정이 유지됩니다. 위치 사용을 허용하면 RAYN은 위도와 경도를 소수점 둘째 자리까지 반올림한 뒤 Apple 지도에서 도시 이름을 찾거나 날씨 정보를 요청합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "首次安装默认关闭定位，升级保留原设置。经你允许，RAYN 会先将经纬度四舍五入至小数点后两位，再向 Apple 地图查询城市名或请求天气数据。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "首次安裝預設關閉定位，更新時保留原設定。經你允許，RAYN 會先將經緯度四捨五入至小數點後兩位，再向 Apple 地圖查詢城市名稱或取得天氣資料。"
+          }
+        }
+      }
+    },
+    "Chance of precipitation at %1$@: %2$@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chance of precipitation at %1$@: %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probabilité de précipitations à %1$@ : %2$@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niederschlagswahrscheinlichkeit um %1$@ Uhr %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probabilidad de precipitaciones a las %1$@ del %2$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probabilità di precipitazioni alle %1$@ del %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@の降水確率は%2$@です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 강수 확률은 %2$@입니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 降水概率为 %2$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 降水機率為 %2$@。"
+          }
+        }
+      }
+    },
+    "Precipitation likely to ease around %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precipitation likely to ease around %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les précipitations devraient faiblir vers %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gegen %@ lässt der Niederschlag voraussichtlich nach."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las precipitaciones podrían disminuir hacia las %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precipitazioni in attenuazione verso le %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ごろから降水は弱まる見込みです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 무렵부터 비나 눈이 잦아들 전망입니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预计 %@ 前后降水减弱。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預計 %@ 前後降水減弱。"
+          }
+        }
+      }
+    },
+    "Skies clearing around %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skies clearing around %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Éclaircies vers %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auflockerungen gegen %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El cielo se despejará hacia las %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schiarite verso le %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ごろから晴れる見込みです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 무렵부터 맑아지겠습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预计 %@ 前后转晴。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預計 %@ 前後轉晴。"
+          }
+        }
+      }
+    },
+    "Cloud cover increasing around %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloud cover increasing around %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus de nuages vers %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ab etwa %@ zunehmend bewölkt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más nubes hacia las %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuvolosità in aumento verso le %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ごろから雲が増える見込みです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 무렵부터 구름이 많아지겠습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预计 %@ 前后云量增多。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預計 %@ 前後雲量增多。"
+          }
+        }
+      }
+    },
+    "Precipitation likely to continue for the next 6 hours." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precipitation likely to continue for the next 6 hours."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les précipitations devraient durer encore 6 heures."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In den nächsten 6 Stunden weiter Niederschlag möglich."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es probable que las precipitaciones continúen durante las próximas 6 horas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probabili precipitazioni anche nelle prossime 6 ore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今後6時間は降水が続く見込みです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앞으로 6시간 동안 비나 눈이 계속될 전망입니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预计未来 6 小时仍有降水。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預計未來 6 小時仍有降水。"
+          }
+        }
+      }
+    },
+    "Overcast for the next 6 hours." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overcast for the next 6 hours."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ciel couvert dans les 6 prochaines heures."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In den nächsten 6 Stunden bedeckt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cielo cubierto durante las próximas 6 horas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cielo coperto per le prossime 6 ore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今後6時間は曇りの見込みです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앞으로 6시간은 흐리겠습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未来 6 小时以阴天为主。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未來 6 小時以陰天為主。"
+          }
+        }
+      }
+    },
+    "Mostly clear for the next 6 hours." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostly clear for the next 6 hours."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ciel dégagé dans les 6 prochaines heures."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In den nächsten 6 Stunden meist klar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cielo mayormente despejado durante las próximas 6 horas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cielo perlopiù sereno per le prossime 6 ore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今後6時間はおおむね晴れる見込みです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앞으로 6시간은 대체로 맑겠습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未来 6 小时大致晴朗。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未來 6 小時大致晴朗。"
+          }
+        }
+      }
+    },
+    "Hourly Forecast" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hourly Forecast"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prévisions heure par heure"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stündliche Vorhersage"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previsión por horas"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previsioni orarie"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1時間ごとの天気"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시간별 예보"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "逐小时预报"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每小時預報"
+          }
+        }
+      }
+    },
+    "Device coordinates are rounded to two decimal places. City searches and weather requests go to providers. Open-Meteo may log queries, including coordinates, for up to 90 days for troubleshooting." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device coordinates are rounded to two decimal places. City searches and weather requests go to providers. Open-Meteo may log queries, including coordinates, for up to 90 days for troubleshooting."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les coordonnées de l’appareil sont arrondies à deux décimales. Les recherches de villes et les requêtes météo sont transmises aux fournisseurs. Open-Meteo peut les journaliser, coordonnées comprises, pendant 90 jours au maximum à des fins de dépannage."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Gerätekoordinaten werden auf zwei Dezimalstellen gerundet. Stadt- und Wetteranfragen werden an die Anbieter gesendet. Open-Meteo kann diese Anfragen einschließlich Koordinaten zur Fehlerbehebung bis zu 90 Tage protokollieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las coordenadas del dispositivo se redondean a dos decimales. Las búsquedas de ciudades y las consultas del tiempo se envían a los proveedores. Open-Meteo puede registrar las consultas y las coordenadas durante un máximo de 90 días para resolver problemas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le coordinate del dispositivo sono arrotondate a due decimali. Le ricerche di città e le richieste meteo vengono inviate ai fornitori. Open-Meteo può registrare le richieste, comprese le coordinate, per un massimo di 90 giorni per la risoluzione dei problemi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "端末の座標は小数点以下2桁に丸められます。都市の検索と気象情報のリクエストは提供元に送信されます。Open-Meteoは問題の調査のため、座標を含むリクエストのログを最長90日間保存する場合があります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기기의 좌표는 소수점 둘째 자리까지 반올림합니다. 도시 검색과 날씨 요청은 제공업체에 전송됩니다. Open-Meteo는 문제 해결을 위해 좌표를 포함한 요청 기록을 최대 90일간 보관할 수 있습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设备坐标会四舍五入至小数点后两位。城市搜索和天气查询会发送给数据服务商。为排查故障，Open-Meteo 可能将含有坐标的请求日志保留最多 90 天。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "裝置座標會四捨五入至小數點後兩位。城市搜尋和天氣查詢會傳送給資料供應商。為排除故障，Open-Meteo 可能將含有座標的請求記錄保留最多 90 天。"
+          }
+        }
+      }
+    },
+    "Privacy Policy" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy Policy"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Politique de confidentialité"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenschutzrichtlinie"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Política de privacidad"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informativa sulla privacy"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プライバシーポリシー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "개인정보 처리방침"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐私政策"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隱私權政策"
+          }
+        }
+      }
+    },
+    "Search Cities" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search Cities"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher une ville"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stadt suchen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar ciudades"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerca città"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "都市を検索"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "도시 검색"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索城市"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜尋城市"
+          }
+        }
+      }
+    },
+    "Search for a city, or let RAYN use this Apple TV’s approximate location." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search for a city, or let RAYN use this Apple TV’s approximate location."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherchez une ville ou autorisez RAYN à utiliser la position approximative de cette Apple TV."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche nach einer Stadt oder erlaube RAYN, den ungefähren Standort dieses Apple TV zu verwenden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busca una ciudad o permite que RAYN use la ubicación aproximada de este Apple TV."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerca una città o consenti a RAYN di usare la posizione approssimativa di questa Apple TV."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "都市を検索するか、このApple TVのおおよその位置情報をRAYNに許可してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "도시를 검색하거나 RAYN에서 이 Apple TV의 대략적인 위치를 사용하도록 허용하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以搜索城市，也可以让 RAYN 使用这台 Apple TV 的大致位置。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以搜尋城市，也可以讓 RAYN 使用這部 Apple TV 的大概位置。"
+          }
+        }
+      }
+    },
+    "Where would you like to see the weather?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where would you like to see the weather?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quelle ville vous intéresse ?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für welchen Ort möchtest du das Wetter sehen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿De qué lugar quieres ver el tiempo?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per quale località vuoi vedere il meteo?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "どこの天気を見ますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "어느 지역의 날씨를 볼까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想看哪里的天气？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想看哪裡的天氣？"
+          }
+        }
+      }
+    },
+    "Increase scene duration" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Increase scene duration"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Augmenter la durée de chaque scène"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anzeigedauer pro Szene verlängern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aumentar la duración de cada escena"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aumenta la durata di ogni scena"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シーンの表示時間を長くする"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "장면 표시 시간 늘리기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "延长每个场景的停留时间"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "延長每個場景的停留時間"
+          }
+        }
+      }
+    },
+    "Decrease scene duration" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decrease scene duration"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réduire la durée de chaque scène"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anzeigedauer pro Szene verkürzen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reducir la duración de cada escena"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riduci la durata di ogni scena"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シーンの表示時間を短くする"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "장면 표시 시간 줄이기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "缩短每个场景的停留时间"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "縮短每個場景的停留時間"
+          }
+        }
+      }
+    },
+    "No reading" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No reading"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mesure indisponible"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Messwert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin lectura"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dato non disponibile"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "データなし"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "측정값 없음"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无读数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暫無讀數"
+          }
+        }
+      }
+    },
+    "Show hourly trend" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show hourly trend"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher l’évolution heure par heure"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stündlichen Verlauf anzeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver la evolución por hora"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra andamento orario"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1時間ごとの推移を表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시간별 추이 보기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看逐小时变化"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "檢視每小時變化"
+          }
+        }
+      }
+    },
+    "Carbon monoxide" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carbon monoxide"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monoxyde de carbone"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kohlenmonoxid"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monóxido de carbono"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monossido di carbonio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一酸化炭素"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일산화탄소"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一氧化碳"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一氧化碳"
+          }
+        }
+      }
+    },
+    "Sulphur dioxide" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sulphur dioxide"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dioxyde de soufre"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwefeldioxid"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dióxido de azufre"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diossido di zolfo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "二酸化硫黄"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이산화황"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "二氧化硫"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "二氧化硫"
+          }
+        }
+      }
+    },
+    "Nitrogen dioxide" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nitrogen dioxide"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dioxyde d’azote"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stickstoffdioxid"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dióxido de nitrógeno"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diossido di azoto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "二酸化窒素"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이산화질소"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "二氧化氮"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "二氧化氮"
+          }
+        }
+      }
+    },
+    "Ozone" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ozone"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ozone"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ozon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ozono"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ozono"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オゾン"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오존"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "臭氧"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "臭氧"
+          }
+        }
+      }
+    },
+    "Inhalable particles" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inhalable particles"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Particules inhalables"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inhalierbarer Feinstaub"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partículas inhalables"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Particolato inalabile"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "吸入性粒子状物質"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "미세먼지"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可吸入颗粒物"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "懸浮微粒"
+          }
+        }
+      }
+    },
+    "Fine particles" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fine particles"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Particules fines"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feinstaub"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partículas finas"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Particolato fine"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "微小粒子状物質"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "초미세먼지"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "细颗粒物"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "細懸浮微粒"
+          }
+        }
+      }
+    },
+    "Visibility is down to %@. Take care when traveling." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visibility is down to %@. Take care when traveling."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visibilité réduite à %@. Soyez prudent lors de vos déplacements."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Sicht beträgt nur %@. Sei unterwegs vorsichtig."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visibilidad reducida a %@. Ten cuidado al viajar."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visibilità ridotta a %@. Fai attenzione durante gli spostamenti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "視程が%@まで低下しています。移動時にご注意ください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가시거리가 %@로 줄었습니다. 이동 시 주의하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "能见度降至 %@，出行请注意安全。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "能見度降至 %@，出行請注意安全。"
+          }
+        }
+      }
+    },
+    "Wind gusts may reach %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wind gusts may reach %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les rafales pourraient atteindre %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Böen bis %@ möglich."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las ráfagas pueden alcanzar %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raffiche fino a %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最大瞬間風速は%@に達する可能性があります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "돌풍이 %@에 이를 수 있습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "阵风可能达到 %@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "陣風可能達到 %@。"
+          }
+        }
+      }
+    },
+    "WeatherKit is unavailable. Enable the WeatherKit capability." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WeatherKit is unavailable. Enable the WeatherKit capability."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WeatherKit est indisponible. Activez la fonctionnalité WeatherKit."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WeatherKit ist nicht verfügbar. Aktiviere die WeatherKit-Funktion."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WeatherKit no está disponible. Activa la función WeatherKit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WeatherKit non è disponibile. Attiva la funzionalità WeatherKit."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WeatherKitを利用できません。WeatherKit機能を有効にしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WeatherKit을 사용할 수 없습니다. WeatherKit 기능을 활성화하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WeatherKit 暂不可用，请启用 WeatherKit 功能。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WeatherKit 暫時無法使用，請啟用 WeatherKit 功能。"
+          }
+        }
+      }
+    },
+    "Keep Screen Awake prevents the screen saver while RAYN is in the foreground." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep Screen Awake prevents the screen saver while RAYN is in the foreground."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’économiseur d’écran reste désactivé tant que RAYN est au premier plan si cette option est activée."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Option verhindert den Bildschirmschoner, solange RAYN im Vordergrund ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con esta opción, el salvapantallas no se activa mientras RAYN está en primer plano."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa opzione impedisce l’avvio del salvaschermo quando RAYN è in primo piano."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この設定をオンにすると、RAYNの表示中はスクリーンセーバが起動しません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 설정을 켜면 RAYN이 화면에 표시되는 동안 화면 보호기가 실행되지 않습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启后，RAYN 在前台显示时不会启动屏幕保护程序。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後，RAYN 在前景顯示時不會啟動螢幕保護程式。"
+          }
+        }
+      }
+    },
+    "City search is unavailable. Try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "City search is unavailable. Try again."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La recherche de villes est indisponible. Réessayez."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Städtesuche nicht verfügbar. Versuche es erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La búsqueda de ciudades no está disponible. Vuelve a intentarlo."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ricerca delle città non disponibile. Riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "都市を検索できません。もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "도시를 검색할 수 없습니다. 다시 시도하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法搜索城市，请重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暫時無法搜尋城市，請再試一次。"
+          }
+        }
+      }
+    },
+    "No matching cities" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matching cities"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune ville correspondante"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine passenden Städte"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontraron ciudades"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna città trovata"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一致する都市はありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일치하는 도시가 없습니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有找到匹配的城市"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到相符的城市"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuler"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbrechen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annulla"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャンセル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "취소"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消"
+          }
+        }
+      }
+    },
+    "Remove from Saved Locations?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from Saved Locations?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer des lieux enregistrés ?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus gesicherten Orten entfernen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar de los lugares guardados?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovere dai luoghi salvati?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存した場所から削除しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저장된 위치에서 삭제할까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从收藏城市中移除？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從收藏的城市中移除？"
+          }
+        }
+      }
+    },
+    "Remove" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entfernen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "削除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "삭제"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除"
+          }
+        }
+      }
+    },
+    "Marine data is unavailable." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marine data is unavailable."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Données marines indisponibles."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Meeresdaten verfügbar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay datos marítimos disponibles."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dati marini non disponibili."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "海況データを取得できません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "해상 데이터를 사용할 수 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无海况数据。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暫無海況資料。"
+          }
+        }
+      }
+    },
+    "Marine" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marine"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En mer"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seegang"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estado del mar"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mare"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "海況"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "해상 상태"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "海况"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "海況"
+          }
+        }
+      }
+    },
     "Radar loading failed": {
       "localizations": {
         "en": {
@@ -1208,13 +4166,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld 小时 %2$lld 分钟"
+            "value" : "%1$lld 小时 %2$lld 分"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld 小時 %2$lld 分鐘"
+            "value" : "%1$lld 小時 %2$lld 分"
           }
         }
       }
@@ -1904,13 +4862,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未来10天"
+            "value" : "未来 10 天"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未來10天"
+            "value" : "未來 10 天"
           }
         }
       }
@@ -2136,13 +5094,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "24小时"
+            "value" : "24 小时"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "24小時"
+            "value" : "24 小時"
           }
         }
       }
@@ -5210,13 +8168,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "白昼"
+            "value" : "日照"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "白晝"
+            "value" : "日照"
           }
         }
       }
@@ -5864,43 +8822,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sehr gut"
+            "value" : "Gut"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Excellent"
+            "value" : "Good"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Excelente"
+            "value" : "Buena"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Excellente"
+            "value" : "Bonne"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eccellente"
+            "value" : "Buona"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "非常に良い"
+            "value" : "良い"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "매우 좋음"
+            "value" : "좋음"
           }
         },
         "zh-Hans" : {
@@ -6044,7 +9002,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Extremely Poor"
+            "value" : "Extremely poor"
           }
         },
         "es" : {
@@ -6074,7 +9032,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "매우 심각"
+            "value" : "극히 나쁨"
           }
         },
         "zh-Hans" : {
@@ -6734,43 +9692,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gut"
+            "value" : "Akzeptabel"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Good"
+            "value" : "Fair"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buena"
+            "value" : "Aceptable"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bonne"
+            "value" : "Assez bonne"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buona"
+            "value" : "Discreta"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "良い"
+            "value" : "まずまず"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "좋음"
+            "value" : "양호"
           }
         },
         "zh-Hans" : {
@@ -7414,13 +10372,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "照明度 %1$lld%%"
+            "value" : "亮面占比 %1$lld%%"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "照明度 %1$lld%%"
+            "value" : "亮面占比 %1$lld%%"
           }
         }
       }
@@ -8226,13 +11184,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "实时"
+            "value" : "实况"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "即時"
+            "value" : "實況"
           }
         }
       }
@@ -9460,7 +12418,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moderat"
+            "value" : "Mäßig"
           }
         },
         "en" : {
@@ -9472,19 +12430,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moderado"
+            "value" : "Moderada"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modéré"
+            "value" : "Modérée"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moderato"
+            "value" : "Moderata"
           }
         },
         "ja" : {
@@ -13214,13 +16172,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已保存位置"
+            "value" : "收藏城市"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已儲存位置"
+            "value" : "收藏的城市"
           }
         }
       }
@@ -16774,7 +19732,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Very Poor"
+            "value" : "Very poor"
           }
         },
         "es" : {
@@ -18121,8 +21079,8 @@
         "it" : { "stringUnit" : { "state" : "translated", "value" : "Illuminazione" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "輝面比" } },
         "ko" : { "stringUnit" : { "state" : "translated", "value" : "밝은 면 비율" } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "月面照亮比例" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "月面照亮比例" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "亮面占比" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "亮面占比" } }
       }
     },
     "Moon Age" : {
@@ -18147,8 +21105,8 @@
         "it" : { "stringUnit" : { "state" : "translated", "value" : "Dettagli sulla Luna" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "月の詳細" } },
         "ko" : { "stringUnit" : { "state" : "translated", "value" : "달 상세 정보" } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "月亮详情" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "月亮詳情" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "月相详情" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "月相詳細資訊" } }
       }
     },
     "Next 14 Days" : {

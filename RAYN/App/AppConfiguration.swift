@@ -6,24 +6,18 @@ enum AppConfiguration {
     static let displayName = "RAYN Weather"
     static let productName = "RAYN"
     static let marketingVersion = "1.3.0"
-    static let buildNumber = "9"
+    static let buildNumber = "11"
     static let weatherRefreshInterval: TimeInterval = 15 * 60
     static let airQualityRefreshInterval: TimeInterval = 45 * 60
     static let radarRefreshInterval: TimeInterval = 10 * 60
 
     static let allScenes = BroadcastScene.allCases
 
-    // First launch is location-first. Existing installations can still use
-    // their saved city as a fallback when location services are unavailable.
+    // A fresh install offers city search and approximate location side by side.
+    // Existing installations retain their saved selection.
     static let defaultFavorites: [SavedLocation] = []
 
-    static var defaultSettings: AppSettings {
-        #if os(tvOS)
-        return AppSettings()
-        #else
-        return AppSettings()
-        #endif
-    }
+    static let defaultSettings = AppSettings()
 
     // These public screenshot/test locations are compiled only as display
     // labels. Keeping each key explicit lets Xcode include them in every

@@ -24,6 +24,19 @@ struct LiveProviderChecks {
         try require(forecast.location.latitude == newYork.latitude && !forecast.isOffline,
                     "live forecast remains attached to the requested public city")
 
+        let air = try await OpenMeteoAirQualityProvider().fetchAirQuality(for: newYork)
+        let hours = air.hourly ?? []
+        try require(hours.count == 24 && hours.first?.time == air.updatedAt,
+                    "Open-Meteo AQI starts at the reported observation hour")
+        try require(zip(hours, hours.dropFirst()).allSatisfy { $1.time.timeIntervalSince($0.time) == 3600 },
+                    "Open-Meteo AQI labels are true instants, one hour apart")
+
+        let offshore = SavedLocation(name: "North Atlantic", administrativeArea: "", country: "",
+                                     latitude: 39.2, longitude: -71.1, timezoneIdentifier: "America/New_York")
+        let marine = try await OpenMeteoMarineProvider().fetchMarineWeather(for: offshore)
+        try require(marine != nil && (marine?.hourly?.count ?? 0) >= 24,
+                    "Open-Meteo marine returns timestamped offshore wave observations")
+
         let radar = try await NOAARadarProvider().fetchRadar(for: newYork)
         try require(radar.isAvailable && !radar.frames.isEmpty,
                     "NOAA advertised timeline parsed by production provider")

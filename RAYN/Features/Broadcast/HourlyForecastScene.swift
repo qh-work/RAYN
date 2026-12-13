@@ -1,350 +1,254 @@
 import SwiftUI
 
+/// One horizontal focus lane for the entire day. The mark, detail readout,
+/// temperatures and precipitation/wind columns share the same x coordinate.
 struct HourlyForecastScene: View {
     let snapshot: WeatherSnapshot
-    @EnvironmentObject private var appState: AppState
-    @Environment(\.raynLayoutScale) private var layoutScale
-    @State private var selectedHourID: Date?
-    @Namespace private var hourlyFocusScope
+    var initialHour: Date?
+    @Environment(AppState.self) private var appState
+    @FocusState private var focusedHour: Date?
+    @State private var selectedHour: Date?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18 * layoutScale) {
-            PageHeader(
-                eyebrow: String(localized: "Forecast"),
-                title: String(localized: "Next 24 Hours"),
-                detail: String(localized: "Temperature · Feels Like · Rain · Wind")
-            )
-            GlassCard(cornerRadius: 28) {
-                VStack(alignment: .leading, spacing: 11 * layoutScale) {
-                    HourlyWeatherCanvas(
-                        points: Array(snapshot.hourly.prefix(24)),
-                        unit: appState.settings.temperatureUnit,
-                        selectedPoint: selectedHour
-                    )
-                    .frame(height: 162 * layoutScale)
-
-                    WindSpeedBarsCanvas(
-                        points: Array(snapshot.hourly.prefix(24)),
-                        system: appState.settings.measurementSystem
-                    )
-
-                    HStack(spacing: 22 * layoutScale) {
-                        ChartLegendItem(title: String(localized: "Temperature"), color: .white, style: .dot)
-                        ChartLegendItem(title: String(localized: "Feels Like"), color: .orange, style: .dot)
-                        ChartLegendItem(title: String(localized: "Rain Chance"), color: .blue, style: .bar)
-                        ChartLegendItem(title: String(localized: "Wind Speed"), color: .mint, style: .bar)
-                        Spacer()
-                        Text("Blue bars = rain chance · Teal bars = wind speed")
-                            .font(.system(size: 17 * layoutScale, weight: .medium, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.46))
-                    }
-                }
-            }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 14 * layoutScale) {
-                    ForEach(Array(snapshot.hourly.prefix(24))) { point in
-                        Button {
-                            selectedHourID = point.id
-                            appState.revealControls()
-                        } label: {
-                            HourlyCard(
-                                point: point,
-                                timezone: snapshot.timezoneIdentifier,
-                                unit: appState.settings.temperatureUnit,
-                                measurementSystem: appState.settings.measurementSystem,
-                                isSelected: selectedHourID == point.id
-                            )
+        TimelineView(.everyMinute) { time in
+            let points = snapshot.hours(from: time.date)
+            let selection = focusedHour ?? selectedHour ?? initialHour
+            if let selected = points.first(where: { $0.time == selection }) ?? points.first {
+                GeometryReader { geometry in
+                    VStack(spacing: 22) {
+                        HourReadout(point: selected, clock: appState.settings.clock(for: snapshot))
+                            .frame(height: geometry.size.height * 0.235)
+                        Rule()
+                        legend
+                        HourlyPlot(points: points, selected: selected.time, settings: appState.settings,
+                                   clock: appState.settings.clock(for: snapshot), focus: $focusedHour) { date in
+                            selectedHour = date
+                            appState.noteFocusInteraction()
                         }
-                        .buttonStyle(HourlyForecastCardButtonStyle())
-                        .foregroundStyle(.white)
-                        .prefersDefaultFocus(
-                            point.id == snapshot.hourly.first?.id,
-                            in: hourlyFocusScope
-                        )
-                        .accessibilityLabel(hourAccessibilityLabel(point))
-                        .accessibilityHint("Press Select to keep this hour highlighted")
+                        .defaultFocus($focusedHour, initialHour, priority: initialHour == nil ? .automatic : .userInitiated)
                     }
+                    .padding(.top, 20)
+                    .padding(.bottom, 32)
                 }
-                .padding(.horizontal, 18 * layoutScale)
-                .padding(.vertical, 12 * layoutScale)
-            }
-            .scrollClipDisabled()
-            .clipShape(Rectangle().inset(by: -20 * layoutScale))
-            .frame(height: 190 * layoutScale)
-            .focusSection()
-            .focusScope(hourlyFocusScope)
-            if let selectedHour {
-                Text("Selected \(selectedHour.time.formatted(.monthDayTime, timezoneIdentifier: snapshot.timezoneIdentifier)) · Feels like \(selectedHour.apparentTemperature.formattedTemperature(unit: appState.settings.temperatureUnit))° · Rain \(Int(selectedHour.precipitationProbability.rounded()))% · Wind Direction \(Int(selectedHour.windDirection.rounded()))°")
-                    .font(.system(size: 20 * layoutScale, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.68))
-                    .lineLimit(1)
+            } else {
+                Text("No hourly data is available").tvType(35)
             }
         }
-        // Preserve the larger television type while keeping the persistent
-        // live ticker inside the safe area beneath the taller location header.
-        .padding(.top, 22 * layoutScale)
+        .task {
+            guard let initialHour else { return }
+            selectedHour = initialHour
+            await Task.yield()
+            if !Task.isCancelled { focusedHour = initialHour }
+        }
+        .onChange(of: focusedHour) { _, date in
+            guard let date else { return }
+            selectedHour = date
+            appState.noteFocusInteraction()
+        }
     }
 
-    private var selectedHour: HourlyForecastPoint? {
-        guard let selectedHourID else { return nil }
-        return snapshot.hourly.first { $0.id == selectedHourID }
-    }
-
-    private func hourAccessibilityLabel(_ point: HourlyForecastPoint) -> String {
-        let condition = WeatherCodeMapper.description(for: point.weatherCode, isDay: point.isDay)
-        let temperature = point.temperature.formattedTemperature(unit: appState.settings.temperatureUnit)
-        let rain = Int(point.precipitationProbability.rounded())
-        return "\(point.time.formatted(.monthDayTime, timezoneIdentifier: snapshot.timezoneIdentifier)), \(condition), \(temperature) degrees, rain \(rain) percent, wind \(point.windSpeed.formattedSpeed(system: appState.settings.measurementSystem))"
+    private var legend: some View {
+        HStack(spacing: 34) {
+            KeyMark(color: .white, title: String(localized: "Temperature"))
+            KeyMark(color: .raynGold, title: String(localized: "Feels Like"), dashed: true)
+            Spacer(minLength: 10)
+            KeyMark(color: .raynIce, title: String(localized: "Precipitation Chance"), bars: true)
+            KeyMark(color: .raynMint, title: String(localized: "Wind Speed"), bars: true)
+        }
+        .tvType(23)
+        .foregroundStyle(.white.opacity(0.84))
+        .singleLine()
     }
 }
 
-private struct HourlyCard: View {
+private struct HourReadout: View {
     let point: HourlyForecastPoint
-    let timezone: String
-    let unit: TemperatureUnit
-    let measurementSystem: MeasurementSystem
-    let isSelected: Bool
-    @Environment(\.raynLayoutScale) private var layoutScale
+    let clock: WeatherClock
+    @Environment(AppState.self) private var appState
 
     var body: some View {
-        VStack(spacing: 9 * layoutScale) {
-            Text(point.time.formatted(.time, timezoneIdentifier: timezone))
-                .font(.system(size: 20 * layoutScale, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white.opacity(0.70))
-            WeatherSymbol(code: point.weatherCode, isDay: point.isDay, size: 29)
-            Text(point.temperature.formattedTemperature(unit: unit) + (unit == .celsius ? "℃" : "℉"))
-                .font(.system(size: 27 * layoutScale, weight: .bold, design: .rounded))
-            HStack(spacing: 3 * layoutScale) {
-                Image(systemName: "drop.fill").font(.system(size: 14 * layoutScale))
-                Text("\(Int(point.precipitationProbability.rounded()))%")
+        let settings = appState.settings
+        HStack(spacing: 35) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(point.time.formatted(.weekday, timezoneIdentifier: clock.timezoneIdentifier))
+                    .tvType(26).foregroundStyle(.white.opacity(0.75))
+                Text(clock.time(point.time)).tvType(54, .medium).monospacedDigit()
             }
-            .font(.system(size: 18 * layoutScale, weight: .medium, design: .rounded))
-            .foregroundStyle(.cyan)
-            HStack(spacing: 4 * layoutScale) {
-                Image(systemName: "location.north.fill")
-                    .font(.system(size: 13 * layoutScale, weight: .bold))
-                    .rotationEffect(.degrees(point.windDirection))
-                Text(point.windSpeed.formattedSpeed(system: measurementSystem))
+            .frame(width: 262, alignment: .leading)
+            HStack(spacing: 22) {
+                WeatherSymbol(code: point.weatherCode, isDay: point.isDay, size: 72, visibility: point.visibility)
+                TemperatureText(value: point.temperature, unit: settings.temperatureUnit, fontSize: 128)
+                VStack(alignment: .leading, spacing: 9) {
+                    Text(WeatherCodeMapper.description(for: point.weatherCode, isDay: point.isDay, visibility: point.visibility))
+                        .tvType(36, .medium)
+                    Text(String(localized: "Feels Like") + " " + point.apparentTemperature.degrees(settings.temperatureUnit))
+                        .tvType(25).foregroundStyle(.white.opacity(0.75))
+                }
             }
-            .font(.system(size: 16 * layoutScale, weight: .semibold, design: .rounded))
-            .foregroundStyle(.mint.opacity(0.88))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 34) {
+                MetricTile(symbol: "drop", title: "Precipitation Chance", value: point.precipitationProbability.percent, accent: .raynIce)
+                MetricTile(symbol: "cloud.rain", title: "Precipitation",
+                           value: point.precipitation.formattedPrecipitation(system: settings.measurementSystem))
+                MetricTile(symbol: "wind", title: "Wind Speed",
+                           value: point.windSpeed.formattedSpeed(system: settings.measurementSystem), accent: .raynMint)
+            }
+            .frame(maxWidth: .infinity)
         }
-        .frame(width: 166 * layoutScale)
-        .padding(.vertical, 15 * layoutScale)
-        .background((isSelected ? Color.cyan.opacity(0.24) : Color.white.opacity(0.09)), in: RoundedRectangle(cornerRadius: 18 * layoutScale, style: .continuous))
+        .singleLine(0.64)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("hour-readout")
     }
 }
 
-private struct HourlyForecastCardButtonStyle: ButtonStyle {
-    @Environment(\.isFocused) private var isFocused
-    @Environment(\.raynLayoutScale) private var layoutScale
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .overlay {
-                RoundedRectangle(cornerRadius: 18 * layoutScale, style: .continuous)
-                    .stroke(
-                        isFocused ? Color.white.opacity(0.42) : .clear,
-                        lineWidth: 1.5 * layoutScale
-                    )
-            }
-            .scaleEffect(isFocused ? 1.025 : 1)
-            .brightness(isFocused ? 0.05 : 0)
-            .opacity(configuration.isPressed ? 0.72 : 1)
-            .animation(.easeOut(duration: 0.12), value: isFocused)
-    }
-}
-
-private struct ChartLegendItem: View {
-    enum LineStyle {
-        case solid
-        case dashed
-        case dot
-        case bar
-    }
-
-    let title: String
+private struct KeyMark: View {
     let color: Color
-    let style: LineStyle
-    @Environment(\.raynLayoutScale) private var layoutScale
+    let title: String
+    var dashed = false
+    var bars = false
 
     var body: some View {
-        HStack(spacing: 7) {
-            switch style {
-            case .solid:
-                Capsule().fill(color).frame(width: 24, height: 4)
-            case .dashed:
-                HStack(spacing: 4) {
-                    ForEach(0..<4, id: \.self) { _ in
-                        Capsule().fill(color).frame(width: 5, height: 2)
+        HStack(spacing: 12) {
+            if bars {
+                Capsule().fill(color).frame(width: 11, height: 24)
+            } else {
+                HStack(spacing: 5) {
+                    ForEach(0..<(dashed ? 3 : 1), id: \.self) { _ in
+                        Capsule().fill(color).frame(width: dashed ? 9 : 34, height: 3)
                     }
                 }
-                .frame(width: 24, height: 4)
-            case .dot:
-                Circle().fill(color).frame(width: 10, height: 10)
-            case .bar:
-                RoundedRectangle(cornerRadius: 2).fill(color.opacity(0.72)).frame(width: 10, height: 12)
             }
-            Text(L10n.string(title))
-                .font(.system(size: 18 * layoutScale, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white.opacity(0.68))
+            Text(title)
         }
     }
 }
 
-private struct HourlyWeatherCanvas: View {
+private struct HourlyPlot: View {
     let points: [HourlyForecastPoint]
-    let unit: TemperatureUnit
-    let selectedPoint: HourlyForecastPoint?
-    @Environment(\.raynLayoutScale) private var layoutScale
+    let selected: Date
+    let settings: AppSettings
+    let clock: WeatherClock
+    let focus: FocusState<Date?>.Binding
+    let open: (Date) -> Void
 
     var body: some View {
-        Canvas(rendersAsynchronously: true) { context, size in
-            guard !points.isEmpty else { return }
-            let top = 12 * layoutScale
-            let bottom = size.height - 24 * layoutScale
-            let temperatureValues = points.flatMap { [$0.temperature, $0.apparentTemperature] }
-            let minimum = (temperatureValues.min() ?? 0) - 1
-            let maximum = (temperatureValues.max() ?? 1) + 1
-            let span = max(maximum - minimum, 1)
-            let step = points.count == 1 ? size.width : size.width / CGFloat(points.count - 1)
-            let rainBarWidth = max(4 * layoutScale, min(16 * layoutScale, step * 0.34))
+        let windScale = PlotScale(points.map(\.windSpeed), minimumSpan: 20, includeZero: true)
+        let tempScale = PlotScale(points.flatMap { [$0.temperature, $0.apparentTemperature] }, minimumSpan: 5)
+        GeometryReader { geo in
+            let width = geo.size.width / CGFloat(max(1, points.count))
+            let height = geo.size.height
+            ZStack(alignment: .topLeading) {
+                if let index = points.firstIndex(where: { $0.time == selected }) {
+                    RoundedRectangle(cornerRadius: 18).fill(.white.opacity(0.105))
+                        .frame(width: width, height: height)
+                        .offset(x: width * CGFloat(index))
+                }
 
-            for fraction in stride(from: 0.0, through: 1.0, by: 0.5) {
-                let y = top + (bottom - top) * CGFloat(fraction)
-                var grid = Path()
-                grid.move(to: CGPoint(x: 0, y: y))
-                grid.addLine(to: CGPoint(x: size.width, y: y))
-                context.stroke(
-                    grid,
-                    with: .color(.white.opacity(0.12)),
-                    style: StrokeStyle(lineWidth: 1, dash: [4 * layoutScale, 6 * layoutScale])
-                )
-            }
+                TemperatureCurves(points: points, selected: selected, scale: tempScale)
+                    .frame(height: height * 0.46)
+                    .offset(y: height * 0.09)
+                    .accessibilityHidden(true)
 
-            for (index, point) in points.enumerated() {
-                let x = points.count == 1 ? size.width / 2 : CGFloat(index) * step
-                let rainFraction = min(max(point.precipitationProbability / 100, 0), 1)
-                let rainHeight = (bottom - top) * rainFraction * 0.36
-                let barRect = CGRect(
-                    x: x - rainBarWidth / 2,
-                    y: bottom - rainHeight,
-                    width: rainBarWidth,
-                    height: max(2 * layoutScale, rainHeight)
-                )
-                context.fill(
-                    Path(roundedRect: barRect, cornerRadius: 3 * layoutScale),
-                    with: .color(.blue.opacity(0.48))
-                )
-
-                let temperatureY = top + (maximum - point.temperature) / span * (bottom - top)
-                let apparentY = top + (maximum - point.apparentTemperature) / span * (bottom - top)
-                fillPoint(
-                    &context,
-                    at: CGPoint(x: x, y: temperatureY),
-                    radius: index.isMultiple(of: 3) ? 5 * layoutScale : 3.5 * layoutScale,
-                    color: .white
-                )
-                fillPoint(
-                    &context,
-                    at: CGPoint(x: x, y: apparentY),
-                    radius: index.isMultiple(of: 3) ? 4.5 * layoutScale : 3 * layoutScale,
-                    color: .orange.opacity(0.90)
-                )
-
-                guard index.isMultiple(of: 3) else { continue }
-                context.draw(
-                    Text("\(point.temperature.formattedTemperature(unit: unit))° / \(point.apparentTemperature.formattedTemperature(unit: unit))°")
-                        .font(.system(size: 13 * layoutScale, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.78)),
-                    at: CGPoint(x: x, y: max(8 * layoutScale, min(temperatureY, apparentY) - 13 * layoutScale))
-                )
-                context.draw(
-                    Text("\(Int(point.precipitationProbability.rounded()))%")
-                        .font(.system(size: 12 * layoutScale, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.cyan.opacity(0.92)),
-                    at: CGPoint(x: x, y: max(8 * layoutScale, bottom - rainHeight - 12 * layoutScale))
-                )
-            }
-
-            if let selectedPoint,
-               let selectedIndex = points.firstIndex(where: { $0.id == selectedPoint.id }) {
-                let x = points.count == 1 ? size.width / 2 : CGFloat(selectedIndex) * step
-                var selection = Path()
-                selection.move(to: CGPoint(x: x, y: top))
-                selection.addLine(to: CGPoint(x: x, y: bottom))
-                context.stroke(
-                    selection,
-                    with: .color(.yellow.opacity(0.82)),
-                    style: StrokeStyle(lineWidth: 2 * layoutScale, dash: [5 * layoutScale, 5 * layoutScale])
-                )
+                HStack(spacing: 0) {
+                    ForEach(points) { p in
+                        let active = p.time == selected
+                        Button { open(p.time) } label: {
+                            VStack(spacing: 0) {
+                                Text(p.temperature.degrees(settings.temperatureUnit))
+                                    .tvType(24, active ? .semibold : .regular).singleLine()
+                                    .frame(height: height * 0.09)
+                                Spacer(minLength: 0)
+                                WeatherSymbol(code: p.weatherCode, isDay: p.isDay, size: 35, visibility: p.visibility)
+                                    .frame(height: height * 0.11)
+                                HStack(alignment: .bottom, spacing: 5) {
+                                    Capsule().fill(Color.raynIce.opacity(active ? 1 : 0.67))
+                                        .frame(width: 12, height: p.precipitationProbability / 100 * height * 0.17)
+                                    Capsule().fill(Color.raynMint.opacity(active ? 1 : 0.63))
+                                        .frame(width: 12, height: windScale.fraction(p.windSpeed) * height * 0.17)
+                                }
+                                .frame(height: height * 0.2, alignment: .bottom)
+                                Rule()
+                                Text(hourLabel(p.time)).tvType(22, active ? .semibold : .regular)
+                                    .singleLine(0.6).monospacedDigit()
+                                    .foregroundStyle(.white.opacity(active ? 1 : 0.72))
+                                    .frame(height: height * 0.12)
+                            }
+                            .padding(.horizontal, 3)
+                            .frame(width: width, height: height)
+                        }
+                        .buttonStyle(FocusButtonStyle(radius: 18, inset: 0))
+                        .focused(focus, equals: p.time)
+                        .accessibilityLabel(Text(clock.spokenTime(p.time) + "  " + WeatherCodeMapper.description(for: p.weatherCode, isDay: p.isDay, visibility: p.visibility)))
+                        .accessibilityValue(Text(accessibleValues(p)))
+                        .accessibilityIdentifier("hour-point")
+                        .accessibilityAddTraits(active ? .isSelected : [])
+                    }
+                }
+                .focusSection()
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("24-hour temperature, feels-like, rain probability, and wind chart")
     }
 
-    private func fillPoint(
-        _ context: inout GraphicsContext,
-        at point: CGPoint,
-        radius: CGFloat,
-        color: Color
-    ) {
-        context.fill(Path(ellipseIn: CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2)), with: .color(color))
+    private func hourLabel(_ date: Date) -> String {
+        let hour = clock.calendar.component(.hour, from: date)
+        if clock.calendar.component(.minute, from: date) != 0 { return clock.time(date) }
+        if clock.format == .twentyFourHour { return String(format: "%02d", hour) }
+        return WeatherDateFormatterCache.string(from: date, template: "ha", timezone: clock.calendar.timeZone)
+    }
+
+    private func accessibleValues(_ point: HourlyForecastPoint) -> String {
+        [
+            point.temperature.degrees(settings.temperatureUnit),
+            String(localized: "Feels Like") + " " + point.apparentTemperature.degrees(settings.temperatureUnit),
+            String(localized: "Precipitation Chance") + " " + point.precipitationProbability.percent,
+            point.windDirection.compassDirection + " " + point.windSpeed.formattedSpeed(system: settings.measurementSystem)
+        ].joined(separator: ", ")
     }
 }
 
-private struct WindSpeedBarsCanvas: View {
+private struct TemperatureCurves: View {
     let points: [HourlyForecastPoint]
-    let system: MeasurementSystem
-    @Environment(\.raynLayoutScale) private var layoutScale
+    let selected: Date
+    let scale: PlotScale
 
     var body: some View {
-        HStack(spacing: 10 * layoutScale) {
-            Label("Wind Speed", systemImage: "wind")
-                .font(.system(size: 18 * layoutScale, weight: .semibold, design: .rounded))
-                .foregroundStyle(.mint.opacity(0.86))
-                .frame(width: 90 * layoutScale, alignment: .leading)
-
-            Canvas(rendersAsynchronously: true) { context, size in
-                guard !points.isEmpty else { return }
-                let maximum = maximumSpeed
-                let step = size.width / CGFloat(max(points.count, 1))
-                let barWidth = max(3 * layoutScale, step * 0.58)
-                for (index, point) in points.enumerated() {
-                    let value = displayedSpeed(point.windSpeed)
-                    let height = max(2 * layoutScale, size.height * CGFloat(value / maximum))
-                    let x = step * (CGFloat(index) + 0.5) - barWidth / 2
-                    let rect = CGRect(x: x, y: size.height - height, width: barWidth, height: height)
-                    context.fill(
-                        Path(roundedRect: rect, cornerRadius: 2 * layoutScale),
-                        with: .color(.mint.opacity(index.isMultiple(of: 3) ? 0.95 : 0.68))
-                    )
-                    if index.isMultiple(of: 3) {
-                        context.draw(
-                            Text(value.formattedNumber(decimals: 0))
-                                .font(.system(size: 12 * layoutScale, weight: .semibold, design: .rounded))
-                                .foregroundStyle(.mint.opacity(0.90)),
-                            at: CGPoint(x: x + barWidth / 2, y: max(7 * layoutScale, size.height - height - 8 * layoutScale))
-                        )
+        Canvas { context, size in
+            let width = size.width / CGFloat(max(1, points.count))
+            func position(_ index: Int, _ value: Double) -> CGPoint {
+                CGPoint(x: width * (CGFloat(index) + 0.5), y: size.height * (0.9 - 0.8 * scale.fraction(value)))
+            }
+            func curve(_ key: KeyPath<HourlyForecastPoint, Double>) -> Path {
+                var path = Path()
+                for (i, p) in points.enumerated() {
+                    let dest = position(i, p[keyPath: key])
+                    if i == 0 { path.move(to: dest) }
+                    else {
+                        let start = position(i - 1, points[i-1][keyPath: key])
+                        let mid = (start.x + dest.x) / 2
+                        path.addCurve(to: dest, control1: CGPoint(x: mid, y: start.y), control2: CGPoint(x: mid, y: dest.y))
                     }
                 }
+                return path
             }
-            .frame(height: 58 * layoutScale)
 
-            Text(system == .metric ? "km/h" : "mph")
-                .font(.system(size: 16 * layoutScale, weight: .medium, design: .rounded))
-                .foregroundStyle(.white.opacity(0.48))
-                .frame(width: 48 * layoutScale, alignment: .trailing)
+            let line = curve(\.temperature)
+            var area = line
+            area.addLine(to: CGPoint(x: size.width - width / 2, y: size.height))
+            area.addLine(to: CGPoint(x: width / 2, y: size.height))
+            area.closeSubpath()
+            context.fill(area, with: .linearGradient(
+                Gradient(colors: [Color.raynIce.opacity(0.22), .clear]), startPoint: .zero,
+                endPoint: CGPoint(x: 0, y: size.height)
+            ))
+            context.stroke(curve(\.apparentTemperature), with: .color(.raynGold),
+                           style: StrokeStyle(lineWidth: 2.8, lineCap: .round, dash: [5, 8]))
+            context.stroke(line, with: .color(.white), lineWidth: 3)
+            for (i, point) in points.enumerated() {
+                let p = position(i, point.temperature)
+                let radius: CGFloat = point.time == selected ? 8.5 : 4
+                let marker = Path(ellipseIn: CGRect(x: p.x - radius, y: p.y - radius, width: 2 * radius, height: 2 * radius))
+                context.fill(marker, with: .color(.white))
+            }
         }
-    }
-
-    private var maximumSpeed: Double {
-        let maximum = points.map { displayedSpeed($0.windSpeed) }.max() ?? 0
-        return max(maximum * 1.25, 10)
-    }
-
-    private func displayedSpeed(_ value: Double) -> Double {
-        system == .metric ? value : value * 0.621371
     }
 }

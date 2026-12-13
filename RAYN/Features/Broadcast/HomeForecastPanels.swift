@@ -1,0 +1,267 @@
+import SwiftUI
+
+struct HomeHours: View {
+    let snapshot: WeatherSnapshot
+    let preview: HomeForecast
+    let clock: WeatherClock
+    let now: Date
+    let openHour: (Date?) -> Void
+    let openConditions: () -> Void
+    let openAlerts: () -> Void
+    @Environment(AppState.self) private var appState
+
+    @State private var showsEventDay = false
+    @State private var eventSelection: Date?
+
+    private var canOpen: Bool { appState.visibleScenes.contains(.hourly) }
+
+    var body: some View {
+        let rain = preview.slots.contains { ($0.reading?.precipitationProbability ?? 0) >= 20 }
+        // Keep an even cadence for short labels. Give long translations
+        // such as Sonnenuntergang more room without losing a forecast hour.
+        let labels = [String(localized: "Sunrise"), String(localized: "Sunset")]
+        let eventWidth: CGFloat = labels.contains { $0.count > 9 } ? 1.5 : 1
+        let columns = preview.slots.reduce(CGFloat.zero) { $0 + ($1.sunrise == nil ? 1 : eventWidth) }
+        VStack(spacing: 0) {
+            heading.frame(height: 66).padding(.horizontal, 18)
+            Rule().padding(.horizontal, 28)
+            GeometryReader { geometry in
+                let width = geometry.size.width / max(1, columns)
+                HStack(spacing: 0) {
+                    ForEach(preview.slots) { slot in
+                        column(slot, rain: rain)
+                            .frame(width: width * (slot.sunrise == nil ? 1 : eventWidth), height: geometry.size.height)
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+        }
+        .background(HomePanel())
+        .fullScreenCover(isPresented: $showsEventDay) {
+            DayDetail(selection: $eventSelection).pausesRotation(.dailyDetail)
+        }
+    }
+
+    @ViewBuilder private var heading: some View {
+        if let alert = snapshot.activeAlerts(at: now).first {
+            HomeLink(identifier: "official-alerts", action: openAlerts) {
+                HomeHeading(symbol: "exclamationmark.triangle.fill", title: alert.title, warning: true)
+            }
+        } else if snapshot.alertAvailability == .unavailable {
+            HomeLink(identifier: "official-alerts", action: openAlerts) {
+                HomeHeading(symbol: "exclamationmark.shield", title: String(localized: "Alert updates unavailable"), warning: true)
+            }
+        } else if let warning = WeatherAdvisoryBuilder.make(from: snapshot, at: now, system: appState.settings.measurementSystem)
+            .first(where: { $0.level == .warning }) {
+            HomeLink(identifier: "weather-advisory", action: openConditions) {
+                HomeHeading(symbol: warning.symbolName, title: warning.detail, warning: true)
+            }
+        } else {
+            HomeLink(identifier: "hourly-summary", action: canOpen ? { openHour(nil) } : nil) {
+                HomeHeading(symbol: "clock", title: preview.headline, disclosure: canOpen)
+                    .accessibilityHint(Text(canOpen ? String(localized: "Next 24 Hours") : ""))
+            }
+        }
+    }
+
+    @ViewBuilder private func column(_ slot: HomeForecast.Slot, rain: Bool) -> some View {
+        let value = HomeHour(slot: slot, clock: clock, unit: appState.settings.temperatureUnit, showsRain: rain)
+        if let date = slot.eventDay {
+            // Astronomy opens on the current day. A post-midnight event
+            // instead leads to the matching date in the forecast.
+            let today = clock.calendar.isDate(date, inSameDayAs: now)
+            let destination: BroadcastScene = today ? .astronomy : .daily
+            HomeLink(identifier: "solar-event", action: appState.visibleScenes.contains(destination) ? {
+                if today {
+                    appState.select(scene: .astronomy)
+                } else {
+                    eventSelection = date
+                    showsEventDay = true
+                }
+            } : nil) { value }
+        } else {
+            HomeLink(identifier: slot.time == nil ? "hour-now" : "hour-preview",
+                     action: canOpen ? { openHour(slot.time) } : nil) { value }
+        }
+    }
+}
+
+private struct HomeHour: View {
+    let slot: HomeForecast.Slot
+    let clock: WeatherClock
+    let unit: TemperatureUnit
+    let showsRain: Bool
+    @Environment(\.raynLayoutScale) private var scale
+
+    var body: some View {
+        let event = slot.sunrise == true ? String(localized: "Sunrise") : String(localized: "Sunset")
+        VStack(spacing: showsRain ? 7 : 13) {
+            Text(slot.title).tvType(25, slot.time == nil ? .semibold : .regular)
+                .singleLine(0.65).foregroundStyle(.white.opacity(slot.time == nil ? 1 : 0.9))
+                .frame(height: 32 * scale)
+            if let reading = slot.reading {
+                WeatherSymbol(code: reading.weatherCode, isDay: reading.isDay, size: 43, visibility: reading.visibility)
+                VStack(spacing: 5) {
+                    if showsRain {
+                        Text(reading.precipitationProbability.percent)
+                            .tvType(23, .medium).foregroundStyle(Color.raynIce)
+                            .opacity(reading.precipitationProbability >= 20 ? 1 : 0)
+                    }
+                    Text(reading.temperature.degrees(unit)).tvType(34, .medium).singleLine()
+                }
+                .frame(height: (showsRain ? 75 : 43) * scale)
+            } else if let sunrise = slot.sunrise {
+                Image(systemName: sunrise ? "sunrise.fill" : "sunset.fill")
+                    .resizable().scaledToFit().foregroundStyle(Color.raynGold)
+                    .frame(width: 43 * scale, height: 43 * scale)
+                Text(event).tvType(24, .medium).lineLimit(2).minimumScaleFactor(0.68)
+                    .multilineTextAlignment(.center)
+                    .padding(.bottom, 5 * scale)
+                    .frame(height: (showsRain ? 75 : 43) * scale, alignment: .bottom)
+            }
+        }
+        .monospacedDigit()
+        .padding(.horizontal, 5)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(label(event: event)))
+        .accessibilityValue(Text(value))
+    }
+
+    private func label(event: String) -> String {
+        let time = slot.time.map { clock.spokenTime($0) } ?? slot.title
+        guard let reading = slot.reading else { return event + " " + time }
+        return time + "  " + WeatherCodeMapper.description(for: reading.weatherCode, isDay: reading.isDay,
+                                                          visibility: reading.visibility)
+    }
+
+    private var value: String {
+        guard let reading = slot.reading else { return slot.eventDay.map(clock.dateLabel) ?? "" }
+        return reading.temperature.degrees(unit) + ", " + String(localized: "Precipitation Chance") +
+            " " + reading.precipitationProbability.percent
+    }
+}
+
+struct HomeDays: View {
+    let days: [DailyForecastPoint]
+    let clock: WeatherClock
+    let now: Date
+    let current: Double?
+    let sunlight: Double
+    @Environment(AppState.self) private var appState
+    @FocusState private var focused: Date?
+    @State private var selection: Date?
+    @State private var showsDay = false
+
+    var body: some View {
+        let canOpen = !days.isEmpty && appState.visibleScenes.contains(.daily)
+        let range = PlotScale(days.flatMap { [$0.low, $0.high] }, minimumSpan: 4)
+        let calendar = clock.calendar
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: now)
+        VStack(spacing: 0) {
+            HomeLink(identifier: "daily-summary", action: canOpen ? { appState.select(scene: .daily) } : nil) {
+                HomeHeading(symbol: "calendar",
+                            title: canOpen ? String(localized: "10-Day Forecast") : String(localized: "Forecast"),
+                            disclosure: canOpen)
+            }
+            .frame(height: 66)
+            Rule().padding(.horizontal, 10)
+            if days.isEmpty {
+                Text("No reading").tvType(27).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ForEach(days) { day in
+                    let today = calendar.isDate(day.date, inSameDayAs: now)
+                    let next = tomorrow.map { calendar.isDate(day.date, inSameDayAs: $0) } ?? false
+                    let row = HomeDayRow(day: day, clock: clock, today: today, tomorrow: next, range: range,
+                                         current: today ? current : nil, unit: appState.settings.temperatureUnit)
+                    if canOpen {
+                        Button {
+                            selection = day.date
+                            showsDay = true
+                        } label: { row }
+                        .buttonStyle(FocusButtonStyle(radius: 16, inset: -1))
+                        .focused($focused, equals: day.date)
+                        .accessibilityHint("Press Select to view detailed weather")
+                        .accessibilityIdentifier("day-preview")
+                    } else { row }
+                    if day.date != days.last?.date { Rule().padding(.horizontal, 10) }
+                }
+            }
+        }
+        .padding(.horizontal, 17)
+        .padding(.bottom, 7)
+        .background(HomePanel(sunlight: sunlight))
+        .fullScreenCover(isPresented: $showsDay, onDismiss: restoreDayFocus) {
+            DayDetail(selection: $selection).pausesRotation(.dailyDetail)
+        }
+    }
+
+    private func restoreDayFocus() {
+        // Detail can navigate beyond the home preview, or across midnight.
+        guard let selection else { return }
+        focused = days.last(where: { $0.date <= selection })?.date ?? days.first?.date
+    }
+}
+
+private struct HomeDayRow: View {
+    let day: DailyForecastPoint
+    let clock: WeatherClock
+    let today: Bool
+    let tomorrow: Bool
+    let range: PlotScale
+    let current: Double?
+    let unit: TemperatureUnit
+
+    private var title: String {
+        if today { return String(localized: "Today") }
+        if tomorrow { return String(localized: "Tomorrow") }
+        return day.date.formatted(.shortWeekday, timezoneIdentifier: clock.timezoneIdentifier)
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            HStack(spacing: 0) {
+                Text(title).tvType(27, .medium).frame(width: width * 0.191, alignment: .leading)
+                WeatherSymbol(code: day.weatherCode, isDay: true, size: 37).frame(width: width * 0.08)
+                Text(day.precipitationProbability.percent).tvType(23, .medium)
+                    .foregroundStyle(Color.raynIce)
+                    .opacity(day.precipitationProbability >= 20 ? 1 : 0)
+                    .padding(.leading, 4)
+                    .frame(width: width * 0.13, alignment: .leading)
+                Text(day.low.degrees(unit)).foregroundStyle(.white.opacity(0.78))
+                    .frame(width: width * 0.116, alignment: .trailing)
+                WeatherRangeBar(day: day, range: range, current: current)
+                    .padding(.leading, 16)
+                    .padding(.trailing, 8)
+                Text(day.high.degrees(unit)).frame(width: width * 0.123, alignment: .trailing)
+            }
+            .tvType(29, .medium)
+            .singleLine(0.68)
+            .monospacedDigit()
+            .frame(width: width, height: geometry.size.height)
+        }
+        .padding(.horizontal, 10)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(clock.dateLabel(day.date) + "  " + WeatherCodeMapper.description(for: day.weatherCode, isDay: true)))
+        .accessibilityValue(Text(day.highLowDescription(in: unit) + ", " + String(localized: "Precipitation Chance") +
+                                 " " + day.precipitationProbability.percent))
+    }
+}
+
+/// A hidden destination keeps the reading legible without leaving a dead
+/// stop in the focus path or announcing an unavailable button to VoiceOver.
+private struct HomeLink<Content: View>: View {
+    let identifier: String
+    let action: (() -> Void)?
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        if let action {
+            Button(action: action) { content }
+                .buttonStyle(FocusButtonStyle(radius: 16, inset: 1))
+                .accessibilityIdentifier(identifier)
+        } else { content }
+    }
+}

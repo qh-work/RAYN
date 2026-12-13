@@ -25,7 +25,7 @@ struct AppleWeatherKitProvider: ForecastProvider {
             guard weather.dailyForecast.count >= 10 else {
                 throw WeatherProviderError.invalidResponse
             }
-            var snapshot = makeSnapshot(from: weather, location: location)
+            var snapshot = try makeSnapshot(from: weather, location: location)
             snapshot.sourceAttributions = [
                 DataAttribution(id: "apple-weather", title: attribution.serviceName,
                                 detail: attribution.legalAttributionText,
@@ -41,24 +41,25 @@ struct AppleWeatherKitProvider: ForecastProvider {
         }
     }
 
-    func makeSnapshot(from weather: Weather, location: SavedLocation, now: Date = Date()) -> WeatherSnapshot {
+    func makeSnapshot(from weather: Weather, location: SavedLocation, now: Date = Date()) throws -> WeatherSnapshot {
         let currentWeather = weather.currentWeather
-        let hourlyForecast = Array(weather.hourlyForecast.prefix(48))
+        let hourlyForecast = Array(weather.hourlyForecast.lazy
+            .filter { $0.date > currentWeather.date.addingTimeInterval(-3600) }.prefix(48))
         let dailyForecast = Array(weather.dailyForecast.prefix(10))
-        let nearestHour = hourlyForecast.min {
-            abs($0.date.timeIntervalSince(currentWeather.date)) < abs($1.date.timeIntervalSince(currentWeather.date))
+        guard hourlyForecast.count >= 24, let nearestHour = hourlyForecast.first,
+              dailyForecast.count == 10, let currentDay = dailyForecast.first else {
+            throw WeatherProviderError.invalidResponse
         }
-        let currentDay = dailyForecast.first
         let currentCode = WeatherKitConditionMapper.wmoCode(for: currentWeather.condition)
-        let currentPrecipitation = nearestHour?.precipitationAmount.converted(to: .millimeters).value ?? 0
-        let currentSnowfall = nearestHour?.snowfallAmount.converted(to: .millimeters).value ?? 0
-        let currentProbability = (nearestHour?.precipitationChance ?? 0) * 100
+        let currentPrecipitation = nearestHour.precipitationAmount.converted(to: .millimeters).value
+        let currentSnowfall = nearestHour.snowfallAmount.converted(to: .centimeters).value
+        let currentProbability = nearestHour.precipitationChance * 100
 
         let current = CurrentConditions(
             temperature: currentWeather.temperature.converted(to: .celsius).value,
             feelsLike: currentWeather.apparentTemperature.converted(to: .celsius).value,
-            high: currentDay?.highTemperature.converted(to: .celsius).value ?? currentWeather.temperature.converted(to: .celsius).value,
-            low: currentDay?.lowTemperature.converted(to: .celsius).value ?? currentWeather.temperature.converted(to: .celsius).value,
+            high: currentDay.highTemperature.converted(to: .celsius).value,
+            low: currentDay.lowTemperature.converted(to: .celsius).value,
             relativeHumidity: currentWeather.humidity * 100,
             dewPoint: currentWeather.dewPoint.converted(to: .celsius).value,
             pressure: currentWeather.pressure.converted(to: .hectopascals).value,
@@ -72,16 +73,16 @@ struct AppleWeatherKitProvider: ForecastProvider {
             precipitation: currentPrecipitation,
             weatherCode: currentCode,
             isDay: currentWeather.isDaylight,
-            sunrise: currentDay?.sun.sunrise,
-            sunset: currentDay?.sun.sunset,
-            rain: currentPrecipitation > 0 ? currentPrecipitation : nil,
+            sunrise: currentDay.sun.sunrise,
+            sunset: currentDay.sun.sunset,
+            rain: [51, 53, 55, 61, 63, 65, 80, 81, 82].contains(currentCode) ? currentPrecipitation : nil,
             snowfall: currentSnowfall > 0 ? currentSnowfall : nil,
             cloudCoverLow: nil,
             cloudCoverMid: nil,
             cloudCoverHigh: nil,
-            daylightDuration: Self.daylightDuration(sunrise: currentDay?.sun.sunrise, sunset: currentDay?.sun.sunset),
-            moonrise: currentDay?.moon.moonrise,
-            moonset: currentDay?.moon.moonset
+            daylightDuration: Self.daylightDuration(sunrise: currentDay.sun.sunrise, sunset: currentDay.sun.sunset),
+            moonrise: currentDay.moon.moonrise,
+            moonset: currentDay.moon.moonset
         )
 
         let hourly = hourlyForecast.map { hour in
@@ -91,7 +92,7 @@ struct AppleWeatherKitProvider: ForecastProvider {
                 apparentTemperature: hour.apparentTemperature.converted(to: .celsius).value,
                 precipitationProbability: hour.precipitationChance * 100,
                 precipitation: hour.precipitationAmount.converted(to: .millimeters).value,
-                snowfall: hour.snowfallAmount.converted(to: .millimeters).value,
+                snowfall: hour.snowfallAmount.converted(to: .centimeters).value,
                 windSpeed: Self.speedInKilometersPerHour(hour.wind.speed),
                 windDirection: hour.wind.direction.converted(to: .degrees).value,
                 weatherCode: WeatherKitConditionMapper.wmoCode(for: hour.condition),
@@ -101,24 +102,6 @@ struct AppleWeatherKitProvider: ForecastProvider {
                 uvIndex: Double(hour.uvIndex.value)
             )
         }
-
-        let safeHourly = hourly.isEmpty
-            ? [HourlyForecastPoint(
-                time: currentWeather.date,
-                temperature: current.temperature,
-                apparentTemperature: current.feelsLike,
-                precipitationProbability: current.precipitationProbability,
-                precipitation: current.precipitation,
-                snowfall: currentSnowfall,
-                windSpeed: current.windSpeed,
-                windDirection: current.windDirection,
-                weatherCode: current.weatherCode,
-                isDay: current.isDay,
-                windGust: current.windGust,
-                visibility: current.visibility,
-                uvIndex: current.uvIndex
-            )]
-            : hourly
 
         let daily = dailyForecast.map { day in
             DailyForecastPoint(
@@ -133,7 +116,9 @@ struct AppleWeatherKitProvider: ForecastProvider {
                 sunrise: day.sun.sunrise,
                 sunset: day.sun.sunset,
                 uvIndex: Double(day.uvIndex.value),
-                daylightDuration: Self.daylightDuration(sunrise: day.sun.sunrise, sunset: day.sun.sunset)
+                daylightDuration: Self.daylightDuration(sunrise: day.sun.sunrise, sunset: day.sun.sunset),
+                moonrise: day.moon.moonrise,
+                moonset: day.moon.moonset
             )
         }
 
@@ -141,7 +126,7 @@ struct AppleWeatherKitProvider: ForecastProvider {
             location: location,
             timezoneIdentifier: location.timezoneIdentifier,
             current: current,
-            hourly: safeHourly,
+            hourly: hourly,
             daily: daily,
             airQuality: nil,
             radar: .unavailable,

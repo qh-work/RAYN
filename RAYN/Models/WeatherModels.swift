@@ -1,245 +1,5 @@
 import Foundation
 
-enum BroadcastScene: String, CaseIterable, Codable, Identifiable {
-    case current
-    case hourly
-    case daily
-    case radar
-    case airQuality
-    case astronomy
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .current: return String(localized: "Now")
-        case .hourly: return String(localized: "24 Hours")
-        case .daily: return String(localized: "10-Day Forecast")
-        case .radar: return String(localized: "Precipitation Radar")
-        case .airQuality: return String(localized: "Air Quality")
-        case .astronomy: return String(localized: "Sun & Moon")
-        }
-    }
-
-    var symbolName: String {
-        switch self {
-        case .current: return "sun.max.fill"
-        case .hourly: return "chart.xyaxis.line"
-        case .daily: return "calendar"
-        case .radar: return "dot.radiowaves.left.and.right"
-        case .airQuality: return "aqi.medium"
-        case .astronomy: return "moon.stars.fill"
-        }
-    }
-}
-
-enum TemperatureUnit: String, Codable, CaseIterable {
-    case celsius
-    case fahrenheit
-
-    var title: String {
-        self == .celsius ? String(localized: "Celsius (°C)") : String(localized: "Fahrenheit (°F)")
-    }
-}
-
-enum MeasurementSystem: String, Codable, CaseIterable {
-    case metric
-    case imperial
-
-    var title: String { self == .metric ? String(localized: "Metric") : String(localized: "Imperial") }
-}
-
-enum ClockFormat: String, Codable, CaseIterable {
-    case twentyFourHour
-    case twelveHour
-
-    var title: String {
-        self == .twentyFourHour ? String(localized: "24-Hour") : String(localized: "12-Hour")
-    }
-}
-
-enum DynamicIntensity: String, Codable, CaseIterable {
-    case low
-    case medium
-    case high
-
-    var title: String {
-        switch self {
-        case .low: return String(localized: "Low")
-        case .medium: return String(localized: "Medium")
-        case .high: return String(localized: "High")
-        }
-    }
-
-    var particleCount: Int {
-        switch self {
-        case .low: return 18
-        case .medium: return 34
-        case .high: return 52
-        }
-    }
-}
-
-enum ViewingDistance: String, Codable, CaseIterable {
-    case near
-    case standard
-    case far
-
-    var title: String {
-        switch self {
-        case .near: return String(localized: "Near")
-        case .standard: return String(localized: "Standard")
-        case .far: return String(localized: "Far")
-        }
-    }
-
-    var scale: Double {
-        switch self {
-        case .near: return 0.98
-        case .standard: return 1.10
-        case .far: return 1.22
-        }
-    }
-}
-
-struct AppSettings: Codable, Equatable {
-    var useCurrentLocation = true
-    var temperatureUnit: TemperatureUnit = .celsius
-    var measurementSystem: MeasurementSystem = .metric
-    var clockFormat: ClockFormat = .twentyFourHour
-    // Manual navigation is the television-friendly default. Automatic scene
-    // rotation remains available as an explicit opt-in in Settings.
-    var automaticRotation = false
-    var rotationSeconds = 15.0
-    var hiddenScenes: Set<BroadcastScene> = []
-    /// User-defined navigation order. New scenes are appended automatically
-    /// so settings saved by an older release remain forward-compatible.
-    var sceneOrder: [BroadcastScene] = BroadcastScene.allCases
-    var dynamicIntensity: DynamicIntensity = .medium
-    var viewingDistance: ViewingDistance = .standard
-    var lightningEnabled = true
-    var nightDimMode = false
-    var keepScreenAwake = false
-    var reduceMotion = false
-
-    init() {}
-
-    var orderedScenes: [BroadcastScene] {
-        Self.sanitizedSceneOrder(sceneOrder)
-    }
-
-    mutating func normalizeSceneOrder() {
-        sceneOrder = orderedScenes
-    }
-
-    static func sanitizedSceneOrder(_ proposedOrder: [BroadcastScene]) -> [BroadcastScene] {
-        var seen = Set<BroadcastScene>()
-        let validOrder = proposedOrder.filter { seen.insert($0).inserted }
-        return validOrder + BroadcastScene.allCases.filter { !seen.contains($0) }
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case useCurrentLocation
-        case temperatureUnit
-        case measurementSystem
-        case clockFormat
-        case automaticRotation
-        case rotationSeconds
-        case hiddenScenes
-        case sceneOrder
-        case dynamicIntensity
-        case viewingDistance
-        case lightningEnabled
-        case nightDimMode
-        case keepScreenAwake
-        case reduceMotion
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        useCurrentLocation = try container.decodeIfPresent(Bool.self, forKey: .useCurrentLocation) ?? true
-        temperatureUnit = try container.decodeIfPresent(TemperatureUnit.self, forKey: .temperatureUnit) ?? .celsius
-        measurementSystem = try container.decodeIfPresent(MeasurementSystem.self, forKey: .measurementSystem) ?? .metric
-        clockFormat = try container.decodeIfPresent(ClockFormat.self, forKey: .clockFormat) ?? .twentyFourHour
-        automaticRotation = try container.decodeIfPresent(Bool.self, forKey: .automaticRotation) ?? false
-        rotationSeconds = try container.decodeIfPresent(Double.self, forKey: .rotationSeconds) ?? 15
-        hiddenScenes = try container.decodeIfPresent(Set<BroadcastScene>.self, forKey: .hiddenScenes) ?? []
-        sceneOrder = Self.sanitizedSceneOrder(
-            try container.decodeIfPresent([BroadcastScene].self, forKey: .sceneOrder) ?? []
-        )
-        dynamicIntensity = try container.decodeIfPresent(DynamicIntensity.self, forKey: .dynamicIntensity) ?? .medium
-        viewingDistance = try container.decodeIfPresent(ViewingDistance.self, forKey: .viewingDistance) ?? .standard
-        lightningEnabled = try container.decodeIfPresent(Bool.self, forKey: .lightningEnabled) ?? true
-        nightDimMode = try container.decodeIfPresent(Bool.self, forKey: .nightDimMode) ?? false
-        keepScreenAwake = try container.decodeIfPresent(Bool.self, forKey: .keepScreenAwake) ?? false
-        reduceMotion = try container.decodeIfPresent(Bool.self, forKey: .reduceMotion) ?? false
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(useCurrentLocation, forKey: .useCurrentLocation)
-        try container.encode(temperatureUnit, forKey: .temperatureUnit)
-        try container.encode(measurementSystem, forKey: .measurementSystem)
-        try container.encode(clockFormat, forKey: .clockFormat)
-        try container.encode(automaticRotation, forKey: .automaticRotation)
-        try container.encode(rotationSeconds, forKey: .rotationSeconds)
-        try container.encode(hiddenScenes, forKey: .hiddenScenes)
-        try container.encode(orderedScenes, forKey: .sceneOrder)
-        try container.encode(dynamicIntensity, forKey: .dynamicIntensity)
-        try container.encode(viewingDistance, forKey: .viewingDistance)
-        try container.encode(lightningEnabled, forKey: .lightningEnabled)
-        try container.encode(nightDimMode, forKey: .nightDimMode)
-        try container.encode(keepScreenAwake, forKey: .keepScreenAwake)
-        try container.encode(reduceMotion, forKey: .reduceMotion)
-    }
-}
-
-struct SavedLocation: Codable, Identifiable, Equatable, Hashable {
-    var id: UUID
-    var name: String
-    var administrativeArea: String
-    var country: String
-    var latitude: Double
-    var longitude: Double
-    var timezoneIdentifier: String
-    var isFavorite: Bool
-
-    init(
-        id: UUID = UUID(),
-        name: String,
-        administrativeArea: String,
-        country: String,
-        latitude: Double,
-        longitude: Double,
-        timezoneIdentifier: String,
-        isFavorite: Bool = true
-    ) {
-        self.id = id
-        self.name = name
-        self.administrativeArea = administrativeArea
-        self.country = country
-        self.latitude = latitude
-        self.longitude = longitude
-        self.timezoneIdentifier = timezoneIdentifier
-        self.isFavorite = isFavorite
-    }
-
-    var subtitle: String {
-        [administrativeArea, country].filter { !$0.isEmpty }.joined(separator: " · ")
-    }
-
-    static let currentPlaceholder = SavedLocation(
-        id: UUID(uuidString: "00000000-0000-0000-0000-000000000002") ?? UUID(),
-        name: String(localized: "Locating…"),
-        administrativeArea: "",
-        country: "",
-        latitude: 0,
-        longitude: 0,
-        timezoneIdentifier: TimeZone.current.identifier,
-        isFavorite: false
-    )
-}
-
 struct CurrentConditions: Codable, Equatable {
     var temperature: Double
     var feelsLike: Double
@@ -253,7 +13,7 @@ struct CurrentConditions: Codable, Equatable {
     var windSpeed: Double
     var windDirection: Double
     var windGust: Double
-    var uvIndex: Double
+    var uvIndex: Double?
     var precipitationProbability: Double
     var precipitation: Double
     var weatherCode: Int
@@ -301,6 +61,8 @@ struct DailyForecastPoint: Codable, Identifiable, Equatable {
     var sunset: Date?
     var uvIndex: Double? = nil
     var daylightDuration: Double? = nil
+    var moonrise: Date? = nil
+    var moonset: Date? = nil
 }
 
 struct PollutantValue: Codable, Identifiable, Equatable {
@@ -309,51 +71,62 @@ struct PollutantValue: Codable, Identifiable, Equatable {
     var title: String
     var value: Double
     var unit: String
-    var reference: Double
+}
+
+struct AirQualityPoint: Codable, Equatable, Identifiable {
+    var id: Date { time }
+    let time: Date
+    let value: Double?
+    var concentrations: [String: Double]? = nil
 }
 
 struct AirQualitySnapshot: Codable, Equatable {
     var europeanAQI: Double
-    var pm25: Double
-    var pm10: Double
-    var ozone: Double
-    var nitrogenDioxide: Double
-    var sulphurDioxide: Double
-    var carbonMonoxide: Double
+    var pm25: Double?
+    var pm10: Double?
+    var ozone: Double?
+    var nitrogenDioxide: Double?
+    var sulphurDioxide: Double?
+    var carbonMonoxide: Double?
     var updatedAt: Date
     /// Time at which the provider response was received by the app.
     var fetchedAt: Date? = nil
-    var hourlyAQI: [Double]
+    var hourly: [AirQualityPoint]? = nil
 
-    var level: String {
-        switch europeanAQI {
-        case ..<20: return String(localized: "Excellent")
-        case ..<40: return String(localized: "Good")
-        case ..<60: return String(localized: "Moderate Pollution")
-        case ..<80: return String(localized: "Poor")
-        case ..<100: return String(localized: "Very Poor")
+    var level: String { Self.level(for: europeanAQI) }
+
+    static func level(for value: Double) -> String {
+        switch value {
+        case ...20: return String(localized: "Excellent")
+        case ...40: return String(localized: "Good")
+        case ...60: return String(localized: "Moderate")
+        case ...80: return String(localized: "Poor")
+        case ...100: return String(localized: "Very Poor")
         default: return String(localized: "Extremely Poor")
         }
     }
 
-    var advice: String {
-        switch europeanAQI {
-        case ..<40: return String(localized: "Air quality is suitable for outdoor activities. Sensitive groups can adjust as needed.")
-        case ..<80: return String(localized: "Sensitive groups should reduce prolonged or intense outdoor activity.")
+    var advice: String { Self.advice(for: europeanAQI) }
+
+    static func advice(for value: Double) -> String {
+        switch value {
+        case ...40: return String(localized: "Air quality is suitable for outdoor activities. Sensitive groups can adjust as needed.")
+        case ...80: return String(localized: "Sensitive groups should reduce prolonged or intense outdoor activity.")
         default: return String(localized: "Reduce time outdoors and take precautions when necessary.")
         }
     }
 
     var pollutants: [PollutantValue] {
-        [
-            PollutantValue(key: "pm25", title: "PM2.5", value: pm25, unit: "μg/m³", reference: 35),
-            PollutantValue(key: "pm10", title: "PM10", value: pm10, unit: "μg/m³", reference: 70),
-            PollutantValue(key: "o3", title: "O₃", value: ozone, unit: "μg/m³", reference: 160),
-            PollutantValue(key: "no2", title: "NO₂", value: nitrogenDioxide, unit: "μg/m³", reference: 200),
-            PollutantValue(key: "so2", title: "SO₂", value: sulphurDioxide, unit: "μg/m³", reference: 125),
-            PollutantValue(key: "co", title: "CO", value: carbonMonoxide, unit: "μg/m³", reference: 10000)
+        let readings: [(String, String, Double?)] = [
+            ("pm25", "PM2.5", pm25), ("pm10", "PM10", pm10), ("o3", "O₃", ozone),
+            ("no2", "NO₂", nitrogenDioxide), ("so2", "SO₂", sulphurDioxide), ("co", "CO", carbonMonoxide)
         ]
+        return readings.compactMap { key, title, reading in
+            guard let value = reading, value.isFinite, value >= 0 else { return nil }
+            return PollutantValue(key: key, title: title, value: value, unit: "μg/m³")
+        }
     }
+
 }
 
 struct RadarFrame: Codable, Identifiable, Equatable {
@@ -417,10 +190,10 @@ struct RadarSnapshot: Codable, Equatable {
 
 struct MarineSnapshot: Codable, Equatable {
     var waveHeight: Double
-    var waveDirection: Double
-    var wavePeriod: Double
-    var windWaveHeight: Double
-    var swellWaveHeight: Double
+    var waveDirection: Double?
+    var wavePeriod: Double?
+    var windWaveHeight: Double?
+    var swellWaveHeight: Double?
     var updatedAt: Date
     /// Time at which the provider response was received by the app.
     var fetchedAt: Date? = nil
@@ -435,10 +208,10 @@ struct MarineForecastPoint: Codable, Identifiable, Equatable {
     var id: Date { time }
     var time: Date
     var waveHeight: Double
-    var waveDirection: Double
-    var wavePeriod: Double
-    var windWaveHeight: Double
-    var swellWaveHeight: Double
+    var waveDirection: Double?
+    var wavePeriod: Double?
+    var windWaveHeight: Double?
+    var swellWaveHeight: Double?
     var seaSurfaceTemperature: Double? = nil
     var oceanCurrentVelocity: Double? = nil
     var oceanCurrentDirection: Double? = nil
@@ -542,59 +315,13 @@ enum ClothingAdviceBuilder {
         }
 
         var extra = detail
-        if current.precipitationProbability >= 60 {
+        // Open-Meteo includes snow, ice and thunderstorms in this value.
+        let unsuitable = [56, 57, 66, 67, 71, 73, 75, 77, 85, 86, 95, 96, 99]
+        if current.precipitationProbability >= 60, current.temperature > 1, current.windGust < 60,
+           (current.snowfall ?? 0) == 0, !unsuitable.contains(current.weatherCode) {
             extra += " " + String(localized: "Rain is likely. Remember an umbrella.")
         }
         return ClothingAdvice(index: index, outfit: outfit, detail: extra)
-    }
-}
-
-struct MoonPhaseInfo: Equatable {
-    var title: String
-    var symbolName: String
-    var illumination: Double
-    var age: Double
-    var nextPhaseTitle: String
-    var nextPhaseDate: Date
-}
-
-enum MoonPhaseCalculator {
-    private static let synodicMonth = 29.530588
-    private static let referenceNewMoon = Date(timeIntervalSince1970: 947182440)
-
-    static func info(at date: Date) -> MoonPhaseInfo {
-        let elapsedDays = date.timeIntervalSince(referenceNewMoon) / 86_400
-        let age = ((elapsedDays.truncatingRemainder(dividingBy: synodicMonth)) + synodicMonth).truncatingRemainder(dividingBy: synodicMonth)
-        let illumination = (1 - cos(2 * Double.pi * age / synodicMonth)) / 2
-        let phase: (title: String, symbolName: String)
-        switch age {
-        case 1.85..<7.38: phase = (String(localized: "Waxing Crescent"), "moon.haze.fill")
-        case 7.38..<9.23: phase = (String(localized: "First Quarter"), "moon.phase.first.quarter")
-        case 9.23..<14.77: phase = (String(localized: "Waxing Gibbous"), "moon.circle.fill")
-        case 14.77..<16.62: phase = (String(localized: "Full Moon"), "moon.fill")
-        case 16.62..<22.15: phase = (String(localized: "Waning Gibbous"), "moon.circle.fill")
-        case 22.15..<24.00: phase = (String(localized: "Last Quarter"), "moon.phase.last.quarter")
-        case 24.00..<28.00: phase = (String(localized: "Waning Crescent"), "moon.haze.fill")
-        default: phase = (String(localized: "New Moon"), "moon.zzz.fill")
-        }
-        let next = nextMajorPhase(after: age, date: date)
-        return MoonPhaseInfo(title: phase.title, symbolName: phase.symbolName, illumination: illumination, age: age, nextPhaseTitle: next.title, nextPhaseDate: next.date)
-    }
-
-    private static func nextMajorPhase(after age: Double, date: Date) -> (title: String, date: Date) {
-        let phases: [(age: Double, title: String)] = [
-            (0, String(localized: "New Moon")),
-            (7.38, String(localized: "First Quarter")),
-            (14.77, String(localized: "Full Moon")),
-            (22.15, String(localized: "Last Quarter"))
-        ]
-        let next = phases
-            .map { phase in
-                let delta = phase.age >= age ? phase.age - age : synodicMonth - age + phase.age
-                return (phase.title, delta)
-            }
-            .min(by: { $0.1 < $1.1 }) ?? (String(localized: "New Moon"), synodicMonth - age)
-        return (next.0, date.addingTimeInterval(next.1 * 86_400))
     }
 }
 
@@ -627,7 +354,7 @@ enum SolarPositionCalculator {
         )
     }
 
-    private static func solarPosition(at date: Date, location: SavedLocation) -> (elevation: Double, azimuth: Double) {
+    static func solarPosition(at date: Date, location: SavedLocation) -> (elevation: Double, azimuth: Double) {
         let julianDate = date.timeIntervalSince1970 / 86_400 + 2_440_587.5
         let daysSinceJ2000 = julianDate - 2_451_545.0
         let meanLongitude = normalizedDegrees(280.460 + 0.9856474 * daysSinceJ2000)
@@ -674,8 +401,12 @@ enum SolarPositionCalculator {
         var eveningStart: Date?
         var eveningEnd: Date?
 
-        for stepIndex in 1...288 {
-            let currentDate = startOfDay.addingTimeInterval(Double(stepIndex) * step)
+        guard let endOfDay = calendar.date(byAdding: .day, value: 1, to: startOfDay) else {
+            return (nil, nil, nil, nil)
+        }
+        // A civil day can span 23, 24 or 25 hours at a clock change.
+        while previousDate < endOfDay {
+            let currentDate = min(previousDate.addingTimeInterval(step), endOfDay)
             let currentElevation = solarPosition(at: currentDate, location: location).elevation
 
             if morningStart == nil, previousElevation < -4, currentElevation >= -4 {
@@ -760,7 +491,7 @@ struct WeatherAdvisory: Identifiable, Codable, Equatable {
 }
 
 enum WeatherAdvisoryBuilder {
-    static func make(from snapshot: WeatherSnapshot, at now: Date = Date()) -> [WeatherAdvisory] {
+    static func make(from snapshot: WeatherSnapshot, at now: Date = Date(), system: MeasurementSystem = .metric) -> [WeatherAdvisory] {
         var advisories = snapshot.alerts.filter { $0.startDate <= now && $0.endDate > now }.map { alert in
             WeatherAdvisory(
                 id: "official-\(alert.id.uuidString)",
@@ -829,14 +560,14 @@ enum WeatherAdvisoryBuilder {
 
         let maximumGust = max(
             current.windGust,
-            snapshot.hourly.compactMap(\.windGust).max() ?? current.windGust
+            snapshot.hours(from: now).compactMap(\.windGust).max() ?? current.windGust
         )
         if maximumGust >= 60 {
             advisories.append(
                 WeatherAdvisory(
                     id: "strong-wind",
                     title: String(localized: "Wind Gusts"),
-                    detail: String(localized: "Wind gusts may reach \(Int(maximumGust.rounded())) km/h. Coastal areas should monitor changing winds."),
+                    detail: L10n.format("Wind gusts may reach %@.", maximumGust.formattedSpeed(system: system)),
                     symbolName: "wind",
                     level: .caution,
                     isOfficial: false
@@ -844,17 +575,17 @@ enum WeatherAdvisoryBuilder {
             )
         }
 
-        let maximumRainChance = max(
+        let peakProbability = max(
             current.precipitationProbability,
-            snapshot.hourly.prefix(24).map(\.precipitationProbability).max() ?? current.precipitationProbability
+            snapshot.hours(from: now).map(\.precipitationProbability).max() ?? current.precipitationProbability
         )
-        if maximumRainChance >= 80 {
+        if peakProbability >= 80 {
             advisories.append(
                 WeatherAdvisory(
-                    id: "heavy-rain-chance",
-                    title: String(localized: "Rain Chance"),
-                    detail: String(localized: "The highest rain chance in the next 24 hours is about \(Int(maximumRainChance.rounded()))%. Carry an umbrella."),
-                    symbolName: "cloud.rain.fill",
+                    id: "precipitation-chance",
+                    title: String(localized: "Precipitation Chance"),
+                    detail: L10n.format("The chance of precipitation reaches %@ in the next 24 hours.", peakProbability.percent),
+                    symbolName: "drop.fill",
                     level: .caution,
                     isOfficial: false
                 )
@@ -866,7 +597,7 @@ enum WeatherAdvisoryBuilder {
                 WeatherAdvisory(
                     id: "low-visibility",
                     title: String(localized: "Haze / Low Visibility"),
-                    detail: String(localized: "Visibility is reduced to \(current.visibility.formattedNumber(decimals: 1)) km. Use extra caution when traveling."),
+                    detail: L10n.format("Visibility is down to %@. Take care when traveling.", current.visibility.formattedDistance(system: system)),
                     symbolName: "eye.slash.fill",
                     level: .caution,
                     isOfficial: false
@@ -908,11 +639,11 @@ struct WeatherSnapshot: Codable, Equatable {
 }
 
 enum WeatherSummaryBuilder {
-    static func make(from snapshot: WeatherSnapshot, unit: TemperatureUnit = .celsius) -> WeatherSummary {
+    static func make(from snapshot: WeatherSnapshot, unit: TemperatureUnit = .celsius, at now: Date = Date()) -> WeatherSummary {
         let current = snapshot.current
-        let rainHours = snapshot.hourly.filter { $0.precipitationProbability >= 50 }
-        let maxRain = snapshot.hourly.map(\.precipitationProbability).max() ?? current.precipitationProbability
-        let maxGust = max(snapshot.hourly.map(\.windSpeed).max() ?? current.windGust, current.windGust)
+        let nextDay = snapshot.hours(from: now)
+        let peakProbability = max(nextDay.map(\.precipitationProbability).max() ?? 0, current.precipitationProbability)
+        let maxGust = max(nextDay.compactMap(\.windGust).max() ?? current.windGust, current.windGust)
         let range = current.high - current.low
         let condition = WeatherCodeMapper.description(for: current.weatherCode, isDay: current.isDay, visibility: current.visibility)
         let unitSymbol = unit == .celsius ? "℃" : "℉"
@@ -920,14 +651,14 @@ enum WeatherSummaryBuilder {
         let formattedCurrent = current.temperature.formattedTemperature(unit: unit)
         let formattedFeelsLike = current.feelsLike.formattedTemperature(unit: unit)
         var headline = String(localized: "Today will be mostly \(condition), with a high of \(formattedHigh)\(unitSymbol).")
-        if maxRain >= 60 {
-            let rainTime = rainHours.first.map { formatHour($0.time, timezone: snapshot.timezoneIdentifier) } ?? String(localized: "later")
-            headline += " " + String(localized: "Rain chances rise around \(rainTime).")
+        if let first = nextDay.first(where: { $0.time > now && $0.precipitationProbability >= 60 }) {
+            let time = formatHour(first.time, timezone: snapshot.timezoneIdentifier)
+            headline += " " + L10n.format("Chance of precipitation at %1$@: %2$@.", time, first.precipitationProbability.percent)
         }
 
         var detailParts = [String(localized: "Currently \(formattedCurrent)\(unitSymbol), feels like \(formattedFeelsLike)\(unitSymbol).")]
-        if let airQuality = snapshot.airQuality {
-            detailParts.append(String(localized: "Air quality is \(airQuality.level), with an AQI of \(Int(airQuality.europeanAQI.rounded()))."))
+        if let airQuality = snapshot.airQuality, let index = Int(exactly: airQuality.europeanAQI.rounded()) {
+            detailParts.append(String(localized: "Air quality is \(airQuality.level), with an AQI of \(index)."))
         } else {
             detailParts.append(String(localized: "Air-quality data is currently unavailable."))
         }
@@ -938,22 +669,26 @@ enum WeatherSummaryBuilder {
             let formattedRange = displayRange.formattedNumber(decimals: 0)
             insights.append(String(localized: "The day–night temperature range is about \(formattedRange)\(unitSymbol), so mornings and evenings will feel cooler."))
         }
-        if maxRain >= 60 {
-            insights.append(String(localized: "The highest rain chance in the next 24 hours is about \(Int(maxRain.rounded()))%. Carry an umbrella."))
+        if peakProbability >= 60 {
+            insights.append(L10n.format("The chance of precipitation reaches %@ in the next 24 hours.", peakProbability.percent))
         }
-        if maxGust >= 30 {
-            insights.append(String(localized: "Wind gusts may reach \(Int(maxGust.rounded())) km/h. Coastal areas should monitor changing winds."))
+        if maxGust >= 30, let gust = Int(exactly: maxGust.rounded()) {
+            insights.append(String(localized: "Wind gusts may reach \(gust) km/h. Coastal areas should monitor changing winds."))
         }
-        if current.uvIndex >= 6 {
+        if let uv = current.uvIndex, uv >= 6 {
             insights.append(String(localized: "Afternoon UV levels are high. Use sun protection for extended outdoor activity."))
         }
         let futureAverageHigh = snapshot.daily.map(\.high).average
         if let futureAverageHigh, current.high - futureAverageHigh >= 2 {
             let delta = unit == .celsius ? current.high - futureAverageHigh : (current.high - futureAverageHigh) * 9 / 5
-            insights.append(String(localized: "Today's high is about \(Int(delta.rounded()))\(unitSymbol) above the 10-day average."))
+            if let difference = Int(exactly: delta.rounded()) {
+                insights.append(String(localized: "Today's high is about \(difference)\(unitSymbol) above the 10-day average."))
+            }
         } else if let futureAverageHigh, futureAverageHigh - current.high >= 2 {
             let delta = unit == .celsius ? futureAverageHigh - current.high : (futureAverageHigh - current.high) * 9 / 5
-            insights.append(String(localized: "Today's high is about \(Int(delta.rounded()))\(unitSymbol) below the 10-day average."))
+            if let difference = Int(exactly: delta.rounded()) {
+                insights.append(String(localized: "Today's high is about \(difference)\(unitSymbol) below the 10-day average."))
+            }
         }
         if insights.isEmpty {
             insights.append(String(localized: "Weather conditions are stable, so planned activities can continue."))
@@ -963,7 +698,7 @@ enum WeatherSummaryBuilder {
             headline: headline,
             detail: detailParts.joined(separator: " "),
             insights: insights,
-            hasAlert: !WeatherAdvisoryBuilder.make(from: snapshot).isEmpty
+            hasAlert: !WeatherAdvisoryBuilder.make(from: snapshot, at: now).isEmpty
         )
     }
 

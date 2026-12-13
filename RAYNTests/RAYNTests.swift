@@ -1,5 +1,8 @@
 import XCTest
-import Combine
+import Observation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 @testable import RAYN
 
@@ -18,10 +21,12 @@ final class RAYNTests: XCTestCase {
   func testPublicNameExplainsTheProductWithoutRenamingInternalTargets() {
     XCTAssertEqual(AppConfiguration.displayName, "RAYN Weather")
     XCTAssertEqual(AppConfiguration.productName, "RAYN")
+    #if os(tvOS)
     XCTAssertEqual(
       Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String,
       AppConfiguration.displayName
     )
+    #endif
   }
 
   func testPublicCitySearchAliasesAreUnambiguous() {
@@ -109,8 +114,8 @@ final class RAYNTests: XCTestCase {
       return point
     }
     snapshot.hourly[3].precipitationProbability = 86
-    snapshot.summary = WeatherSummaryBuilder.make(from: snapshot)
-    let drySummary = WeatherSummaryBuilder.make(from: drySnapshot)
+    snapshot.summary = WeatherSummaryBuilder.make(from: snapshot, at: snapshot.updatedAt)
+    let drySummary = WeatherSummaryBuilder.make(from: drySnapshot, at: drySnapshot.updatedAt)
     XCTAssertNotEqual(snapshot.summary.headline, drySummary.headline)
     XCTAssertGreaterThan(snapshot.summary.insights.count, drySummary.insights.count)
   }
@@ -211,15 +216,14 @@ final class RAYNTests: XCTestCase {
   }
 
   func testOpenMeteoJSONParsingWithMissingOptionalFields() throws {
-    let data = Data(
-      #"{"timezone":"Asia/Shanghai","current":{"time":"2026-08-16T12:00","temperature_2m":30.5,"weather_code":61,"is_day":1},"hourly":{"time":["2026-08-16T12:00"],"temperature_2m":[30.5],"weather_code":[61]}}"#
-        .utf8)
-    let payload = try JSONDecoder().decode(OpenMeteoForecastPayload.self, from: data)
-    let snapshot = OpenMeteoForecastProvider().makeSnapshot(from: payload, location: .beijing)
+    let payload = try JSONDecoder().decode(OpenMeteoForecastPayload.self, from: ForecastFixture().data())
+    let snapshot = try OpenMeteoForecastProvider().makeSnapshot(from: payload, location: .beijing)
+    XCTAssertNil(snapshot.current.moonrise)
+    XCTAssertNil(snapshot.current.cloudCoverLow)
     XCTAssertEqual(snapshot.current.temperature, 30.5)
     XCTAssertEqual(snapshot.current.weatherCode, 61)
-    XCTAssertEqual(snapshot.hourly.count, 1)
-    XCTAssertEqual(snapshot.daily.count, 0)
+    XCTAssertEqual(snapshot.hourly.count, 48)
+    XCTAssertEqual(snapshot.daily.count, 10)
     XCTAssertEqual(
       snapshot.updatedAt,
       WeatherDateParser.date(from: "2026-08-16T12:00", timezone: TimeZone(identifier: "Asia/Shanghai")!)
@@ -240,46 +244,18 @@ final class RAYNTests: XCTestCase {
   }
 
   func testOpenMeteoFieldsAndCurrentProbabilityAreMapped() throws {
-    let json = #"""
-      {
-        "timezone":"Asia/Shanghai",
-        "current":{
-          "time":"2026-08-16T12:00",
-          "temperature_2m":30.5,
-          "apparent_temperature":33.0,
-          "dew_point_2m":23.1,
-          "rain":0.6,
-          "snowfall":0.0,
-          "cloud_cover":64,
-          "cloud_cover_low":20,
-          "cloud_cover_mid":55,
-          "cloud_cover_high":80,
-          "weather_code":61,
-          "is_day":1
-        },
-        "hourly":{
-          "time":["2026-08-16T12:00"],
-          "temperature_2m":[30.5],
-          "apparent_temperature":[33.0],
-          "precipitation_probability":[82],
-          "wind_gusts_10m":[35],
-          "visibility":[12000],
-          "uv_index":[5.2],
-          "weather_code":[61]
-        },
-          "daily":{
-          "time":["2026-08-16"],
-          "temperature_2m_max":[31.0],
-          "temperature_2m_min":[24.0],
-          "daylight_duration":[45000],
-          "moonrise":["2026-08-16T19:42"],
-          "moonset":["2026-08-17T05:11"],
-          "moon_phase":[0.62]
-        }
-      }
-      """#
-    let payload = try JSONDecoder().decode(OpenMeteoForecastPayload.self, from: Data(json.utf8))
-    let snapshot = OpenMeteoForecastProvider().makeSnapshot(from: payload, location: .beijing)
+    var fixture = ForecastFixture()
+    fixture.current["cloud_cover_low"] = 20
+    fixture.current["cloud_cover_mid"] = 55
+    fixture.current["cloud_cover_high"] = 80
+    fixture.hourly["wind_gusts_10m"] = [35]
+    fixture.hourly["visibility"] = [12_000]
+    fixture.hourly["uv_index"] = [5.2]
+    fixture.daily["daylight_duration"] = [45_000]
+    fixture.daily["moonrise"] = [ForecastFixture.shanghaiNoon + (7 * 60 + 42) * 60]
+    fixture.daily["moonset"] = [ForecastFixture.shanghaiNoon + (17 * 60 + 11) * 60]
+    let payload = try JSONDecoder().decode(OpenMeteoForecastPayload.self, from: fixture.data())
+    let snapshot = try OpenMeteoForecastProvider().makeSnapshot(from: payload, location: .beijing)
     XCTAssertEqual(snapshot.current.dewPoint, 23.1)
     XCTAssertEqual(snapshot.current.cloudCoverLow, 20)
     XCTAssertEqual(snapshot.current.cloudCoverMid, 55)
@@ -306,7 +282,7 @@ final class RAYNTests: XCTestCase {
   }
 
   func testAirQualityProviderKeepsSourceTimeAndReceiptTime() async throws {
-    let json = #"{"timezone":"Asia/Shanghai","current":{"time":"2026-08-16T12:00","european_aqi":32,"pm2_5":18,"pm10":42,"ozone":96,"nitrogen_dioxide":22,"sulphur_dioxide":6,"carbon_monoxide":310},"hourly":{"european_aqi":[32]}}"#
+    let json = #"{"timezone":"Asia/Shanghai","current":{"time":1786852800,"european_aqi":32,"pm2_5":18,"pm10":42,"ozone":96,"nitrogen_dioxide":22,"sulphur_dioxide":6,"carbon_monoxide":310},"hourly":{"time":[1786852800],"european_aqi":[32]}}"#
     let sourceDate = try XCTUnwrap(
       WeatherDateParser.date(from: "2026-08-16T12:00", timezone: TimeZone(identifier: "Asia/Shanghai")!)
     )
@@ -323,7 +299,7 @@ final class RAYNTests: XCTestCase {
   }
 
   func testMarineProviderKeepsSourceTimeAndReceiptTime() async throws {
-    let json = #"{"timezone":"Asia/Shanghai","current":{"time":"2026-08-16T12:00","wave_height":0.8},"hourly":{"time":["2026-08-16T12:00"],"wave_height":[0.8]}}"#
+    let json = #"{"timezone":"Asia/Shanghai","current":{"time":1786852800,"wave_height":0.8},"hourly":{"time":[1786852800],"wave_height":[0.8]}}"#
     let sourceDate = try XCTUnwrap(
       WeatherDateParser.date(from: "2026-08-16T12:00", timezone: TimeZone(identifier: "Asia/Shanghai")!)
     )
@@ -343,45 +319,27 @@ final class RAYNTests: XCTestCase {
   }
 
   func testForecastProviderKeepsAllTenDailyPoints() throws {
-    let dates = (0..<11).map { offset in
-      let date = String(format: "2026-08-%02d", 16 + offset)
-      return "\"\(date)\""
-    }.joined(separator: ",")
-    let temperatures = Array(repeating: "30", count: 11).joined(separator: ",")
-    let lows = Array(repeating: "24", count: 11).joined(separator: ",")
-    let codes = Array(repeating: "2", count: 11).joined(separator: ",")
-    let json = """
-      {
-        "timezone":"Asia/Shanghai",
-        "current":{"time":"2026-08-16T12:00","temperature_2m":30,"weather_code":2,"is_day":1},
-        "daily":{
-          "time":[\(dates)],
-          "temperature_2m_max":[\(temperatures)],
-          "temperature_2m_min":[\(lows)],
-          "weather_code":[\(codes)]
-        }
-      }
-      """
-    let payload = try JSONDecoder().decode(OpenMeteoForecastPayload.self, from: Data(json.utf8))
-    let snapshot = OpenMeteoForecastProvider().makeSnapshot(from: payload, location: .beijing)
+    let wire = try ForecastFixture(days: 11).data()
+    let payload = try JSONDecoder().decode(OpenMeteoForecastPayload.self, from: wire)
+    let snapshot = try OpenMeteoForecastProvider().makeSnapshot(from: payload, location: .beijing)
     XCTAssertEqual(snapshot.daily.count, 10)
-    XCTAssertEqual(snapshot.daily.first?.high, 30)
+    XCTAssertEqual(snapshot.daily.first?.high, 31)
     XCTAssertEqual(snapshot.daily.last?.low, 24)
   }
 
   @MainActor
   func testRefreshCoordinatorDoesNotReturnFallbackWhenNetworkFails() async {
-    let fallback = WeatherSnapshot.testFixture
-    let coordinator = RefreshCoordinator(
-      forecastProvider: FailingForecastProvider(),
-      airQualityProvider: FailingAirQualityProvider(),
-      radarProvider: FailingRadarProvider(),
-      marineProvider: FailingMarineProvider()
-    )
-    let result = await coordinator.refresh(location: .beijing, fallback: fallback)
-    XCTAssertNil(result.snapshot)
-    XCTAssertTrue(result.forecastAttempted)
-    XCTAssertEqual(Set(result.failedSources), Set(["forecast", "airQuality", "radar", "marine"]))
+    let coordinator = RefreshCoordinator(providers: WeatherProviderSuite(
+      forecast: FailingForecastProvider(), airQuality: FailingAirQualityProvider(),
+      radar: FailingRadarProvider(), marine: FailingMarineProvider()
+    ))
+    let session = WeatherSession(coordinator: coordinator)
+    session.select(.beijing)
+    session.refresh(RefreshPlan.all)
+    await session.waitUntilIdle()
+    XCTAssertNil(session.snapshot)
+    XCTAssertFalse(session.isRefreshing)
+    XCTAssertEqual(session.failures, [.forecast])
   }
 
   func testProviderSelectionHasOneReadableSwitchPoint() {
@@ -405,25 +363,24 @@ final class RAYNTests: XCTestCase {
 
   @MainActor
   func testSupplementaryRefreshMergesIntoExistingSnapshot() async {
-    let fallback = WeatherSnapshot.testFixture
-    let coordinator = RefreshCoordinator(
-      forecastProvider: FailingForecastProvider(),
-      airQualityProvider: FailingAirQualityProvider(),
-      radarProvider: FixtureRadarProvider(),
-      marineProvider: FailingMarineProvider()
-    )
-
-    let result = await coordinator.refresh(
-      location: fallback.location,
-      fallback: fallback,
-      force: true,
-      sources: [.radar]
-    )
-
-    XCTAssertFalse(result.forecastAttempted)
-    XCTAssertEqual(result.snapshot?.current.temperature, fallback.current.temperature)
-    XCTAssertEqual(result.snapshot?.radar.frames.count, fallback.radar.frames.count)
-    XCTAssertTrue(result.failedSources.isEmpty)
+    var fixture = WeatherSnapshot.testFixture
+    let count = fixture.radar.frames.count
+    fixture.radar = .unavailable
+    let coordinator = RefreshCoordinator(providers: WeatherProviderSuite(
+      forecast: FixtureForecastProvider(fixture: fixture), airQuality: FailingAirQualityProvider(),
+      radar: FixtureRadarProvider(), marine: FailingMarineProvider()
+    ))
+    let session = WeatherSession(coordinator: coordinator)
+    session.select(fixture.location)
+    session.refresh([.forecast])
+    await session.waitUntilIdle()
+    XCTAssertEqual(session.snapshot?.radar, .unavailable)
+    session.refresh([.radar])
+    XCTAssertFalse(session.isRefreshing(.forecast))
+    await session.waitUntilIdle()
+    XCTAssertEqual(session.snapshot?.current.temperature, fixture.current.temperature)
+    XCTAssertEqual(session.snapshot?.radar.frames.count, count)
+    XCTAssertTrue(session.failures.isEmpty)
   }
 
   func testLocationProviderAcceptsInjectedTransport() async throws {
@@ -439,6 +396,61 @@ final class RAYNTests: XCTestCase {
     XCTAssertEqual(results.count, 1)
     XCTAssertEqual(results.first?.name, "测试城市")
     XCTAssertEqual(results.first?.latitude, 31.2)
+  }
+
+  func testRegionalCoverageUsesProviderCountryCodesWithoutGuessingFromCoordinates() async throws {
+    let response = Data("""
+      {"results":[
+        {"name":"ニューヨーク","latitude":40.71427,"longitude":-74.00597,"timezone":"America/New_York","country":"アメリカ","country_code":"US"},
+        {"name":"No label","latitude":40.71,"longitude":-74.01,"timezone":"America/New_York","country_code":" us "},
+        {"name":"No country","latitude":40.71,"longitude":-74.01,"timezone":"America/New_York"},
+        {"name":"Conflicting label","latitude":49.28,"longitude":-123.12,"timezone":"America/Vancouver","country":"United States","country_code":"CA"}
+      ]}
+      """.utf8)
+    let provider = OpenMeteoLocationSearchProvider(httpClient: StaticHTTPClient(response: response))
+    let results = try await provider.search(query: "New York City")
+    XCTAssertEqual(results.map(\.countryCode), ["US", "US", nil, "CA"])
+    XCTAssertEqual(results.map(USWeatherCoverage.includes), [true, true, false, false])
+    XCTAssertEqual(results.map(USWeatherCoverage.includesCONUS), [true, true, false, false])
+    XCTAssertEqual(results.first?.approximateDeviceLocation.countryCode, "US")
+  }
+
+  @MainActor
+  func testLegacyJapaneseFavoriteGainsCountryCodeWithoutLosingSelectionOrForecast() async throws {
+    let domain = "RAYNCountry." + UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
+    defer { defaults.removePersistentDomain(forName: domain) }
+    let store = SettingsStore(defaults: defaults)
+    let legacy = Data("""
+      [{"id":"11111111-1111-1111-1111-111111111111","name":"ニューヨーク","administrativeArea":"ニューヨーク州",
+        "country":"アメリカ","latitude":40.71427,"longitude":-74.00597,"timezoneIdentifier":"America/New_York","isFavorite":true}]
+      """.utf8)
+    defaults.set(legacy, forKey: "RAYN.savedLocations")
+    let original = try XCTUnwrap(store.loadPlaces().selected)
+    XCTAssertNil(original.countryCode)
+    XCTAssertTrue(USWeatherCoverage.includesCONUS(original))
+    var fixture = WeatherSnapshot.testFixture
+    fixture.location = original
+    let coordinator = RefreshCoordinator(providers: WeatherProviderSuite(
+      forecast: FixtureForecastProvider(fixture: fixture), airQuality: FailingAirQualityProvider(),
+      radar: FailingRadarProvider(), marine: FailingMarineProvider()
+    ))
+    let state = AppState(refreshCoordinator: coordinator, settingsStore: store)
+    state.start()
+    defer { state.setActive(false) }
+    var result = original
+    result.id = UUID()
+    result.countryCode = "US"
+    state.chooseLocation(result)
+    await state.weather.waitUntilIdle()
+    state.chooseLocation(original)
+    XCTAssertFalse(state.isRefreshing)
+    XCTAssertEqual(state.snapshot?.location.countryCode, "US")
+    XCTAssertEqual(state.snapshot?.location.matchesSelection(original), true)
+    let restored = store.loadPlaces()
+    XCTAssertEqual(restored.locations.count, 1)
+    XCTAssertEqual(restored.selected?.countryCode, "US")
+    XCTAssertEqual(restored.selected?.id, original.id)
   }
 
   func testRetryScheduleUsesTwoFiveFifteenMinuteBackoff() {
@@ -514,20 +526,20 @@ final class RAYNTests: XCTestCase {
   }
 
   @MainActor
-  func testSceneNavigationSkipsHiddenScenes() {
-    let state = AppState()
+  func testSceneNavigationSkipsHiddenScenes() async {
+    let state = AppState(settingsStore: SettingsStore(defaults: nil))
     var settings = state.settings
     settings.hiddenScenes = [.hourly, .radar]
     state.applySettings(settings)
     state.select(scene: .current)
-    state.nextScene()
+    state.navigator.step(by: 1)
     XCTAssertEqual(state.currentScene, .daily)
     state.applySettings(AppConfiguration.defaultSettings)
   }
 
   @MainActor
-  func testAirQualityIsReachedFromHomeInsteadOfPrimaryRotationTabs() {
-    let state = AppState()
+  func testAirQualityIsReachedFromHomeInsteadOfPrimaryRotationTabs() async {
+    let state = AppState(settingsStore: SettingsStore(defaults: nil))
 
     XCTAssertFalse(state.visibleScenes.contains(.airQuality))
     state.select(scene: .airQuality)
@@ -538,16 +550,16 @@ final class RAYNTests: XCTestCase {
   }
 
   @MainActor
-  func testRemoteNavigationAndPauseState() {
-    let state = AppState()
+  func testRemoteNavigationAndPauseState() async {
+    let state = AppState(settingsStore: SettingsStore(defaults: nil))
     var settings = state.settings
     settings.automaticRotation = false
     settings.hiddenScenes = [.radar]
     state.applySettings(settings)
     state.select(scene: .current)
-    state.handleMove(.right)
+    state.navigator.step(by: 1)
     XCTAssertEqual(state.currentScene, .hourly)
-    state.handleMove(.left)
+    state.navigator.step(by: -1)
     XCTAssertEqual(state.currentScene, .current)
     XCTAssertFalse(state.isPaused)
     state.togglePause()
@@ -558,16 +570,17 @@ final class RAYNTests: XCTestCase {
   }
 
   @MainActor
-  func testFocusInteractionDoesNotPublishAWholeSceneUpdate() {
-    let state = AppState()
-    var publications = 0
-    let subscription = state.objectWillChange.sink { _ in publications += 1 }
-
+  func testFocusInteractionDoesNotPublishAWholeSceneUpdate() async {
+    let state = AppState(settingsStore: SettingsStore(defaults: nil))
+    withObservationTracking {
+      _ = state.snapshot
+      _ = state.currentScene
+      _ = state.controlsVisible
+    } onChange: {
+      XCTFail("Extending an idle deadline must not invalidate the scene")
+    }
     state.noteFocusInteraction()
     state.noteFocusInteraction()
-
-    XCTAssertEqual(publications, 0)
-    withExtendedLifetime(subscription) {}
   }
 
   func testBeijingUsesItsOwnTimezoneAndAllThemesExist() {
@@ -581,6 +594,7 @@ final class RAYNTests: XCTestCase {
     XCTAssertFalse(summary.headline.contains("℃"))
   }
 
+  #if os(tvOS)
   func testEverySupportedLocalizationBundleIsPackaged() throws {
     XCTAssertEqual(
       Set(L10n.supportedLanguageCodes),
@@ -622,6 +636,8 @@ final class RAYNTests: XCTestCase {
     XCTAssertEqual(L10n.string("Settings", bundle: traditional), "設定")
   }
 
+  #endif
+
   func testLocationSearchUsesSupportedSystemLanguageOrEnglishFallback() {
     let expected = [
       "en_US": "en", "fr_FR": "fr", "de_DE": "de", "es_ES": "es",
@@ -638,7 +654,7 @@ final class RAYNTests: XCTestCase {
 }
 
 extension WeatherSnapshot {
-  fileprivate static var testFixture: WeatherSnapshot {
+  static var testFixture: WeatherSnapshot {
     let location = SavedLocation.beijing
     let now = Date(timeIntervalSince1970: 1_755_000_000)
     let calendar = Calendar(identifier: .gregorian)
@@ -701,7 +717,9 @@ extension WeatherSnapshot {
       sulphurDioxide: 6,
       carbonMonoxide: 310,
       updatedAt: now,
-      hourlyAQI: (0..<24).map { 28 + Double(($0 * 7) % 13) }
+      hourly: (0..<24).map { index in
+        AirQualityPoint(time: now.addingTimeInterval(Double(index) * 3600), value: 28 + Double((index * 7) % 13))
+      }
     )
     let frames = (0..<2).map { index in
       RadarFrame(
@@ -725,9 +743,14 @@ extension WeatherSnapshot {
       isOffline: false,
       theme: .clearDay
     )
-    snapshot.summary = WeatherSummaryBuilder.make(from: snapshot)
+    snapshot.summary = WeatherSummaryBuilder.make(from: snapshot, at: snapshot.updatedAt)
     return snapshot
   }
+}
+
+private struct FixtureForecastProvider: ForecastProvider {
+  let fixture: WeatherSnapshot
+  func fetchForecast(for location: SavedLocation) async throws -> WeatherSnapshot { fixture }
 }
 
 private struct FailingForecastProvider: ForecastProvider {

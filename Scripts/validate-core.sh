@@ -10,18 +10,14 @@ cd "$repo_root"
 
 core_sources=(
   RAYN/Models/*.swift
-  RAYN/App/AppConfiguration.swift
+  RAYN/App/*.swift
+  RAYN/Services/*.swift
   RAYN/Shared/DateFormatting.swift
   RAYN/Shared/Localization.swift
   RAYN/VisualEffects/WeatherTheme.swift
 )
-for source in RAYN/Services/*.swift; do
-  case "$source" in *LocationService.swift) continue ;; esac
-  core_sources+=("$source")
-done
-
 case "${1:-}" in
-  "") checks=(Scripts/CoreChecks.swift) ;;
+  "") checks=(Scripts/CoreChecks.swift Scripts/Checks/*.swift RAYNTests/ForecastFixture.swift) ;;
   --live) checks=(Scripts/LiveProviderChecks.swift) ;;
   --tvos-typecheck) checks=() ;;
   *) echo "Usage: $0 [--live|--tvos-typecheck]" >&2; exit 2 ;;
@@ -30,6 +26,7 @@ esac
 if [[ "$(uname -s)" == Darwin ]]; then
   core_sources+=(RAYN/Shared/PerformanceMonitor.swift)
   if [[ "${1:-}" == "--tvos-typecheck" ]]; then
+    ruby Scripts/check-project.rb
     xcrun --sdk appletvos swiftc -swift-version 5 -typecheck \
       -target arm64-apple-tvos27.0 \
       -sdk "$(xcrun --sdk appletvos --show-sdk-path)" \
@@ -46,7 +43,7 @@ else
     echo "tvOS type checking requires Xcode and the tvOS SDK on macOS." >&2
     exit 2
   fi
-  compiler=(swiftc -swift-version 6 -warnings-as-errors -I Scripts/Linux/COpenSSL)
+  compiler=(swiftc -j 4 -swift-version 6 -warnings-as-errors -I Scripts/Linux/COpenSSL)
   core_sources+=(Scripts/Linux/HostSupport.swift)
 fi
 

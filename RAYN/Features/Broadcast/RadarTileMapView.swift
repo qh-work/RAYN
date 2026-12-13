@@ -6,212 +6,160 @@ struct RadarTileMapView: UIViewRepresentable {
     let frameID: Int
     let tileURLTemplate: String
     let maximumZoom: Int
+    let tilePixels: Int
     let onMapReady: () -> Void
-    let onFramePresented: (Int) -> Void
+    let onFramePresented: (_ id: Int, _ loadingMore: Bool) -> Bool
+    let onFrameSettled: (_ id: Int) -> Void
 
-    func makeCoordinator() -> Coordinator {
-        Coordinator(onMapReady: onMapReady, onFramePresented: onFramePresented)
-    }
+    func makeCoordinator() -> Coordinator { Coordinator() }
 
-    func makeUIView(context: Context) -> MKMapView {
-        let mapView = MKMapView(frame: .zero)
+    func makeUIView(context: Context) -> MapSurface {
+        let surface = MapSurface(frame: .zero)
+        let mapView = surface.map
         mapView.delegate = context.coordinator
-        mapView.preferredConfiguration = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted)
+        let configuration = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted)
+        configuration.pointOfInterestFilter = MKPointOfInterestFilter(including: [])
+        configuration.showsTraffic = false
+        mapView.preferredConfiguration = configuration
         mapView.isScrollEnabled = false
         mapView.isZoomEnabled = false
-        mapView.pointOfInterestFilter = MKPointOfInterestFilter(including: [])
-        mapView.showsBuildings = false
         mapView.showsScale = false
-        mapView.showsTraffic = false
-        context.coordinator.install(
-            mapView: mapView,
-            location: location,
-            frameID: frameID,
-            tileURLTemplate: tileURLTemplate,
-            maximumZoom: maximumZoom
-        )
-        return mapView
+        surface.addSubview(mapView)
+        return surface
     }
 
-    func updateUIView(_ mapView: MKMapView, context: Context) {
-        context.coordinator.updateCallbacks(
-            onMapReady: onMapReady,
-            onFramePresented: onFramePresented
-        )
-        context.coordinator.update(
-            mapView: mapView,
-            location: location,
-            frameID: frameID,
-            tileURLTemplate: tileURLTemplate,
-            maximumZoom: maximumZoom
-        )
+    func updateUIView(_ surface: MapSurface, context: Context) {
+        if surface.map.bounds.isEmpty {
+            surface.onLayout = { [weak coordinator = context.coordinator] map in
+                coordinator?.update(self, on: map)
+            }
+            return
+        }
+        surface.onLayout = nil
+        context.coordinator.update(self, on: surface.map)
     }
 
-    static func dismantleUIView(_ mapView: MKMapView, coordinator: Coordinator) {
-        coordinator.prepareForRemoval(from: mapView)
-        mapView.delegate = nil
+    static func dismantleUIView(_ surface: MapSurface, coordinator: Coordinator) {
+        surface.map.delegate = nil
+        surface.onLayout = nil
+        coordinator.prepareForRemoval(from: surface.map)
+    }
+
+    /// Wait for the real layout instead of requesting world tiles on a
+    /// zero-sized viewport. MapKit keeps full control of its own subviews.
+    final class MapSurface: UIView {
+        let map = MKMapView(frame: .zero)
+        var onLayout: ((MKMapView) -> Void)?
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            map.frame = bounds
+            guard !bounds.isEmpty, let action = onLayout else { return }
+            onLayout = nil
+            action(map)
+        }
     }
 
     final class Coordinator: NSObject, MKMapViewDelegate {
-        private var currentLocation: SavedLocation?
-        private var desiredFrameID: Int?
-        private var desiredTileURLTemplate: String?
-        private var desiredMaximumZoom: Int?
-        private var radarOverlay: RadarTileOverlay?
-        private var pendingOverlay: RadarTileOverlay?
-        private var locationAnnotation: MKPointAnnotation?
+        private var current: RadarTileMapView?
+        private var displayed: RadarTileOverlay?
+        private var pending: RadarTileOverlay?
+        private var annotation: MKPointAnnotation?
         private var didReportMapReady = false
-        private var onMapReady: () -> Void
-        private var onFramePresented: (Int) -> Void
 
-        init(onMapReady: @escaping () -> Void, onFramePresented: @escaping (Int) -> Void) {
-            self.onMapReady = onMapReady
-            self.onFramePresented = onFramePresented
-        }
-
-        func updateCallbacks(
-            onMapReady: @escaping () -> Void,
-            onFramePresented: @escaping (Int) -> Void
-        ) {
-            self.onMapReady = onMapReady
-            self.onFramePresented = onFramePresented
-        }
-
-        func install(
-            mapView: MKMapView,
-            location: SavedLocation,
-            frameID: Int,
-            tileURLTemplate: String,
-            maximumZoom: Int
-        ) {
-            updateLocation(location, on: mapView)
-            currentLocation = location
-            desiredFrameID = frameID
-            desiredTileURLTemplate = tileURLTemplate
-            desiredMaximumZoom = maximumZoom
-            commitRadarFrame(
-                frameID: frameID,
-                tileURLTemplate: tileURLTemplate,
-                maximumZoom: maximumZoom,
-                on: mapView
-            )
-        }
-
-        func update(
-            mapView: MKMapView,
-            location: SavedLocation,
-            frameID: Int,
-            tileURLTemplate: String,
-            maximumZoom: Int
-        ) {
-            if currentLocation != location {
-                updateLocation(location, on: mapView)
-                currentLocation = location
+        func update(_ view: RadarTileMapView, on mapView: MKMapView) {
+            if current?.location != view.location {
+                prepareForRemoval(from: mapView)
+                place(view.location, on: mapView)
             }
+            current = view
+            if pending?.matches(view) == true { return }
 
-            guard desiredFrameID != frameID || desiredTileURLTemplate != tileURLTemplate
-                    || desiredMaximumZoom != maximumZoom else { return }
-            desiredFrameID = frameID
-            desiredTileURLTemplate = tileURLTemplate
-            desiredMaximumZoom = maximumZoom
-            commitRadarFrame(
-                frameID: frameID,
-                tileURLTemplate: tileURLTemplate,
-                maximumZoom: maximumZoom,
-                on: mapView
-            )
-        }
-
-        func prepareForRemoval(from mapView: MKMapView) {
-            let radarOverlays = mapView.overlays.compactMap { $0 as? RadarTileOverlay }
-            radarOverlays.forEach { $0.cancelPendingRequests() }
-            if !radarOverlays.isEmpty {
-                mapView.removeOverlays(radarOverlays)
+            // Keep the drawn image visible while waiting for its successor.
+            // Scrubbing back to it requires neither a new overlay nor a fetch.
+            if let superseded = pending {
+                pending = nil
+                superseded.cancelPendingRequests()
+                mapView.removeOverlay(superseded)
             }
-            if let locationAnnotation {
-                mapView.removeAnnotation(locationAnnotation)
-            }
-            radarOverlay = nil
-            pendingOverlay = nil
-            locationAnnotation = nil
-            currentLocation = nil
-            desiredFrameID = nil
-            desiredTileURLTemplate = nil
-            desiredMaximumZoom = nil
-        }
+            guard displayed?.matches(view) != true else { return }
 
-        private func updateLocation(_ location: SavedLocation, on mapView: MKMapView) {
-            let coordinate = CLLocationCoordinate2D(
-                latitude: location.latitude,
-                longitude: location.longitude
-            )
-            let region = MKCoordinateRegion(
-                center: coordinate,
-                span: MKCoordinateSpan(latitudeDelta: 5.0, longitudeDelta: 8.0)
-            )
-            mapView.setRegion(region, animated: false)
-
-            if let locationAnnotation {
-                locationAnnotation.coordinate = coordinate
-                locationAnnotation.title = location.name
-            } else {
-                let annotation = MKPointAnnotation()
-                annotation.coordinate = coordinate
-                annotation.title = location.name
-                locationAnnotation = annotation
-                mapView.addAnnotation(annotation)
+            let next = RadarTileOverlay(view)
+            pending = next
+            next.onFirstTileLoaded = { [weak self, weak next] in
+                guard let self, let next, next === self.pending, !self.didReportMapReady else { return }
+                self.didReportMapReady = true
+                self.current?.onMapReady()
             }
-        }
-
-        private func commitRadarFrame(
-            frameID: Int,
-            tileURLTemplate: String,
-            maximumZoom: Int,
-            on mapView: MKMapView
-        ) {
-            let nextOverlay = RadarTileOverlay(urlTemplate: tileURLTemplate, maximumZoom: maximumZoom)
-            // Keep the last drawn frame, not an unrendered intermediate frame.
-            // Rapid input discards only the superseded pending layer.
-            if let pendingOverlay {
-                pendingOverlay.cancelPendingRequests()
-                mapView.removeOverlay(pendingOverlay)
-            }
-            pendingOverlay = nextOverlay
-            nextOverlay.onFirstTileLoaded = { [weak self, weak nextOverlay] in
-                guard let self, let nextOverlay, nextOverlay === self.pendingOverlay else { return }
-                if !self.didReportMapReady {
-                    self.didReportMapReady = true
-                    self.onMapReady()
+            next.onFirstDraw = { [weak self, weak next, weak mapView] more in
+                guard let self, let next, let mapView, let current = self.current,
+                      next === self.pending, next.matches(current) else { return }
+                // The remote may have moved again before SwiftUI delivers
+                // its next update. Ask the player before replacing an image.
+                guard current.onFramePresented(current.frameID, more) else {
+                    self.pending = nil
+                    next.cancelPendingRequests()
+                    mapView.removeOverlay(next)
+                    return
                 }
-            }
-            nextOverlay.onFirstDraw = { [weak self, weak nextOverlay, weak mapView] in
-                guard let self, let nextOverlay, let mapView,
-                      nextOverlay === self.pendingOverlay,
-                      self.desiredFrameID == frameID,
-                      self.desiredTileURLTemplate == tileURLTemplate else { return }
-                if let old = self.radarOverlay {
+                if let old = self.displayed {
                     old.cancelPendingRequests()
                     mapView.removeOverlay(old)
                 }
-                self.radarOverlay = nextOverlay
-                self.pendingOverlay = nil
-                self.onFramePresented(frameID)
+                self.displayed = next
+                self.pending = nil
             }
-            mapView.addOverlay(nextOverlay, level: .aboveLabels)
+            next.onSettled = { [weak self, weak next] in
+                guard let self, let next, let current = self.current,
+                      next === self.displayed, next.matches(current) else { return }
+                current.onFrameSettled(current.frameID)
+            }
+            mapView.addOverlay(next, level: .aboveRoads)
+        }
+
+        func prepareForRemoval(from mapView: MKMapView) {
+            current = nil
+            didReportMapReady = false
+            for overlay in [pending, displayed].compactMap({ $0 }) {
+                overlay.cancelPendingRequests()
+                mapView.removeOverlay(overlay)
+            }
+            pending = nil
+            displayed = nil
+            if let annotation { mapView.removeAnnotation(annotation) }
+            annotation = nil
+        }
+
+        private func place(_ location: SavedLocation, on mapView: MKMapView) {
+            let coordinate = CLLocationCoordinate2D(latitude: location.latitude, longitude: location.longitude)
+            // Use a fixed projected span, so even cities near the equator
+            // stay within RainViewer's supported zoom on a 1920-point TV.
+            let center = MKMapPoint(coordinate)
+            let width = MKMapRect.world.size.width * 14.5 / 360
+            let height = width * 0.52
+            let rect = MKMapRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height)
+            mapView.setVisibleMapRect(rect, animated: false)
+            let pin = MKPointAnnotation()
+            pin.coordinate = coordinate
+            pin.title = location.name
+            annotation = pin
+            mapView.addAnnotation(pin)
         }
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
-            if let tileOverlay = overlay as? RadarTileOverlay {
-                return RadarTileRenderer(tileOverlay: tileOverlay)
-            }
+            if let layer = overlay as? RadarTileOverlay { return RadarTileRenderer(tileOverlay: layer) }
             return MKOverlayRenderer(overlay: overlay)
         }
 
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
             let identifier = "RAYNLocationPin"
-            let view = mapView.dequeueReusableAnnotationView(withIdentifier: identifier) ?? MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: identifier)
+            let view = mapView.dequeueReusableAnnotationView(withIdentifier: identifier) as? MKMarkerAnnotationView
+                ?? MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: identifier)
             view.annotation = annotation
             view.displayPriority = .required
+            view.markerTintColor = .white
+            view.glyphTintColor = UIColor(red: 0.08, green: 0.15, blue: 0.22, alpha: 1)
+            view.glyphImage = UIImage(systemName: "circle.fill")
             return view
         }
     }
@@ -221,119 +169,113 @@ struct RadarTileMapView: UIViewRepresentable {
 private final class RadarTileRenderer: MKTileOverlayRenderer {
     override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
         super.draw(mapRect, zoomScale: zoomScale, in: context)
-        (overlay as? RadarTileOverlay)?.reportFirstDraw()
+        (overlay as? RadarTileOverlay)?.reportFirstDraw(in: mapRect)
     }
 }
 
+/// MapKit may draw from multiple threads. Tile completion, draw receipts
+/// and teardown all share this lock. No call into MapKit holds the lock.
 private final class RadarTileOverlay: MKTileOverlay {
-    private let resolvedTileURLTemplate: String
+    private let frameID: Int
+    private let template: String
     private let taskLock = NSLock()
     private var pendingTasks: [UUID: Task<Void, Never>] = [:]
     private var cancelled = false
-    private var didReportFirstTile = false
+    private var loadedRects: [MKMapRect] = []
     private var didReportDraw = false
-    var onFirstTileLoaded: (() -> Void)?
-    var onFirstDraw: (() -> Void)?
+    private var awaitingSettle = false
+    var onFirstTileLoaded: (@MainActor () -> Void)?
+    var onFirstDraw: (@MainActor (Bool) -> Void)?
+    var onSettled: (@MainActor () -> Void)?
 
-    init(urlTemplate: String, maximumZoom: Int) {
-        resolvedTileURLTemplate = urlTemplate
-        super.init(urlTemplate: urlTemplate)
-        tileSize = CGSize(width: 256, height: 256)
+    @MainActor init(_ view: RadarTileMapView) {
+        frameID = view.frameID
+        template = view.tileURLTemplate
+        super.init(urlTemplate: view.tileURLTemplate)
+        let edge = CGFloat(view.tilePixels)
+        tileSize = CGSize(width: edge, height: edge)
         minimumZ = 1
-        maximumZ = min(max(maximumZoom, 1), 20)
+        maximumZ = min(max(view.maximumZoom, 1), 20)
         canReplaceMapContent = false
     }
 
-    override func loadTile(at path: MKTileOverlayPath, result: @escaping (Data?, Error?) -> Void) {
-        guard let url = Self.tileURL(
-            from: resolvedTileURLTemplate,
-            z: path.z,
-            x: path.x,
-            y: path.y,
-            scale: path.contentScaleFactor > 1 ? 2 : 1
-        ) else {
+    @MainActor func matches(_ view: RadarTileMapView) -> Bool {
+        frameID == view.frameID && template == view.tileURLTemplate
+            && tileSize.width == CGFloat(view.tilePixels) && maximumZ == min(max(view.maximumZoom, 1), 20)
+    }
+
+    override func loadTile(at path: MKTileOverlayPath, result: @escaping @Sendable (Data?, Error?) -> Void) {
+        guard let url = RadarTileURL.resolve(template, z: path.z, x: path.x, y: path.y,
+                                             scale: path.contentScaleFactor > 1 ? 2 : 1) else {
             result(nil, WeatherProviderError.invalidURL)
             return
         }
-
-        let taskID = UUID()
-        // Register under the same lock as removal: a cache hit may complete
-        // immediately on another executor.
+        let span = MKMapRect.world.size.width / Double(1 << path.z)
+        let tile = MKMapRect(x: Double(path.x) * span, y: Double(path.y) * span, width: span, height: span)
+        let id = UUID()
+        // A cache hit may complete on another executor immediately.
         taskLock.lock()
         guard !cancelled else {
             taskLock.unlock()
             result(nil, CancellationError())
             return
         }
-        let task = Task { [weak self] in
-            defer { self?.removePendingTask(taskID) }
+        pendingTasks[id] = Task { [weak self] in
+            defer { self?.removeTask(id) }
             do {
                 let data = try await RadarTileStore.shared.data(for: url)
                 try Task.checkCancellation()
-                self?.reportFirstTileLoaded()
+                guard self?.didLoad(tile) == true else { throw CancellationError() }
                 result(data, nil)
             } catch {
                 result(nil, error)
             }
         }
-        pendingTasks[taskID] = task
         taskLock.unlock()
     }
-
 
     func cancelPendingRequests() {
         taskLock.lock()
         cancelled = true
         let tasks = Array(pendingTasks.values)
-        pendingTasks.removeAll(keepingCapacity: false)
+        pendingTasks.removeAll()
+        loadedRects.removeAll()
         taskLock.unlock()
         tasks.forEach { $0.cancel() }
     }
 
-    private func removePendingTask(_ taskID: UUID) {
+    private func removeTask(_ id: UUID) {
         taskLock.lock()
-        pendingTasks[taskID] = nil
-        taskLock.unlock()
+        defer { taskLock.unlock() }
+        pendingTasks[id] = nil
+        guard !cancelled, awaitingSettle, pendingTasks.isEmpty else { return }
+        awaitingSettle = false
+        if let callback = onSettled { DispatchQueue.main.async { callback() } }
     }
 
-    private func reportFirstTileLoaded() {
+    private func didLoad(_ rect: MKMapRect) -> Bool {
         taskLock.lock()
-        guard !cancelled, !didReportFirstTile else {
-            taskLock.unlock()
-            return
+        defer { taskLock.unlock() }
+        guard !cancelled else { return false }
+        if !didReportDraw {
+            if loadedRects.isEmpty, let callback = onFirstTileLoaded { DispatchQueue.main.async { callback() } }
+            loadedRects.append(rect)
         }
-        didReportFirstTile = true
-        let callback = onFirstTileLoaded
-        taskLock.unlock()
-        if let callback {
-            DispatchQueue.main.async(execute: callback)
-        }
+        return true
     }
 
-    func reportFirstDraw() {
+    func reportFirstDraw(in rect: MKMapRect) {
         taskLock.lock()
-        guard !cancelled, didReportFirstTile, !didReportDraw else {
-            taskLock.unlock()
-            return
-        }
+        defer { taskLock.unlock() }
+        // Ignore the empty draws MapKit issues before a tile arrives, as
+        // well as unrelated redraws elsewhere on the map.
+        guard !cancelled, !didReportDraw, loadedRects.contains(where: { $0.intersects(rect) }) else { return }
         didReportDraw = true
-        let callback = onFirstDraw
-        taskLock.unlock()
-        if let callback { DispatchQueue.main.async(execute: callback) }
+        loadedRects.removeAll()
+        let more = !pendingTasks.isEmpty
+        awaitingSettle = more
+        if let callback = onFirstDraw { DispatchQueue.main.async { callback(more) } }
     }
 
-
-    private static func tileURL(
-        from template: String,
-        z: Int,
-        x: Int,
-        y: Int,
-        scale: Int
-    ) -> URL? {
-        RadarTileURL.resolve(template, z: z, x: x, y: y, scale: scale)
-    }
-
-    deinit {
-        cancelPendingRequests()
-    }
+    deinit { cancelPendingRequests() }
 }

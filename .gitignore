@@ -29,3 +29,7 @@ Secrets.xcconfig
 AGENTS.md
 .codex/
 sources/
+
+# Web development only
+/Web/node_modules/
+/Web/dist/

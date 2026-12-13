@@ -13,173 +13,166 @@ extension EnvironmentValues {
 
 enum RAYNLayout {
     static func scale(for size: CGSize, viewingDistance: ViewingDistance) -> CGFloat {
-        let widthScale = size.width / 1920
-        let heightScale = size.height / 1080
-        let canvasScale = min(max(min(widthScale, heightScale), 0.92), 1.08)
-        return min(max(canvasScale * viewingDistance.scale, 0.92), 1.28)
+        let canvas = min(size.width / 1920, size.height / 1080)
+        return max(0.5, canvas * viewingDistance.scale)
     }
 }
 
-/// Night dimming is an intentional whole-screen overlay because tvOS exposes
-/// no app-controlled backlight API. The value is kept small enough to preserve
-/// text contrast while taking the edge off a bright broadcast at night.
-enum RAYNNightDimming {
-    static let maxOpacity = 0.32
+extension Color {
+    static let raynGold = Color(hex: 0xFFDC99)
+    static let raynIce = Color(hex: 0xA9E2FF)
+    static let raynMint = Color(hex: 0x8CDEBD)
+    static let raynInk = Color(hex: 0x122338)
+}
 
-    static func opacity(isDay: Bool, enabled: Bool) -> Double {
-        enabled && !isDay ? maxOpacity : 0
+private struct TVType: ViewModifier {
+    let size: CGFloat
+    let weight: Font.Weight
+    @Environment(\.raynLayoutScale) private var scale
+    @Environment(\.legibilityWeight) private var legibility
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size * scale, weight: legibility == .bold ? .semibold : weight))
     }
 }
 
-/// Shared visual roles for the broadcast interface. Page identity receives
-/// its own prominent space; weather status and other single-purpose
-/// information are centered; leading alignment is otherwise reserved for
-/// prose, lists, and controls where a stable reading edge is useful.
-enum RAYNDesign {
-    enum Typography {
-        static let locationTitle: CGFloat = 82
-        static let pageEyebrow: CGFloat = 19
-        static let pageTitle: CGFloat = 48
-        static let pageDetail: CGFloat = 25
-        static let metricTitle: CGFloat = 20
-        static let metricValue: CGFloat = 29
+extension View {
+    func tvType(_ size: CGFloat, _ weight: Font.Weight = .regular) -> some View {
+        modifier(TVType(size: size, weight: weight))
     }
 
-    enum Radius {
-        static let card: CGFloat = 24
-        static let heroCard: CGFloat = 28
+    func singleLine(_ minimum: CGFloat = 0.72) -> some View {
+        lineLimit(1).minimumScaleFactor(minimum).allowsTightening(true)
     }
 }
 
-struct GlassCard<Content: View>: View {
-    var cornerRadius: CGFloat = RAYNDesign.Radius.card
-    var tint: Color = .white
-    /// A zero default avoids a large offscreen blur for every 4K card. A
-    /// caller can opt in for a genuinely detached surface such as a modal.
-    var shadowRadius: CGFloat = 0
-    var shadowOffset: CGFloat = 0
-    @ViewBuilder var content: Content
-    @Environment(\.raynLayoutScale) private var layoutScale
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+struct Rule: View {
+    var vertical = false
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius * layoutScale, style: .continuous)
-        content
-            .padding(22 * layoutScale)
-            .background {
-                if reduceTransparency {
-                    shape.fill(Color(hex: 0x142C45).opacity(0.98))
-                } else {
-                    // Backdrop materials sample and blur the full 4K scene.
-                    // A tinted static fill preserves the glass hierarchy while
-                    // keeping focus transitions on A12 out of an offscreen
-                    // material pass.
-                    shape.fill(
-                        LinearGradient(
-                            colors: [
-                                tint.opacity(0.16),
-                                Color.white.opacity(0.055)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
+        Rectangle()
+            .fill(.white.opacity(contrast == .increased ? 0.58 : 0.23))
+            .frame(width: vertical ? 1 : nil, height: vertical ? nil : 1)
+            .accessibilityHidden(true)
+    }
+}
+
+struct WeatherRangeBar: View {
+    let start: Double
+    let end: Double
+    let marker: Double?
+    let colors: [Color]
+
+    var body: some View {
+        GeometryReader { geometry in
+            let width = max(0, geometry.size.width - 8)
+            ZStack(alignment: .leading) {
+                Capsule().fill(.black.opacity(0.24)).frame(height: 8)
+                Capsule().fill(LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing))
+                    .frame(width: width * max(0, end - start) + 8, height: 8)
+                    .offset(x: width * start)
+                if let marker {
+                    Circle().fill(.white)
+                        .overlay(Circle().strokeBorder(Color.raynInk, lineWidth: 2))
+                        .frame(width: 16, height: 16)
+                        .offset(x: width * marker - 4)
                 }
             }
-            .overlay {
-                shape.stroke(
-                    tint.opacity(colorSchemeContrast == .increased ? 0.28 : 0.12),
-                    lineWidth: colorSchemeContrast == .increased ? 2 : 1
-                )
-            }
-            .modifier(
-                ConditionalCardShadow(
-                    color: .black.opacity(reduceTransparency ? 0.24 : 0.14),
-                    radius: shadowRadius * layoutScale,
-                    offset: shadowOffset * layoutScale
-                )
-            )
+            .frame(height: geometry.size.height)
+        }
+        .frame(height: 16)
+        .accessibilityHidden(true)
     }
 }
 
-private struct ConditionalCardShadow: ViewModifier {
-    let color: Color
-    let radius: CGFloat
-    let offset: CGFloat
+extension WeatherRangeBar {
+    init(day: DailyForecastPoint, range: PlotScale, current: Double?) {
+        self.init(
+            start: range.fraction(day.low), end: range.fraction(day.high),
+            marker: current.map { range.fraction(min(day.high, max(day.low, $0))) },
+            colors: [Color(hex: HomeForecast.temperatureTint(day.low)),
+                     Color(hex: HomeForecast.temperatureTint(day.high))]
+        )
+    }
+}
 
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if radius > 0 {
-            content.shadow(color: color, radius: radius, y: offset)
-        } else {
-            content
+struct RAYNWordmark: View {
+    var body: some View {
+        HStack(spacing: 16) {
+            HStack(spacing: 7) {
+                ForEach(0..<3, id: \.self) { _ in
+                    Capsule().frame(width: 5, height: 29).rotationEffect(.degrees(29))
+                }
+            }
+            .padding(.horizontal, 6)
+            Text(verbatim: AppConfiguration.productName)
+                .font(.system(size: 31, weight: .semibold)).tracking(5)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: AppConfiguration.displayName))
+    }
+}
+
+/// The ring follows the native focus environment, independently of selection.
+/// A large panel never turns white or jumps in size as the remote moves.
+struct FocusButtonStyle: ButtonStyle {
+    var radius: CGFloat = 18
+    var inset: CGFloat = -8
+    var filled = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        FocusSurface(label: configuration.label, isPressed: configuration.isPressed,
+                     radius: radius, inset: inset, filled: filled)
+    }
+
+    private struct FocusSurface: View {
+        let label: ButtonStyleConfiguration.Label
+        let isPressed: Bool
+        let radius: CGFloat
+        let inset: CGFloat
+        let filled: Bool
+        @Environment(\.isFocused) private var focused
+        @Environment(\.isEnabled) private var enabled
+        @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+        @Environment(\.colorSchemeContrast) private var contrast
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: radius, style: .continuous).inset(by: inset)
+            label
+                .contentShape(Rectangle())
+                .background {
+                    if focused || filled {
+                        shape.fill(reduceTransparency ? Color.raynInk : Color.white.opacity(focused ? 0.15 : 0.07))
+                    }
+                }
+                .overlay {
+                    if focused {
+                        shape.strokeBorder(.white, lineWidth: contrast == .increased ? 5 : 3)
+                    }
+                }
+                .opacity(!enabled ? 0.42 : isPressed ? 0.64 : 1)
         }
     }
 }
 
-struct PageHeader: View {
-    let eyebrow: String
+struct ActionLabel: View {
     let title: String
-    var detail: String?
-    @Environment(\.raynLayoutScale) private var layoutScale
+    let symbol: String
 
     var body: some View {
-        ZStack(alignment: .bottomTrailing) {
-            VStack(alignment: .center, spacing: 6 * layoutScale) {
-                Text(L10n.string(eyebrow).uppercased(with: .autoupdatingCurrent))
-                    .font(.system(size: RAYNDesign.Typography.pageEyebrow * layoutScale, weight: .bold, design: .rounded))
-                    .tracking(2.2)
-                    .foregroundStyle(.white.opacity(0.68))
-                Text(L10n.string(title))
-                    .font(.system(size: RAYNDesign.Typography.pageTitle * layoutScale, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.72)
-            }
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: 880 * layoutScale)
-            .frame(maxWidth: .infinity, alignment: .center)
-
-            if let detail {
-                Text(L10n.string(detail))
-                    .font(.system(size: RAYNDesign.Typography.pageDetail * layoutScale, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.65))
-                    .multilineTextAlignment(.trailing)
-                    .frame(maxWidth: 520 * layoutScale, alignment: .trailing)
-                    .padding(.bottom, 6 * layoutScale)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
+        Label(title, systemImage: symbol)
+            .tvType(25, .medium)
+            .singleLine()
+            .padding(.horizontal, 25)
+            .frame(minHeight: 62)
     }
 }
 
-/// Displays the provider/model timestamp separately from the time this app
-/// received the response. This keeps a stale source observation from looking
-/// like a fresh network response while avoiding provider names in the UI.
-struct DataFreshnessLabel: View {
-    let updatedAt: Date
-    let fetchedAt: Date?
-    let timezoneIdentifier: String
-    var alignment: HorizontalAlignment = .trailing
-    var fontSize: CGFloat = 18
-
-    @Environment(\.raynLayoutScale) private var layoutScale
-
+struct DisclosureMark: View {
     var body: some View {
-        VStack(alignment: alignment, spacing: 3 * layoutScale) {
-            Text("Updated \(updatedAt.formatted(.time, timezoneIdentifier: timezoneIdentifier))")
-            if let fetchedAt {
-                Text("Checked \(fetchedAt.formatted(.time, timezoneIdentifier: timezoneIdentifier))")
-                    .foregroundStyle(.white.opacity(0.44))
-            }
-        }
-        .font(.system(size: fontSize * layoutScale, weight: .medium, design: .rounded))
-        .monospacedDigit()
-        .foregroundStyle(.white.opacity(0.62))
-        .lineLimit(1)
+        Image(systemName: "chevron.right").tvType(19, .semibold)
+            .foregroundStyle(.white.opacity(0.68)).accessibilityHidden(true)
     }
 }
 
@@ -187,14 +180,30 @@ struct WeatherSymbol: View {
     let code: Int
     let isDay: Bool
     var size: CGFloat = 38
-    @Environment(\.raynLayoutScale) private var layoutScale
+    var visibility: Double? = nil
+    @Environment(\.raynLayoutScale) private var scale
 
     var body: some View {
-        Image(systemName: WeatherCodeMapper.symbol(for: code, isDay: isDay))
-            .font(.system(size: size * layoutScale, weight: .medium))
-            .symbolRenderingMode(.hierarchical)
-            .foregroundStyle(.white)
-            .frame(width: (size + 18) * layoutScale, height: (size + 18) * layoutScale)
+        Image(systemName: WeatherCodeMapper.symbol(for: code, isDay: isDay, visibility: visibility))
+            .resizable()
+            .symbolRenderingMode(.multicolor)
+            .scaledToFit()
+            .foregroundStyle(code <= 1 && isDay && (visibility ?? 5) >= 5 ? Color.raynGold : Color.white)
+            .frame(width: size * scale, height: size * scale)
+            .accessibilityLabel(Text(WeatherCodeMapper.description(for: code, isDay: isDay, visibility: visibility)))
+    }
+}
+
+struct TemperatureText: View {
+    let value: Double
+    let unit: TemperatureUnit
+    var fontSize: CGFloat = 220
+
+    var body: some View {
+        Text(value.degrees(unit))
+            .tvType(fontSize, .thin)
+            .singleLine(0.61)
+            .contentTransition(.identity)
     }
 }
 
@@ -203,175 +212,111 @@ struct MetricTile: View {
     let title: String
     let value: String
     var accent: Color = .white
-    @Environment(\.raynLayoutScale) private var layoutScale
 
     var body: some View {
-        VStack(alignment: .center, spacing: 6 * layoutScale) {
-            HStack(spacing: 9 * layoutScale) {
-                Image(systemName: symbol)
-                    .font(.system(size: 23 * layoutScale, weight: .semibold))
-                    .foregroundStyle(accent)
-                    .frame(width: 30 * layoutScale)
-                Text(L10n.string(title))
-                    .font(.system(size: RAYNDesign.Typography.metricTitle * layoutScale, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.62))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.78)
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 10) {
+                Image(systemName: symbol).foregroundStyle(accent).accessibilityHidden(true)
+                Text(L10n.string(title)).foregroundStyle(.white.opacity(0.76))
             }
-
-            Text(value)
-                .font(.system(size: RAYNDesign.Typography.metricValue * layoutScale, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.72)
+            .tvType(24, .medium)
+            Text(value).tvType(36, .medium).monospacedDigit()
         }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity, alignment: .center)
+        .singleLine()
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 }
 
-struct FocusButtonStyle: ButtonStyle {
-    @Environment(\.isFocused) private var isFocused
+struct PageHeader: View {
+    let title: String
+    var detail: String?
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(isFocused ? 1.018 : 1)
-            .brightness(isFocused ? 0.03 : 0)
-            // Native tvOS focus and glass effects already provide the halo.
-            // A second animated shadow forces an offscreen render on every
-            // focus step, which is disproportionately expensive on A12.
-            .animation(.easeOut(duration: 0.10), value: isFocused)
-            .opacity(configuration.isPressed ? 0.72 : 1)
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 32) {
+            Text(title).tvType(48, .semibold).layoutPriority(1)
+            Spacer(minLength: 0)
+            if let detail { Text(detail).tvType(26).foregroundStyle(.white.opacity(0.76)) }
+        }
+        .singleLine()
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
-private struct FocusAdaptiveGlassForeground: ViewModifier {
-    @FocusState private var isFocused: Bool
+struct DataFreshnessLabel: View {
+    let updatedAt: Date
+    let fetchedAt: Date?
+    let clock: WeatherClock
+
+    var body: some View {
+        HStack(spacing: 16) {
+            Text("Updated \(clock.time(updatedAt))")
+            if let fetchedAt {
+                Circle().frame(width: 5, height: 5).accessibilityHidden(true)
+                Text("Checked \(clock.time(fetchedAt))")
+            }
+        }
+        .monospacedDigit()
+        .singleLine()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// All full-screen detail pages share the same safe margins and close target.
+/// Parent timelines can keep supplying fresh observations through AppState.
+struct DetailPage<Content: View>: View {
+    let title: String
+    var subtitle: String?
+    @ViewBuilder var content: Content
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var closeFocused: Bool
+    @Environment(AppState.self) private var appState
+
+    var body: some View {
+        GeometryReader { geometry in
+            VStack(alignment: .leading, spacing: 32) {
+                HStack(spacing: 28) {
+                    Text(title).tvType(50, .semibold).singleLine().accessibilityAddTraits(.isHeader)
+                    if let subtitle { Text(subtitle).tvType(28).singleLine().foregroundStyle(.white.opacity(0.73)) }
+                    Spacer()
+                    Button { dismiss() } label: {
+                        ActionLabel(title: String(localized: "Close"), symbol: "xmark")
+                    }
+                    .buttonStyle(FocusButtonStyle(radius: 32, inset: 0, filled: true))
+                    .focused($closeFocused)
+                    .accessibilityIdentifier("detail-close")
+                }
+                .focusSection()
+                Rule()
+                content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+            .padding(.horizontal, geometry.size.width * 0.054)
+            .padding(.vertical, geometry.size.height * 0.058)
+            .environment(\.raynLayoutScale, RAYNLayout.scale(for: geometry.size, viewingDistance: appState.settings.viewingDistance))
+        }
+        .ignoresSafeArea()
+        .foregroundStyle(.white)
+        .background(Color(hex: 0x0C1B2C).ignoresSafeArea())
+        .preferredColorScheme(.dark)
+        .defaultFocus($closeFocused, true)
+        .onExitCommand { dismiss() }
+    }
+}
+
+private struct RotationSuspension: ViewModifier {
+    let overlay: BroadcastNavigator.Overlay
+    @Environment(AppState.self) private var appState
 
     func body(content: Content) -> some View {
         content
-            // Native tvOS glass becomes almost white while focused. A dark
-            // ink color keeps both SF Symbols and text readable on that
-            // highlight, while unfocused controls remain white on the sky.
-            .foregroundStyle(isFocused ? Color(hex: 0x082A3D) : .white)
-            // Read focus from the control itself. The surrounding environment
-            // does not reliably publish a glass button's focus state to an
-            // exterior modifier on tvOS.
-            .focused($isFocused)
+            .onAppear { appState.navigator.setOverlay(overlay, presented: true) }
+            .onDisappear { appState.navigator.setOverlay(overlay, presented: false) }
     }
 }
 
 extension View {
-    func focusAdaptiveGlassForeground() -> some View {
-        modifier(FocusAdaptiveGlassForeground())
-    }
-}
-
-struct TemperatureText: View {
-    let value: Double
-    let unit: TemperatureUnit
-    var fontSize: CGFloat = 190
-    @Environment(\.raynLayoutScale) private var layoutScale
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 5 * layoutScale) {
-            Text(value.formattedTemperature(unit: unit, decimals: 0))
-                .font(.system(size: fontSize * layoutScale, weight: .thin, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(.white)
-            Text(unit == .celsius ? "℃" : "℉")
-                .font(.system(size: fontSize * 0.28 * layoutScale, weight: .light, design: .rounded))
-                .foregroundStyle(.white.opacity(0.78))
-                .padding(.top, fontSize * 0.17 * layoutScale)
-        }
-    }
-}
-
-struct ForecastProgressBar: View {
-    let value: Double
-    var maximum: Double = 100
-    var color: Color = .cyan
-
-    var body: some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.12))
-                Capsule()
-                    .fill(color.gradient)
-                    .frame(width: geometry.size.width * min(max(value / maximum, 0), 1))
-            }
-        }
-        .frame(height: 9)
-    }
-}
-
-struct TickerClock: View {
-    @EnvironmentObject private var appState: AppState
-    @Environment(\.raynLayoutScale) private var layoutScale
-
-    var body: some View {
-        TimelineView(.periodic(from: Calendar.current.nextDate(after: .now, matching: DateComponents(second: 0), matchingPolicy: .nextTime) ?? .now, by: 60)) { context in
-            Text(timeString(context.date))
-                .font(.system(size: 24 * layoutScale, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(.white)
-        }
-    }
-
-    private func timeString(_ date: Date) -> String {
-        WeatherDateFormatterCache.string(
-            from: date,
-            template: appState.settings.clockFormat == .twentyFourHour ? "Hm" : "hm",
-            timezone: appState.localTimeZone
-        )
-    }
-}
-
-struct TickerWeatherSummary: View {
-    @EnvironmentObject private var appState: AppState
-    let snapshot: WeatherSnapshot
-    @Environment(\.raynLayoutScale) private var layoutScale
-
-    var body: some View {
-        HStack(spacing: 12 * layoutScale) {
-            Image(systemName: WeatherCodeMapper.symbol(
-                for: snapshot.current.weatherCode,
-                isDay: snapshot.current.isDay
-            ))
-                .font(.system(size: 25 * layoutScale, weight: .semibold))
-                .symbolRenderingMode(.hierarchical)
-
-            Text(snapshot.current.temperature.formattedTemperature(unit: appState.settings.temperatureUnit) + (appState.settings.temperatureUnit == .celsius ? "℃" : "℉"))
-                .monospacedDigit()
-
-            Text(WeatherCodeMapper.description(
-                for: snapshot.current.weatherCode,
-                isDay: snapshot.current.isDay,
-                visibility: snapshot.current.visibility
-            ))
-                .foregroundStyle(.white.opacity(0.68))
-        }
-        .font(.system(size: 23 * layoutScale, weight: .semibold, design: .rounded))
-        .foregroundStyle(.white)
-        .lineLimit(1)
-        .minimumScaleFactor(0.78)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-struct LiveIndicator: View {
-    @Environment(\.raynLayoutScale) private var layoutScale
-
-    var body: some View {
-        HStack(spacing: 10 * layoutScale) {
-            Circle()
-                .fill(.green)
-                .frame(width: 11 * layoutScale, height: 11 * layoutScale)
-            Text("Live")
-                .font(.system(size: 19 * layoutScale, weight: .black, design: .rounded))
-                .tracking(1.1 * layoutScale)
-        }
-        .foregroundStyle(.white.opacity(0.85))
+    func pausesRotation(_ overlay: BroadcastNavigator.Overlay) -> some View {
+        modifier(RotationSuspension(overlay: overlay))
     }
 }

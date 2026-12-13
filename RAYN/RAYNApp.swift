@@ -3,16 +3,32 @@ import SwiftUI
 @main
 @MainActor
 struct RAYNApp: App {
-    @StateObject private var appState = AppState()
+    @State private var appState = AppState()
     @Environment(\.scenePhase) private var scenePhase
+
+    private var hostingUnitTests: Bool {
+        #if DEBUG
+        let environment = ProcessInfo.processInfo.environment
+        return environment["XCTestConfigurationFilePath"] != nil && environment["RAYN_CAPTURE_LOCATION"] == nil
+        #else
+        return false
+        #endif
+    }
 
     var body: some Scene {
         WindowGroup {
-            BroadcastView()
-                .environmentObject(appState)
+            if hostingUnitTests {
+                // The hosted test bundle can inspect assets without initiating
+                // location permission prompts or contacting weather providers.
+                Color.clear
+            } else {
+                BroadcastView().environment(appState)
+            }
         }
-        .onChange(of: scenePhase) { _, phase in
-            appState.handleScenePhase(phase)
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            // The permission prompt temporarily makes the app inactive.
+            // Leave that in-flight request alone until the app backgrounds.
+            if phase != .inactive { appState.setActive(phase == .active) }
         }
     }
 }

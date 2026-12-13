@@ -9,14 +9,21 @@ struct OpenMeteoMarineProvider: MarineWeatherProvider {
   init(httpClient: HTTPClient = URLSessionHTTPClient()) {
     self.httpClient = httpClient
   }
-  let dataAttributions: [DataAttribution] = [.openMeteo]
+  let dataAttributions: [DataAttribution] = [
+    .openMeteo,
+    DataAttribution(
+      id: "marine-models", title: String(localized: "Marine") + " · Open-Meteo",
+      detail: "E.U. Copernicus Marine Service / Météo-France · ECMWF · NOAA/NCEP · DWD",
+      urlString: "https://open-meteo.com/en/docs/marine-weather-api"
+    ),
+  ]
 
   func fetchMarineWeather(for location: SavedLocation) async throws -> MarineSnapshot? {
     var components = URLComponents(string: "https://marine-api.open-meteo.com/v1/marine")
     components?.queryItems = [
       URLQueryItem(name: "latitude", value: String(location.latitude)),
       URLQueryItem(name: "longitude", value: String(location.longitude)),
-      URLQueryItem(name: "timezone", value: "auto"),
+      URLQueryItem(name: "timeformat", value: "unixtime"),
       URLQueryItem(name: "cell_selection", value: "sea"),
       URLQueryItem(name: "past_hours", value: "1"),
       URLQueryItem(name: "forecast_hours", value: "25"),
@@ -37,17 +44,16 @@ struct OpenMeteoMarineProvider: MarineWeatherProvider {
     let data = try await httpClient.data(for: request)
     let payload = try JSONDecoder().decode(OpenMeteoMarinePayload.self, from: data)
     let fetchedAt = Date()
-    let timezone = TimeZone(identifier: payload.timezone ?? location.timezoneIdentifier) ?? .current
-    let hourlyPoints = marineForecastPoints(from: payload.hourly, timezone: timezone)
-    if let current = payload.current, let waveHeight = current.waveHeight {
+    let hourlyPoints = marineForecastPoints(from: payload.hourly)
+    if let current = payload.current, let waveHeight = current.waveHeight, waveHeight >= 0 {
+      guard let time = current.time, time > 0 else { throw WeatherProviderError.invalidResponse }
       return MarineSnapshot(
         waveHeight: waveHeight,
-        waveDirection: current.waveDirection ?? 0,
-        wavePeriod: current.wavePeriod ?? 0,
-        windWaveHeight: current.windWaveHeight ?? 0,
-        swellWaveHeight: current.swellWaveHeight ?? 0,
-        updatedAt: current.time.flatMap { WeatherDateParser.date(from: $0, timezone: timezone) }
-          ?? fetchedAt,
+        waveDirection: current.waveDirection,
+        wavePeriod: current.wavePeriod,
+        windWaveHeight: current.windWaveHeight,
+        swellWaveHeight: current.swellWaveHeight,
+        updatedAt: Date(timeIntervalSince1970: time),
         fetchedAt: fetchedAt,
         seaSurfaceTemperature: current.seaSurfaceTemperature,
         oceanCurrentVelocity: current.oceanCurrentVelocity,
@@ -56,8 +62,10 @@ struct OpenMeteoMarineProvider: MarineWeatherProvider {
         hourly: hourlyPoints
       )
     }
-    if let nearest = hourlyPoints.min(by: {
-      abs($0.time.timeIntervalSinceNow) < abs($1.time.timeIntervalSinceNow)
+    // Only the current or immediately preceding hour can stand in
+    // for a missing observation. A future swell is never labelled current.
+    if let nearest = hourlyPoints.last(where: {
+      (0...3600).contains(fetchedAt.timeIntervalSince($0.time))
     }) {
       return MarineSnapshot(
         waveHeight: nearest.waveHeight,
@@ -78,8 +86,7 @@ struct OpenMeteoMarineProvider: MarineWeatherProvider {
   }
 
   private func marineForecastPoints(
-    from hourly: OpenMeteoMarinePayload.Hourly?,
-    timezone: TimeZone
+    from hourly: OpenMeteoMarinePayload.Hourly?
   ) -> [MarineForecastPoint] {
     guard let hourly,
       let times = hourly.time,
@@ -91,36 +98,36 @@ struct OpenMeteoMarineProvider: MarineWeatherProvider {
       return values[index]
     }
 
-    return times.indices.compactMap { index in
+    var seen = Set<TimeInterval>()
+    return times.indices.compactMap { index -> MarineForecastPoint? in
       guard waveHeights.indices.contains(index),
-        let waveHeight = waveHeights[index],
-        let date = WeatherDateParser.date(from: times[index], timezone: timezone)
+        let waveHeight = waveHeights[index], waveHeight >= 0,
+        times[index] > 0, seen.insert(times[index]).inserted
       else {
         return nil
       }
       return MarineForecastPoint(
-        time: date,
+        time: Date(timeIntervalSince1970: times[index]),
         waveHeight: waveHeight,
-        waveDirection: value(hourly.waveDirection, at: index) ?? 0,
-        wavePeriod: value(hourly.wavePeriod, at: index) ?? 0,
-        windWaveHeight: value(hourly.windWaveHeight, at: index) ?? 0,
-        swellWaveHeight: value(hourly.swellWaveHeight, at: index) ?? 0,
+        waveDirection: value(hourly.waveDirection, at: index),
+        wavePeriod: value(hourly.wavePeriod, at: index),
+        windWaveHeight: value(hourly.windWaveHeight, at: index),
+        swellWaveHeight: value(hourly.swellWaveHeight, at: index),
         seaSurfaceTemperature: value(hourly.seaSurfaceTemperature, at: index),
         oceanCurrentVelocity: value(hourly.oceanCurrentVelocity, at: index),
         oceanCurrentDirection: value(hourly.oceanCurrentDirection, at: index),
         seaLevelHeight: value(hourly.seaLevelHeight, at: index)
       )
-    }
+    }.sorted { $0.time < $1.time }
   }
 }
 
 private struct OpenMeteoMarinePayload: Decodable {
-  var timezone: String?
   var current: Current?
   var hourly: Hourly?
 
   struct Current: Decodable {
-    var time: String?
+    var time: TimeInterval?
     var waveHeight: Double?
     var waveDirection: Double?
     var wavePeriod: Double?
@@ -146,7 +153,7 @@ private struct OpenMeteoMarinePayload: Decodable {
   }
 
   struct Hourly: Decodable {
-    var time: [String]?
+    var time: [TimeInterval]?
     var waveHeight: [Double?]?
     var waveDirection: [Double?]?
     var wavePeriod: [Double?]?

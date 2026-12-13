@@ -30,8 +30,13 @@ struct UnsupportedAlertProvider: WeatherAlertProvider {
 
 enum USWeatherCoverage {
     static func includes(_ location: SavedLocation) -> Bool {
+        if let code = SavedLocation.normalizedCountryCode(location.countryCode) { return code == "US" }
+        // Legacy rows use localized names. GeoNames returns アメリカ in
+        // Japanese while Foundation typically uses アメリカ合衆国.
         let country = location.country.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let names = ["US", "USA", "United States", "United States of America"] +
+        guard !country.isEmpty else { return false }
+        if country == Locale.current.localizedString(forRegionCode: "US")?.lowercased() { return true }
+        let names = ["US", "USA", "United States", "United States of America", "アメリカ", "米国"] +
             ["en", "fr", "de", "es", "it", "ja", "ko", "zh-Hans", "zh-Hant"].compactMap {
                 Locale(identifier: $0).localizedString(forRegionCode: "US")
             }
@@ -57,9 +62,8 @@ struct NWSAlertProvider: WeatherAlertProvider {
     }
 
     func fetchAlerts(for location: SavedLocation) async throws -> AlertSnapshot {
-        let date = now()
         guard USWeatherCoverage.includes(location) else {
-            return AlertSnapshot(alerts: [], availability: .unsupported, checkedAt: date)
+            return AlertSnapshot(alerts: [], availability: .unsupported, checkedAt: now())
         }
         var components = URLComponents(string: "https://api.weather.gov/alerts/active")!
         components.queryItems = [
@@ -72,7 +76,7 @@ struct NWSAlertProvider: WeatherAlertProvider {
         request.setValue("application/geo+json", forHTTPHeaderField: "Accept")
         let data = try await httpClient.data(for: request)
         try Task.checkCancellation()
-        return try Self.parse(data, at: date)
+        return try Self.parse(data, at: now())
     }
 
     static func parse(_ data: Data, at now: Date) throws -> AlertSnapshot {
@@ -80,8 +84,19 @@ struct NWSAlertProvider: WeatherAlertProvider {
         var seen = Set<String>()
         let items = try payload.features.compactMap { feature -> WeatherAlertItem? in
             let value = feature.properties
-            guard value.status == "Actual", value.messageType != "Cancel" else { return nil }
-            guard !feature.id.isEmpty,
+            // Only recognized non-public CAP records can be ignored. A new
+            // or missing status must not turn a warning into an all-clear.
+            switch value.status {
+            case "Actual": break
+            case "Exercise", "System", "Test", "Draft": return nil
+            default: throw WeatherProviderError.invalidResponse
+            }
+            switch value.messageType {
+            case "Alert", "Update": break
+            case "Cancel", "Ack": return nil
+            default: throw WeatherProviderError.invalidResponse
+            }
+            guard !feature.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   let start = ProviderDate.parse(value.effective ?? value.sent),
                   let expiry = ProviderDate.parse(value.expires),
                   expiry > start,

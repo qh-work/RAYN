@@ -1,354 +1,489 @@
 import SwiftUI
 
+private enum SettingsCategory: String, CaseIterable {
+    case cities, display, rotation, about
+
+    var title: String {
+        switch self {
+        case .cities: return String(localized: "Cities & Location")
+        case .display: return String(localized: "Display & Motion")
+        case .rotation: return String(localized: "Scene Rotation")
+        case .about: return String(localized: "About & Attribution")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .cities: return "location"
+        case .display: return "tv"
+        case .rotation: return "arrow.triangle.2.circlepath"
+        case .about: return "info.circle"
+        }
+    }
+}
+
+private enum SettingsFocus: Hashable {
+    case category(SettingsCategory), query, option(String), rotation, source(String), privacy, privacyPolicy
+}
+
 struct SettingsView: View {
-    @EnvironmentObject private var appState: AppState
-    @Environment(\.dismiss) private var dismiss
-    @State private var searchText = ""
+    let focusSearchOnOpen: Bool
+    @State private var category = SettingsCategory.cities
+    @State private var showsPolicy = false
+    @FocusState private var focus: SettingsFocus?
+    @Environment(AppState.self) private var appState
+
+    init(focusSearchOnOpen: Bool = false) {
+        self.focusSearchOnOpen = focusSearchOnOpen
+    }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
-                    settingsHeader
-                    locationsSection
-                    broadcastSection
-                    displaySection
-                    privacySection
-                    attributionSection
+        DetailPage(title: String(localized: "Settings")) {
+            HStack(alignment: .top, spacing: 52) {
+                sidebar.frame(width: 450).focusSection()
+                Rule(vertical: true)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) {
+                        switch category {
+                        case .cities: LocationSettings(focus: $focus)
+                        case .display: DisplaySettings(focus: $focus)
+                        case .rotation: RotationSettings(focus: $focus)
+                        case .about: AboutSettings(focus: $focus) { showsPolicy = true }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
                 }
-                .padding(.horizontal, 58)
-                .padding(.vertical, 42)
+                .id(category)
+                .focusSection()
             }
-            .background(Color(hex: 0x071226).ignoresSafeArea())
         }
-        .preferredColorScheme(.dark)
-        .onExitCommand { dismiss() }
+        .defaultFocus($focus, focusSearchOnOpen ? .query : .category(.cities), priority: .userInitiated)
+        .onChange(of: focus) { _, value in
+            if case .category(let item) = value { category = item }
+        }
+        .fullScreenCover(isPresented: $showsPolicy, onDismiss: {
+            category = .about
+            focus = .privacyPolicy
+        }) {
+            PrivacyPolicyPage()
+        }
     }
 
-    private var settingsHeader: some View {
-        HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Settings").font(.system(size: 44, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                Text("Manage data, rotation, visual effects, and saved locations").font(.system(size: 23, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.62))
-            }
-            Spacer()
-            HStack(spacing: 14) {
-                Button {
-                    appState.refresh(force: true)
-                } label: {
-                    Label(
-                        appState.isRefreshing ? String(localized: "Updating…") : String(localized: "Refresh Now"),
-                        systemImage: "arrow.clockwise"
-                    )
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 14)
-                        .background(.white.opacity(0.12), in: Capsule())
-                }
-                .buttonStyle(FocusButtonStyle())
-                .foregroundStyle(.white)
-
-                Button(action: { dismiss() }) {
-                    Label("Done", systemImage: "checkmark")
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 14)
-                        .background(.cyan.opacity(0.22), in: Capsule())
-                }
-                .buttonStyle(FocusButtonStyle())
-                .foregroundStyle(.white)
+    // Moving through the sidebar previews a section. Select takes the user
+    // straight to its first relevant control, even in a very wide layout.
+    private func enter(_ item: SettingsCategory) {
+        category = item
+        switch item {
+        case .cities: focus = .query
+        case .display: focus = .option(appState.settings.temperatureUnit.rawValue)
+        case .rotation: focus = .rotation
+        case .about:
+            if let first = appState.dataAttributions.first(where: { URL(string: $0.urlString)?.scheme == "https" }) {
+                focus = .source(first.id)
+            } else {
+                focus = .privacy
             }
         }
     }
 
-    private var locationsSection: some View {
-        settingsCard(title: String(localized: "Cities & Location"), symbol: "location.fill") {
-            VStack(alignment: .leading, spacing: 18) {
-                Toggle("Use Current Location", isOn: Binding(get: { appState.settings.useCurrentLocation }, set: { value in updateSettings { $0.useCurrentLocation = value } }))
-                    .font(.system(size: 24, weight: .semibold, design: .rounded))
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            ForEach(SettingsCategory.allCases, id: \.self) { item in
+                let selected = category == item
+                Button { enter(item) } label: {
+                    HStack(spacing: 18) {
+                        Image(systemName: item.symbol).frame(width: 34).accessibilityHidden(true)
+                        Text(item.title).singleLine(0.68)
+                        Spacer(minLength: 0)
+                        DisclosureMark().opacity(selected ? 1 : 0)
+                    }
+                    .tvType(27, selected ? .semibold : .regular)
+                    .padding(.horizontal, 22)
+                    .frame(height: 80)
+                    .background(RoundedRectangle(cornerRadius: 17).fill(.white.opacity(selected ? 0.12 : 0)))
+                }
+                .focused($focus, equals: .category(item))
+                .accessibilityIdentifier("settings-" + item.rawValue)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+            Spacer(minLength: 18)
+            Button { appState.refresh(force: true) } label: {
+                ActionLabel(title: appState.isRefreshing ? String(localized: "Updating…") : String(localized: "Refresh Now"),
+                            symbol: "arrow.clockwise")
+            }
+            .disabled(appState.isRefreshing || (appState.weather.location == nil && !appState.settings.useCurrentLocation))
+            .accessibilityIdentifier("refresh-button")
+            Text(verbatim: "\(AppConfiguration.displayName)   \(AppConfiguration.marketingVersion) (\(AppConfiguration.buildNumber))")
+                .tvType(21).foregroundStyle(.white.opacity(0.7)).padding(.leading, 22)
+        }
+        .padding(.vertical, 14)
+        .buttonStyle(FocusButtonStyle(inset: 0))
+    }
+}
+
+private struct LocationSettings: View {
+    let focus: FocusState<SettingsFocus?>.Binding
+    @Environment(AppState.self) private var appState
+    @State private var query = ""
+    @State private var removing: SavedLocation? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            Toggle("Use Current Location", isOn: appState.preference(\.useCurrentLocation))
+                .tvType(27, .medium)
+                .accessibilityIdentifier("location-mode")
+            if appState.locationFailed {
+                let message = appState.weather.location == nil
+                    ? String(localized: "Search for and select a location in Settings.")
+                    : String(localized: "Location was unavailable, so the saved location was used.")
+                Label(message, systemImage: "location.slash").tvType(23).foregroundStyle(Color.raynGold)
+            } else {
                 Text("At launch, use the current location first. When disabled, use the location selected below. A saved location is used only if positioning fails.")
-                    .font(.system(size: 19, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.58))
-                Text("Saved Locations").font(.system(size: 20, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.58))
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 220, maximum: 420), spacing: 12)], alignment: .leading, spacing: 12) {
-                    ForEach(appState.savedLocations) { location in
-                        Button {
-                            appState.chooseLocation(location)
-                        } label: {
-                            HStack(spacing: 9) {
-                                Image(systemName: location.id == appState.selectedLocation.id ? "checkmark.circle.fill" : "mappin.circle")
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(location.name)
-                                    Text(location.administrativeArea).font(.system(size: 17, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.55))
-                                }
-                            }
-                            .font(.system(size: 21, weight: .semibold, design: .rounded))
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, 13)
-                            .background(location.id == appState.selectedLocation.id ? .cyan.opacity(0.22) : .white.opacity(0.09), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .tvType(23).foregroundStyle(.white.opacity(0.76))
+            }
+            searchBar
+            results
+            if !appState.savedLocations.isEmpty {
+                Rule()
+                Text("Saved Locations").tvType(26, .medium).accessibilityAddTraits(.isHeader)
+                ForEach(appState.savedLocations) { city in
+                    HStack(spacing: 19) {
+                        choose(city, saved: true)
+                        Button { removing = city } label: {
+                            Image(systemName: "trash").tvType(25).frame(width: 75, height: 75)
                         }
-                        .buttonStyle(FocusButtonStyle())
-                        .foregroundStyle(.white)
-                    }
-                }
-                HStack(spacing: 12) {
-                    TextField("Search cities, for example Paris or Tokyo", text: $searchText)
-                        .font(.system(size: 22, weight: .medium, design: .rounded))
-                        .textFieldStyle(.plain)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
-                        .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    Button {
-                        appState.searchLocations(query: searchText)
-                    } label: {
-                        Label("Search", systemImage: "magnifyingglass")
-                            .font(.system(size: 22, weight: .bold, design: .rounded))
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, 12)
-                            .background(.cyan.opacity(0.24), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    }
-                    .buttonStyle(FocusButtonStyle())
-                    .foregroundStyle(.white)
-                }
-                if appState.isSearching {
-                    ProgressView("Searching…")
-                        .font(.system(size: 20, weight: .medium, design: .rounded))
-                }
-                if !appState.searchResults.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Search Results").font(.system(size: 20, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.58))
-                        ForEach(appState.searchResults) { location in
-                            Button {
-                                appState.chooseLocation(location)
-                            } label: {
-                                HStack {
-                                    Image(systemName: "mappin.and.ellipse")
-                                    Text(location.name)
-                                    Text(location.subtitle).foregroundStyle(.white.opacity(0.55))
-                                    Spacer()
-                                    Image(systemName: "arrow.right")
-                                }
-                                .font(.system(size: 22, weight: .semibold, design: .rounded))
-                                .padding(.vertical, 10)
-                            }
-                            .buttonStyle(FocusButtonStyle())
-                            .foregroundStyle(.white)
-                        }
+                        .buttonStyle(FocusButtonStyle(inset: 0))
+                        .accessibilityLabel("Remove")
+                        .accessibilityValue(Text(city.name))
+                        .accessibilityIdentifier("remove-saved-city")
                     }
                 }
             }
         }
+        .alert("Remove from Saved Locations?", isPresented: Binding(
+            get: { removing != nil }, set: { if !$0 { removing = nil } }
+        ), presenting: removing) { city in
+            Button("Remove", role: .destructive) { appState.removeFavorite(city) }
+            Button("Cancel", role: .cancel) { }
+        } message: { city in Text(city.name) }
+        .onDisappear { appState.search.reset() }
     }
 
-    private var broadcastSection: some View {
-        settingsCard(title: String(localized: "Scene Rotation"), symbol: "play.rectangle.fill") {
-            VStack(alignment: .leading, spacing: 20) {
-                Toggle("Automatically Rotate Weather Scenes", isOn: Binding(get: { appState.settings.automaticRotation }, set: { value in updateSettings { $0.automaticRotation = value } }))
-                    .font(.system(size: 24, weight: .semibold, design: .rounded))
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Time per Scene").font(.system(size: 22, weight: .semibold, design: .rounded))
+    private var searchBar: some View {
+        HStack(spacing: 22) {
+            // Cancel the previous query before submission. A delayed onChange
+            // after the tvOS keyboard closes would cancel the new request.
+            TextField("Search cities, for example Paris or Tokyo", text: Binding(
+                get: { query },
+                set: { value in
+                    guard value != query else { return }
+                    appState.search.reset()
+                    query = value
+                }
+            ))
+            .tvType(27)
+            .focused(focus, equals: .query)
+            .submitLabel(.search)
+            .onSubmit { lookup() }
+            .accessibilityIdentifier("city-query")
+
+            Button(action: lookup) {
+                ActionLabel(title: String(localized: "Search"), symbol: "magnifyingglass")
+            }
+            .buttonStyle(FocusButtonStyle(radius: 32, inset: 0, filled: true))
+            .disabled(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || appState.search.state == .searching)
+            .accessibilityIdentifier("search-submit")
+        }
+        .padding(.vertical, 12)
+    }
+
+    @ViewBuilder private var results: some View {
+        switch appState.search.state {
+        case .idle: EmptyView()
+        case .searching: ProgressView("Searching…").accessibilityIdentifier("city-searching")
+        case .failed:
+            Text("City search is unavailable. Try again.").tvType(25).foregroundStyle(Color.raynGold)
+                .accessibilityIdentifier("city-search-error")
+        case .results(let locations):
+            if locations.isEmpty {
+                Text("No matching cities").tvType(25).foregroundStyle(.white.opacity(0.8))
+                    .accessibilityIdentifier("city-search-empty")
+            } else {
+                Text("Search Results").tvType(26, .medium).accessibilityAddTraits(.isHeader)
+                ForEach(locations) { city in choose(city, saved: false) }
+            }
+        }
+    }
+
+    private func choose(_ city: SavedLocation, saved: Bool) -> some View {
+        let selected = (!appState.settings.useCurrentLocation || appState.locationFailed)
+            && appState.weather.location?.hasSameCoordinates(as: city) == true
+        return Button { appState.chooseLocation(city) } label: {
+            CityChoice(city: city, selected: selected)
+        }
+        .buttonStyle(FocusButtonStyle(inset: 0, filled: true))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(saved ? "saved-city" : "search-result")
+    }
+
+    private func lookup() {
+        guard appState.search.state != .searching else { return }
+        appState.search.search(query)
+    }
+}
+
+private struct DisplaySettings: View {
+    let focus: FocusState<SettingsFocus?>.Binding
+    @Environment(AppState.self) private var appState
+
+    var body: some View {
+        options("Temperature Unit", \.temperatureUnit, TemperatureUnit.allCases, title: \.title)
+        options("Clock", \.clockFormat, ClockFormat.allCases, title: \.title)
+        options("Measurement System", \.measurementSystem, MeasurementSystem.allCases, title: \.title)
+        options("Viewing Distance", \.viewingDistance, ViewingDistance.allCases, title: \.title)
+        Rule()
+        options("Motion Intensity", \.dynamicIntensity, DynamicIntensity.allCases, title: \.title)
+        Group {
+            Toggle("Reduce Motion", isOn: appState.preference(\.reduceMotion))
+                .accessibilityIdentifier("reduce-motion")
+            Toggle("Limit Lightning Flashes", isOn: Binding(
+                get: { !appState.settings.lightningEnabled },
+                set: { value in appState.update { $0.lightningEnabled = !value } }
+            ))
+            .accessibilityIdentifier("limit-lightning")
+            Toggle("Low-Brightness Night Mode", isOn: appState.preference(\.nightDimMode))
+                .accessibilityIdentifier("night-dimming")
+            Toggle("Keep Screen Awake", isOn: appState.preference(\.keepScreenAwake))
+                .accessibilityIdentifier("screen-awake")
+        }
+        .tvType(27, .medium)
+        Text("Keep Screen Awake prevents the screen saver while RAYN is in the foreground.")
+            .tvType(23).foregroundStyle(.white.opacity(0.76))
+    }
+
+    private func options<Value: Hashable & RawRepresentable>(
+        _ label: String, _ key: WritableKeyPath<AppSettings, Value>, _ values: [Value], title: KeyPath<Value, String>
+    ) -> some View where Value.RawValue == String {
+        HStack(spacing: 14) {
+            Text(L10n.string(label)).tvType(27, .medium).singleLine()
+            Spacer(minLength: 8)
+            ForEach(values, id: \.self) { value in
+                let selected = appState.settings[keyPath: key] == value
+                Button { appState.update { $0[keyPath: key] = value } } label: {
+                    HStack(spacing: 8) {
+                        if selected {
+                            Image(systemName: "checkmark").tvType(19, .bold)
+                                .frame(width: 22).accessibilityHidden(true)
+                        }
+                        Text(value[keyPath: title]).tvType(25, .medium).singleLine()
+                    }
+                    .foregroundStyle(selected ? Color.raynInk : Color.white)
+                    .padding(.horizontal, selected ? 20 : 35).frame(height: 61)
+                    .background(Capsule().fill(.white.opacity(selected ? 0.95 : 0.075)))
+                }
+                .buttonStyle(FocusButtonStyle(radius: 32, inset: -5))
+                .focused(focus, equals: .option(value.rawValue))
+                .accessibilityLabel(Text(L10n.string(label)))
+                .accessibilityValue(Text(value[keyPath: title]))
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier("option-" + value.rawValue)
+            }
+        }
+    }
+}
+
+private struct RotationSettings: View {
+    let focus: FocusState<SettingsFocus?>.Binding
+    @Environment(AppState.self) private var appState
+
+    var body: some View {
+        let settings = appState.settings
+        let duration = Text("\(Int(settings.rotationSeconds)) seconds")
+        Toggle("Automatically Rotate Weather Scenes", isOn: appState.preference(\.automaticRotation))
+            .tvType(27, .medium)
+            .focused(focus, equals: .rotation)
+            .accessibilityIdentifier("automatic-rotation")
+        HStack(spacing: 22) {
+            Text("Time per Scene").tvType(26, .medium).singleLine()
+            Spacer()
+            step("minus", disabled: settings.rotationSeconds <= 8,
+                 label: String(localized: "Decrease scene duration"), id: "rotation-decrease") {
+                appState.setRotationSeconds(settings.rotationSeconds - 1)
+            }
+            .accessibilityValue(duration)
+            duration.monospacedDigit().tvType(27).singleLine()
+                .accessibilityIdentifier("scene-duration")
+            step("plus", disabled: settings.rotationSeconds >= 30,
+                 label: String(localized: "Increase scene duration"), id: "rotation-increase") {
+                appState.setRotationSeconds(settings.rotationSeconds + 1)
+            }
+            .accessibilityValue(duration)
+        }
+        .disabled(!settings.automaticRotation)
+        Rule()
+        Text("Enabled Scenes").tvType(28, .medium).accessibilityAddTraits(.isHeader)
+        Text("Use the arrows to change the navigation order").tvType(23).foregroundStyle(.white.opacity(0.75))
+        ForEach(Array(settings.primaryScenes.enumerated()), id: \.element) { index, scene in
+            let visible = !settings.hiddenScenes.contains(scene)
+            HStack(spacing: 22) {
+                Button {
+                    appState.update { updated in
+                        if visible { updated.hiddenScenes.insert(scene) } else { updated.hiddenScenes.remove(scene) }
+                    }
+                } label: {
+                    HStack(spacing: 22) {
+                        Image(systemName: visible ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(visible ? Color.raynMint : Color.white)
+                            .accessibilityHidden(true)
+                        Text(scene.title).singleLine()
                         Spacer()
-                        Text("\(Int(appState.settings.rotationSeconds)) seconds").font(.system(size: 22, weight: .bold, design: .rounded)).foregroundStyle(.cyan)
                     }
-                    HStack(spacing: 14) {
-                        Button {
-                            appState.setRotationSeconds(appState.settings.rotationSeconds - 1)
-                        } label: {
-                            Image(systemName: "minus")
-                                .frame(width: 52, height: 42)
-                        }
-                        .buttonStyle(FocusButtonStyle())
-                        .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        Text("8–30 seconds")
-                            .font(.system(size: 20, weight: .medium, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.60))
-                        Button {
-                            appState.setRotationSeconds(appState.settings.rotationSeconds + 1)
-                        } label: {
-                            Image(systemName: "plus")
-                                .frame(width: 52, height: 42)
-                        }
-                        .buttonStyle(FocusButtonStyle())
-                        .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    }
-                    .font(.system(size: 22, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .tvType(27, .medium).padding(.horizontal, 20).frame(height: 68)
                 }
-                HStack(alignment: .firstTextBaseline) {
-                    Text("Enabled Scenes")
-                        .font(.system(size: 22, weight: .semibold, design: .rounded))
-                    Spacer()
-                    Text("Use the arrows to change the navigation order")
-                        .font(.system(size: 19, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.52))
+                .buttonStyle(FocusButtonStyle(inset: 0, filled: true))
+                .disabled(visible && settings.visibleScenes.count == 1)
+                .accessibilityAddTraits(visible ? .isSelected : [])
+                .accessibilityIdentifier("visible-" + scene.rawValue)
+                step("chevron.up", disabled: index == 0, label: String(localized: "Earlier"),
+                     id: "scene-earlier-" + scene.rawValue) {
+                    appState.update { $0.moveScene(scene, by: -1) }
                 }
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], alignment: .leading, spacing: 14) {
-                    ForEach(Array(appState.settings.orderedScenes.enumerated()), id: \.element) { index, scene in
-                        let enabled = !appState.settings.hiddenScenes.contains(scene)
-                        HStack(spacing: 10) {
-                            Button {
-                                updateSettings { settings in
-                                    if enabled { settings.hiddenScenes.insert(scene) } else { settings.hiddenScenes.remove(scene) }
-                                }
-                            } label: {
-                                Label(scene.title, systemImage: enabled ? "checkmark.circle.fill" : "circle")
-                                    .font(.system(size: 21, weight: .semibold, design: .rounded))
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.horizontal, 14)
-                                    .frame(height: 54)
-                                    .background(enabled ? .white.opacity(0.14) : .white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            }
-                            .buttonStyle(FocusButtonStyle())
-                            .foregroundStyle(enabled ? .white : .white.opacity(0.48))
-
-                            sceneOrderButton(
-                                scene: scene,
-                                direction: -1,
-                                symbol: "arrow.up",
-                                label: String(localized: "Earlier"),
-                                disabled: index == 0
-                            )
-                            sceneOrderButton(
-                                scene: scene,
-                                direction: 1,
-                                symbol: "arrow.down",
-                                label: String(localized: "Later"),
-                                disabled: index == appState.settings.orderedScenes.count - 1
-                            )
-                        }
-                        .padding(8)
-                        .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    }
+                .accessibilityValue(Text(scene.title))
+                step("chevron.down", disabled: index == settings.primaryScenes.count - 1,
+                     label: String(localized: "Later"), id: "scene-later-" + scene.rawValue) {
+                    appState.update { $0.moveScene(scene, by: 1) }
                 }
+                .accessibilityValue(Text(scene.title))
             }
         }
     }
 
-    private var displaySection: some View {
-        settingsCard(title: String(localized: "Display & Motion"), symbol: "sparkles.tv.fill") {
-            VStack(alignment: .leading, spacing: 20) {
-                HStack(spacing: 24) {
-                    Picker("Temperature Unit", selection: Binding(get: { appState.settings.temperatureUnit }, set: { value in updateSettings { $0.temperatureUnit = value } })) {
-                        ForEach(TemperatureUnit.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    Picker("Clock", selection: Binding(get: { appState.settings.clockFormat }, set: { value in updateSettings { $0.clockFormat = value } })) {
-                        ForEach(ClockFormat.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                }
-                Picker("Measurement System", selection: Binding(get: { appState.settings.measurementSystem }, set: { value in updateSettings { $0.measurementSystem = value } })) {
-                    ForEach(MeasurementSystem.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                Picker("Viewing Distance", selection: Binding(get: { appState.settings.viewingDistance }, set: { value in updateSettings { $0.viewingDistance = value } })) {
-                    ForEach(ViewingDistance.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                Picker("Motion Intensity", selection: Binding(get: { appState.settings.dynamicIntensity }, set: { value in updateSettings { $0.dynamicIntensity = value } })) {
-                    ForEach(DynamicIntensity.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                Toggle("Reduce Motion", isOn: Binding(get: { appState.settings.reduceMotion }, set: { value in updateSettings { $0.reduceMotion = value } }))
-                    .font(.system(size: 21, weight: .semibold, design: .rounded))
-                Toggle("Limit Lightning Flashes", isOn: Binding(get: { !appState.settings.lightningEnabled }, set: { value in updateSettings { $0.lightningEnabled = !value } }))
-                    .font(.system(size: 21, weight: .semibold, design: .rounded))
-                Toggle("Low-Brightness Night Mode", isOn: Binding(get: { appState.settings.nightDimMode }, set: { value in updateSettings { $0.nightDimMode = value } }))
-                    .font(.system(size: 21, weight: .semibold, design: .rounded))
-                Toggle("Keep Screen Awake", isOn: Binding(get: { appState.settings.keepScreenAwake }, set: { value in updateSettings { $0.keepScreenAwake = value } }))
-                    .font(.system(size: 21, weight: .semibold, design: .rounded))
-                Text("Keeping the screen awake takes effect only when you enable it. Leaving Settings or turning it off restores the system default.")
-                    .font(.system(size: 19, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.52))
-            }
+    private func step(_ symbol: String, disabled: Bool, label: String, id: String,
+                      action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).tvType(24, .semibold).frame(width: 64, height: 64)
         }
-    }
-
-    private var privacySection: some View {
-        settingsCard(title: String(localized: "Privacy"), symbol: "lock.shield.fill") {
-            Text("No account is required. This app contains no ads, analytics tracking, or background profiling. Location permission is requested only after Use Current Location is enabled. Weather requests send only the coordinates needed for the query and do not store location history. Saved locations and settings remain on this Apple TV.")
-                .font(.system(size: 21, weight: .medium, design: .rounded))
-                .foregroundStyle(.white.opacity(0.70))
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private var attributionSection: some View {
-        settingsCard(title: String(localized: "About & Attribution"), symbol: "info.circle.fill") {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Weather, air quality, marine conditions, and radar appear only when a provider returns real data. Demo imagery or invented values never replace missing coverage.")
-                ForEach(appState.dataAttributions) { attribution in
-                    if let destination = URL(string: attribution.urlString) {
-                        Link(destination: destination) {
-                            HStack(spacing: 10) {
-                                if let url = attribution.logoURLString.flatMap(URL.init(string:)) {
-                                    AsyncImage(url: url) { image in
-                                        image.resizable().scaledToFit()
-                                    } placeholder: {
-                                        Text(attribution.title)
-                                    }
-                                    .frame(width: 160, height: 34)
-                                }
-                                Text(attribution.title)
-                                    .fontWeight(.semibold)
-                                Text(attribution.detail)
-                                    .foregroundStyle(.white.opacity(0.56))
-                                Image(systemName: "arrow.up.right")
-                                    .font(.system(size: 15, weight: .bold))
-                            }
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-            .font(.system(size: 20, weight: .medium, design: .rounded))
-            .foregroundStyle(.white.opacity(0.66))
-            .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private func settingsCard<Content: View>(title: String, symbol: String, @ViewBuilder content: () -> Content) -> some View {
-        GlassCard(cornerRadius: 26) {
-            VStack(alignment: .leading, spacing: 19) {
-                Label(L10n.string(title), systemImage: symbol)
-                    .font(.system(size: 27, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-                content()
-            }
-        }
-    }
-
-    private func sceneOrderButton(
-        scene: BroadcastScene,
-        direction: Int,
-        symbol: String,
-        label: String,
-        disabled: Bool
-    ) -> some View {
-        Button {
-            updateSettings { settings in
-                var order = settings.orderedScenes
-                guard let currentIndex = order.firstIndex(of: scene) else { return }
-                let destination = currentIndex + direction
-                guard order.indices.contains(destination) else { return }
-                order.swapAt(currentIndex, destination)
-                settings.sceneOrder = order
-            }
-        } label: {
-            Image(systemName: symbol)
-                .font(.system(size: 20, weight: .bold))
-                .frame(width: 44, height: 44)
-                .background(.white.opacity(disabled ? 0.04 : 0.10), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-        }
-        .buttonStyle(FocusButtonStyle())
-        .foregroundStyle(.white.opacity(disabled ? 0.25 : 0.82))
+        .buttonStyle(FocusButtonStyle(radius: 32, inset: 0, filled: true))
         .disabled(disabled)
-        .accessibilityLabel(Text(verbatim: "\(label): \(scene.title)"))
+        .accessibilityLabel(Text(label))
+        .accessibilityIdentifier(id)
+    }
+}
+
+private struct AboutSettings: View {
+    let focus: FocusState<SettingsFocus?>.Binding
+    let openPolicy: () -> Void
+    @Environment(AppState.self) private var appState
+
+    var body: some View {
+        Text("About & Attribution").tvType(34, .medium).accessibilityAddTraits(.isHeader)
+        Text("Weather, air quality, marine conditions, and radar appear only when a provider returns real data. Demo imagery or invented values never replace missing coverage.")
+            .tvType(24).foregroundStyle(.white.opacity(0.78))
+        ForEach(appState.dataAttributions) { source in
+            if let destination = URL(string: source.urlString), destination.scheme == "https" {
+                Link(destination: destination) {
+                    HStack(spacing: 22) {
+                        if let url = source.logoURLString.flatMap(URL.init(string:)), url.scheme == "https" {
+                            AsyncImage(url: url) { image in
+                                image.resizable().scaledToFit()
+                            } placeholder: { Text(source.title).singleLine() }
+                            .frame(width: 152, height: 36).accessibilityHidden(true)
+                        }
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(source.title).tvType(27, .medium)
+                            Text(source.detail).tvType(22).foregroundStyle(.white.opacity(0.78))
+                        }
+                        Spacer()
+                        if let host = destination.host(percentEncoded: false) {
+                            Text(verbatim: host).tvType(21).singleLine().foregroundStyle(Color.raynIce)
+                        }
+                        Image(systemName: "arrow.up.right").accessibilityHidden(true)
+                    }
+                    .padding(21)
+                }
+                .buttonStyle(FocusButtonStyle(inset: 0, filled: true))
+                .focused(focus, equals: .source(source.id))
+                .accessibilityIdentifier("source-" + source.id)
+            }
+        }
+        Rule()
+        Text("Privacy").tvType(30, .medium).accessibilityAddTraits(.isHeader)
+        Text("Device coordinates are rounded to two decimal places. City searches and weather requests go to providers. Open-Meteo may log queries, including coordinates, for up to 90 days for troubleshooting.")
+            .tvType(24).foregroundStyle(.white.opacity(0.78))
+            .focusable()
+            .focused(focus, equals: .privacy)
+            .accessibilityIdentifier("privacy")
+        Button(action: openPolicy) {
+            ActionLabel(title: String(localized: "Privacy Policy"), symbol: "hand.raised")
+        }
+        .buttonStyle(FocusButtonStyle(radius: 30, inset: 0, filled: true))
+        .focused(focus, equals: .privacyPolicy)
+        .accessibilityIdentifier("privacy-policy")
+    }
+}
+
+private struct PrivacyPolicyPage: View {
+    @FocusState private var focused: String?
+
+    var body: some View {
+        DetailPage(title: String(localized: "Privacy Policy"), subtitle: AppConfiguration.displayName + "  ·  QHWORK") {
+            ScrollView {
+                VStack(spacing: 10) {
+                    section("location", "Current Location",
+                            "Location is off on a new install. Upgrades keep your setting. With permission, RAYN rounds both coordinates to two decimal places before asking Apple Maps for a city name or requesting weather.")
+                    section("search", "Search Cities",
+                            "When you submit a search, Open-Meteo receives the place name, language and any country filter. Selecting a result saves that city and uses its published coordinates.")
+                    section("weather", "Weather services",
+                            "Open-Meteo uses coordinates for weather and air quality. Opening Astronomy also requests marine conditions. Some versions use Apple WeatherKit for forecasts.")
+                    section("radar", "Alerts and radar",
+                            "The US National Weather Service checks coordinates for US alerts. Opening radar sends the map area to Apple Maps and to NOAA or RainViewer.")
+                    section("logs", "Provider logs",
+                            "Providers can see your IP address. Open-Meteo may keep logs containing coordinates for up to 90 days for troubleshooting. Contact each provider to request deletion of its records.")
+                    section("storage", "Saved Locations",
+                            "RAYN stores only settings and saved cities on this Apple TV. In Cities & Location, remove cities or turn off Use Current Location. Deleting RAYN clears its local data.")
+                    section("contact", "Contact",
+                            "RAYN has no accounts, ads or tracking. Send privacy questions to QHWORK on GitHub. Issues are public. Do not post personal details.",
+                            address: "github.com/qh-work/RAYN/issues")
+                }
+                .padding(12)
+            }
+            .focusSection()
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("privacy-content")
+        }
     }
 
-    private func updateSettings(_ change: (inout AppSettings) -> Void) {
-        var next = appState.settings
-        change(&next)
-        appState.applySettings(next)
+    private func section(_ id: String, _ title: LocalizedStringKey, _ detail: LocalizedStringKey,
+                         address: String? = nil) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 40) {
+            Text(title).tvType(29, .semibold).foregroundStyle(Color.raynIce)
+                .frame(width: 370, alignment: .leading)
+            VStack(alignment: .leading, spacing: 12) {
+                Text(detail).tvType(27).lineSpacing(6)
+                if let address { Text(verbatim: address).tvType(25, .medium).foregroundStyle(Color.raynMint) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(24)
+        .background(RoundedRectangle(cornerRadius: 18).fill(.white.opacity(focused == id ? 0.12 : 0)))
+        .accessibilityElement(children: .combine)
+        .focusable()
+        .focused($focused, equals: id)
+        .accessibilityIdentifier("privacy-" + id)
+    }
+}
+
+private extension AppState {
+    func update(_ change: (inout AppSettings) -> Void) {
+        var updated = settings
+        change(&updated)
+        applySettings(updated)
+    }
+
+    func preference<Value>(_ key: WritableKeyPath<AppSettings, Value>) -> Binding<Value> {
+        Binding(get: { self.settings[keyPath: key] },
+                set: { value in self.update { $0[keyPath: key] = value } })
     }
 }

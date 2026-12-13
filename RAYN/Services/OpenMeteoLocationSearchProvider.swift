@@ -29,17 +29,26 @@ struct OpenMeteoLocationSearchProvider: LocationSearchProvider {
     var urlRequest = URLRequest(url: url)
     urlRequest.timeoutInterval = 12
     let data = try await httpClient.data(for: urlRequest)
+    try Task.checkCancellation()
     let payload = try JSONDecoder().decode(GeocodingPayload.self, from: data)
-    return (payload.results ?? []).compactMap {
-      guard let latitude = $0.latitude, latitude.isFinite, (-90...90).contains(latitude),
-            let longitude = $0.longitude, longitude.isFinite, (-180...180).contains(longitude),
-            let timezone = $0.timezone, TimeZone(identifier: timezone) != nil,
-            let name = $0.name, !name.isEmpty else { return nil }
+    // Open-Meteo omits "results" on a successful empty search. An error
+    // body or a broken response should still offer the user a retry.
+    guard payload.error != true, payload.results != nil || payload.generationtime_ms != nil else {
+      throw WeatherProviderError.invalidResponse
+    }
+    let results = payload.results ?? []
+    let locations = results.compactMap { row -> SavedLocation? in
+      guard let latitude = row.latitude, (-90...90).contains(latitude),
+            let longitude = row.longitude, (-180...180).contains(longitude),
+            let timezone = row.timezone, TimeZone(identifier: timezone) != nil,
+            let name = row.name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
       return SavedLocation(
-        name: name, administrativeArea: $0.admin1 ?? "", country: $0.country ?? "",
-        latitude: latitude, longitude: longitude,
+        name: name, administrativeArea: row.admin1 ?? "", country: row.country ?? "",
+        countryCode: row.country_code, latitude: latitude, longitude: longitude,
         timezoneIdentifier: timezone, isFavorite: false)
     }
+    guard results.isEmpty || !locations.isEmpty else { throw WeatherProviderError.invalidResponse }
+    return locations
   }
 
   /// Open-Meteo searches globally, but a few common Chinese exonyms are not
@@ -75,6 +84,8 @@ struct OpenMeteoLocationSearchProvider: LocationSearchProvider {
 
 private struct GeocodingPayload: Decodable {
   var results: [ResultItem]?
+  var error: Bool?
+  var generationtime_ms: Double?
 
   struct ResultItem: Decodable {
     var name: String?
@@ -82,6 +93,7 @@ private struct GeocodingPayload: Decodable {
     var longitude: Double?
     var timezone: String?
     var country: String?
+    var country_code: String?
     var admin1: String?
   }
 }

@@ -4,7 +4,8 @@ import Synchronization
 extension Double {
     func formattedTemperature(unit: TemperatureUnit, decimals: Int = 0) -> String {
         let converted = unit == .celsius ? self : (self * 9 / 5) + 32
-        return converted.formatted(.number.precision(.fractionLength(decimals)))
+        let halfStep = 0.5 / pow(10.0, Double(decimals))
+        return (abs(converted) < halfStep ? 0 : converted).formatted(.number.precision(.fractionLength(decimals)))
     }
 
     func formattedNumber(decimals: Int = 0) -> String {
@@ -86,6 +87,38 @@ enum WeatherDateFormatterCache {
         ) { formatter in
             formatter.string(from: date)
         }
+    }
+
+    static func clock(_ date: Date, format: ClockFormat, timezone: TimeZone, locale: Locale) -> String {
+        // The explicit in-app clock preference takes precedence over the
+        // system default, including in a locale that normally uses 24 hours.
+        let prefixPeriod = ["zh", "ko", "ja"].contains(locale.language.languageCode?.identifier ?? "")
+        let twelveHour = prefixPeriod ? "a h:mm" : "h:mm a"
+        return withFormatter(
+            format: format == .twentyFourHour ? "HH:mm" : twelveHour,
+            timezone: timezone, locale: locale, usesLocalizedTemplate: false
+        ) { $0.string(from: date) }
+    }
+
+    static func hour(_ date: Date, format: ClockFormat, timezone: TimeZone, locale: Locale) -> String {
+        let language = locale.language.languageCode?.identifier
+        let suffix: String
+        switch language {
+        case "zh": suffix = locale.language.script?.identifier == "Hant" ? "時" : "时"
+        case "ja": suffix = "時"
+        case "ko": suffix = "시"
+        case "fr": suffix = " h"
+        default: suffix = ""
+        }
+        let clock: String
+        if format == .twelveHour {
+            clock = ["zh", "ja", "ko"].contains(language ?? "") ? "ah" : "h a"
+        } else {
+            clock = suffix.isEmpty ? "HH:mm" : "H'\(suffix)'"
+        }
+        return withFormatter(
+            format: clock, timezone: timezone, locale: locale, usesLocalizedTemplate: false
+        ) { $0.string(from: date) }
     }
 
     static func date(

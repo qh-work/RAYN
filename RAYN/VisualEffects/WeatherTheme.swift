@@ -36,55 +36,37 @@ enum WeatherTheme: String, Codable, CaseIterable {
         }
     }
 
-    #if canImport(SwiftUI)
-    var colors: [Color] {
-        colors(isDay: true)
-    }
-
-    func colors(isDay: Bool) -> [Color] {
-        switch self {
-        case .clearDay: return [Color(hex: 0x163765), Color(hex: 0x2B8EC7), Color(hex: 0xF0C978)]
-        case .clearNight: return [Color(hex: 0x030917), Color(hex: 0x0B1C4D), Color(hex: 0x142D70)]
-        case .cloudy: return isDay ? [Color(hex: 0x315876), Color(hex: 0x65869A), Color(hex: 0xB5B6A1)] : [Color(hex: 0x0B1A2D), Color(hex: 0x203A56), Color(hex: 0x42586C)]
-        case .overcast: return [Color(hex: 0x202B38), Color(hex: 0x4C5B68), Color(hex: 0x84929A)]
-        case .haze: return isDay ? [Color(hex: 0x5D473C), Color(hex: 0x9A725A), Color(hex: 0xD0AE79)] : [Color(hex: 0x17151C), Color(hex: 0x40333A), Color(hex: 0x71524A)]
-        case .drizzle: return [Color(hex: 0x1B3549), Color(hex: 0x416B7D), Color(hex: 0x79939A)]
-        case .rain: return [Color(hex: 0x071A32), Color(hex: 0x164D73), Color(hex: 0x356F8B)]
-        case .freezingRain: return [Color(hex: 0x1C2E45), Color(hex: 0x4B6E86), Color(hex: 0xA5BFCA)]
-        case .showers: return [Color(hex: 0x132B47), Color(hex: 0x2F5E7A), Color(hex: 0x6D9AA6)]
-        case .storm: return [Color(hex: 0x080B18), Color(hex: 0x25294A), Color(hex: 0x463E67)]
-        case .snow: return [Color(hex: 0x294A63), Color(hex: 0x73A0B9), Color(hex: 0xC7E0E9)]
-        case .hail: return [Color(hex: 0x121827), Color(hex: 0x3B465E), Color(hex: 0x7D8EA5)]
-        case .fog: return [Color(hex: 0x253D48), Color(hex: 0x627B83), Color(hex: 0xA6B5B2)]
-        }
-    }
-
-    #endif
-
     var hasRain: Bool { [.drizzle, .rain, .freezingRain, .showers, .storm].contains(self) }
     var hasSnow: Bool { self == .snow }
     var hasFog: Bool { self == .fog }
     var hasHaze: Bool { self == .haze }
     var hasHail: Bool { self == .hail }
 
+    /// Conservative lower bound when the condition and the measured cloud
+    /// percentage describe different levels of the atmosphere.
     var cloudDensity: Double {
         switch self {
         case .clearDay, .clearNight, .haze: return 0
-        case .cloudy: return 0.72
-        case .overcast, .fog: return 1.08
-        case .drizzle, .freezingRain, .showers: return 0.86
-        case .rain, .snow: return 0.98
-        case .storm, .hail: return 1.18
+        case .cloudy: return 0.18
+        case .overcast: return 0.70
+        case .fog: return 0.76
+        case .drizzle: return 0.57
+        case .freezingRain: return 0.62
+        case .showers: return 0.50
+        case .rain: return 0.68
+        case .snow: return 0.65
+        case .storm, .hail: return 0.88
         }
     }
 
-    var rainStrength: Double {
+    fileprivate var precipitationWeight: Double {
         switch self {
         case .drizzle: return 0.45
-        case .freezingRain: return 0.72
+        case .freezingRain, .snow: return 0.72
         case .showers: return 0.85
-        case .rain: return 1.0
+        case .rain: return 1
         case .storm: return 1.15
+        case .hail: return 0.94
         default: return 0
         }
     }
@@ -139,16 +121,20 @@ enum WeatherCodeMapper {
         return description(for: code, isDay: isDay)
     }
 
-    static func symbol(for code: Int, isDay: Bool) -> String {
+    static func symbol(for code: Int, isDay: Bool, visibility: Double? = nil) -> String {
+        if let visibility, visibility < 5, code < 45 { return "cloud.fog.fill" }
         switch code {
         case 0: return isDay ? "sun.max.fill" : "moon.stars.fill"
         case 1: return isDay ? "sun.min.fill" : "moon.fill"
-        case 2: return "cloud.sun.fill"
+        case 2: return isDay ? "cloud.sun.fill" : "cloud.moon.fill"
         case 3: return "cloud.fill"
         case 45, 48: return "cloud.fog.fill"
-        case 51...67, 80...82: return "cloud.rain.fill"
+        case 51...55: return "cloud.drizzle.fill"
+        case 56, 57, 66, 67: return "cloud.sleet.fill"
+        case 61...65, 80...82: return "cloud.rain.fill"
         case 71...77, 85...86: return "cloud.snow.fill"
-        case 95...99: return "cloud.bolt.rain.fill"
+        case 95: return "cloud.bolt.rain.fill"
+        case 96, 99: return "cloud.hail.fill"
         default: return "cloud.fill"
         }
     }
@@ -167,3 +153,278 @@ extension Color {
     }
 }
 #endif
+
+/// Solar angles in degrees, visibility in kilometres, cloud cover in percent.
+/// The observed weather attenuates direct light much faster than diffuse light.
+struct SkyLight: Equatable {
+    let theme: WeatherTheme
+    let elevation: Double
+    let daylight: Double
+    let twilight: Double
+    let east: Double
+    let obscuration: Double
+    let mist: Double
+
+    var coolRain: Bool { theme.hasRain || theme.hasHail || theme.hasFog }
+    var veilOpacity: Double { mist * 0.63 }
+    var cloud: Double { min(1, obscuration * 1.13) }
+    var beam: Double { (1 - cloud) * (1 - mist) }
+    var halo: Double { Self.smooth((elevation + 4) / 9) * beam }
+    var disc: Double { Self.smooth((elevation + 0.82) / 1.5) * beam * Self.smooth((0.7 - obscuration) / 0.29) }
+
+    // A gentle arc on the open side of the forecast. The astronomy
+    // page carries the measured angles and event times.
+    var sunX: Double { 0.75 - 0.085 * east }
+    var sunY: Double { 0.337 - 0.132 * Self.smooth(elevation / 44) }
+
+    init(elevation: Double, theme: WeatherTheme, cloudCover: Double, azimuth: Double = 180, visibility: Double = 100) {
+        self.theme = theme
+        let cover = cloudCover.isFinite ? min(1, max(0, cloudCover / 100)) : 0
+        let height = elevation.isFinite ? elevation : -12
+        let distance = visibility.isFinite ? visibility : 100
+        self.elevation = height
+        obscuration = max(cover * 0.82, theme.cloudDensity)
+        daylight = Self.smooth((height + 10) / 23)
+        twilight = Self.smooth(1 - abs(height - 1) / 12) * (1 - obscuration * 0.87)
+        east = azimuth.isFinite ? sin(azimuth.truncatingRemainder(dividingBy: 360) * .pi / 180) : 0
+        mist = max(theme.hasFog ? 0.86 : (theme.hasHaze ? 0.56 : 0), Self.smooth(1 - distance / 12))
+    }
+
+    static func smooth(_ t: Double) -> Double {
+        let x = max(0, min(1, t))
+        return x * x * (3 - 2 * x)
+    }
+
+    /// Shared sRGB ramp with the web client. East-facing twilight is cooler.
+    func color(_ night: UInt, _ day: UInt, _ grey: UInt, _ dawn: UInt, _ dusk: UInt) -> UInt {
+        func channel(_ shift: Int) -> UInt {
+            func value(_ rgb: UInt) -> Double { Double((rgb >> shift) & 255) }
+            func mix(_ a: Double, _ b: Double, _ t: Double) -> Double { a + (b - a) * t }
+            let sky = mix(value(night), mix(value(day), value(grey), cloud), daylight)
+            let warm = mix(value(dusk), value(dawn), 0.5 + 0.5 * east)
+            let vapor = mix(value(0x3C5069), value(theme.hasHaze ? 0xCFBCA6 : 0xBDD1DC), daylight)
+            return UInt(mix(mix(sky, warm, twilight), vapor, veilOpacity).rounded())
+        }
+        return (channel(16) << 16) | (channel(8) << 8) | channel(0)
+    }
+}
+
+/// Group small weather changes into the same image. Solar movement and
+/// temperature updates do not require rebuilding the cloud texture.
+struct CloudSheet: Equatable, Sendable {
+    static let width = 320, height = 180
+    let cover: Double
+    let mist: Double
+    let daylight: Double
+    let rain: Bool
+    let snow: Bool
+
+    init?(_ light: SkyLight) {
+        guard light.obscuration >= 0.08 else { return nil }
+        func step(_ x: Double) -> Double { (x * 12).rounded() / 12 }
+        cover = step(light.obscuration)
+        mist = step(light.mist)
+        daylight = step(light.daylight)
+        rain = light.coolRain && !light.theme.hasFog
+        snow = light.theme.hasSnow
+    }
+}
+
+/// Only this small optical field and the most recent RGBA bitmap are cached.
+/// The work runs off the main actor. No texture generation on the frame clock.
+actor CloudRenderer {
+    static let shared = CloudRenderer()
+    private var last: (sheet: CloudSheet, bytes: [UInt8])?
+    private typealias Sample = (density: Float, curtain: Float)
+
+    /// A slanted view through a cloud layer. Projected distances compress
+    /// toward the horizon. Rotate successive octaves to avoid a visible grid.
+    private static let field: [Sample] = {
+        var seed: UInt32 = 0x692D31A9
+        let lattice: [Double] = (0..<16384).map { _ in
+            seed ^= seed << 13
+            seed ^= seed >> 17
+            seed ^= seed << 5
+            return Double(seed) / 4_294_967_296
+        }
+        func noise(_ x: Double, _ y: Double) -> Double {
+            let i = Int(floor(x)), j = Int(floor(y))
+            let a = i & 127, b = (i + 1) & 127, c = (j & 127) << 7, d = ((j + 1) & 127) << 7
+            let u = SkyLight.smooth(x - Double(i)), v = SkyLight.smooth(y - Double(j))
+            let top = lattice[a + c] + (lattice[b + c] - lattice[a + c]) * u
+            let bottom = lattice[a + d] + (lattice[b + d] - lattice[a + d]) * u
+            return top + (bottom - top) * v
+        }
+        var samples = [Sample]()
+        samples.reserveCapacity(CloudSheet.width * CloudSheet.height)
+        for row in 0..<CloudSheet.height {
+            let v = Double(row) / Double(CloudSheet.height)
+            let depth = 1 / (1.18 - 0.83 * v)
+            for column in 0..<CloudSheet.width {
+                let u = Double(column) / Double(CloudSheet.width)
+                var x = 5.6 * (u - 0.40) * depth + 5.3
+                var y = 7.5 * depth + 12.8
+                x += 0.11 * (noise(x * 1.37, y * 1.37) - 0.5)
+                y += 0.14 * (noise(y * 1.51, x * 1.51) - 0.5)
+                var density = 0.0, amplitude = 0.412
+                for _ in 0..<6 {
+                    density += amplitude * noise(x, y)
+                    (x, y) = (1.66 * x + 1.21 * y, 1.66 * y - 1.21 * x)
+                    amplitude *= 0.60
+                }
+                let curtain = noise(16 * u + 2.1 * v, 0.8 * v + 19) * 0.68
+                    + noise(45 * u + 5.8 * v, 1.1 * v + 27) * 0.32
+                samples.append((Float(density), Float(curtain)))
+            }
+        }
+        return samples
+    }()
+
+    func pixels(for sheet: CloudSheet) -> [UInt8]? {
+        guard !Task.isCancelled else { return nil }
+        if let last, last.sheet == sheet { return last.bytes }
+        let samples = Self.field
+        func tint(_ night: Int, _ day: Int) -> [Double] {
+            [16, 8, 0].map { shift in
+                let a = Double((night >> shift) & 255), b = Double((day >> shift) & 255)
+                return a + (b - a) * sheet.daylight
+            }
+        }
+        let low = tint(0x061522, sheet.snow ? 0x617D99 : 0x304C60)
+        let high = tint(0x4A687F, 0xF4F8FA)
+        let cloud = min(1, sheet.cover * 1.22)
+        let strength = (1 - 0.39 * sheet.mist) * (0.54 + 0.26 * cloud)
+        var pixels = [UInt8](repeating: 0, count: 4 * samples.count)
+        for row in 0..<CloudSheet.height {
+            guard !Task.isCancelled else { return nil }
+            let v = Double(row) / Double(CloudSheet.height)
+            let fade = 1 - SkyLight.smooth((v - 0.26) / 0.51)
+            let slope = CloudSheet.width * min(row, 4)
+            let fall = sheet.rain ? 0.48 * SkyLight.smooth((v - 0.18) / 0.3) : 0
+            let veil = sheet.rain ? 0.23 * SkyLight.smooth((v - 0.25) / 0.19) : 0
+            for column in 0..<CloudSheet.width {
+                let i = row * CloudSheet.width + column
+                let n = Double(samples[i].density), edge = Double(samples[i - slope].density)
+                let mass = SkyLight.smooth((n - 0.74 + 0.43 * cloud) * 3.4)
+                let backlit = min(1, max(0, 0.60 - 0.94 * (n - 0.50) + 0.34 * (edge - n)))
+                let value = backlit + (Double(samples[i].curtain) - backlit) * fall
+                let alpha = strength * min(1, mass * fade + veil)
+                for channel in 0..<3 {
+                    let color = low[channel] + (high[channel] - low[channel]) * value
+                    pixels[i * 4 + channel] = UInt8((alpha * color).rounded())
+                }
+                pixels[i * 4 + 3] = UInt8((255 * alpha).rounded())
+            }
+        }
+        last = (sheet, pixels)
+        return pixels
+    }
+}
+
+/// An orthographic, north-facing view. Wind is the reported direction
+/// it blows *from*, so an easterly wind carries droplets to screen left.
+/// Velocities are illustrative, never used to infer weather measurements.
+struct PrecipitationField: Equatable {
+    let theme: WeatherTheme
+    let strength: Double
+    let count: Int
+    let speed: Double
+    let tilt: Double
+
+    static let depths = [0.56, 0.79, 1.03]
+    private static let seeds: [Seed] = {
+        var state: UInt32 = 0x79BDF0AC
+        func sample() -> Double {
+            state ^= state << 13
+            state ^= state >> 17
+            state ^= state << 5
+            return Double(state) / 4_294_967_296
+        }
+        // The sequence and particle order stay stable across redraws and
+        // intensity changes. No random generation or allocation per drop.
+        return (0..<312).map { _ in
+            Seed(x: sample(), y: sample(), scale: 0.82 + 0.36 * sample(),
+                 phase: 2 * .pi * sample(), flutter: 0.5 + sample())
+        }
+    }()
+
+    private struct Seed {
+        let x, y, scale, phase, flutter: Double
+    }
+
+    struct Mark: Equatable {
+        let x, y, length, radius: Double
+    }
+
+    /// Integrate the old velocity up to a weather update. Multiplying a
+    /// wall clock by a changed wind speed would teleport the whole field.
+    struct Travel: Equatable {
+        var seconds = 0.0
+        var x = 0.0
+        var y = 0.0
+
+        func advanced(by interval: TimeInterval, in field: PrecipitationField) -> Self {
+            guard interval > 0, interval.isFinite else { return self }
+            let fall = interval * field.speed
+            return Self(seconds: seconds + interval, x: x + fall * field.tilt, y: y + fall)
+        }
+
+        var lightningOpacity: Double {
+            let phase = (seconds + 11).truncatingRemainder(dividingBy: 71)
+            let beat = phase < 3.2 ? phase : phase - 41
+            guard (0..<3.2).contains(beat) else { return 0 }
+            return pow(sin(beat * .pi / 3.2), 2) * 0.044
+        }
+    }
+
+    init(theme: WeatherTheme, windSpeed: Double, windDirection: Double,
+         precipitation: Double, intensity: DynamicIntensity) {
+        self.theme = theme
+        // Providers have different accumulation windows. Use a saturating
+        // response to the measured amount, not a fabricated hourly rate.
+        let mm = precipitation.isFinite ? max(0, precipitation) : 0
+        let base = theme.precipitationWeight
+        strength = base == 0 ? 0 : min(1, 0.75 * base + 0.47 * (mm / (mm + 0.8)))
+        let budget = Double(intensity.particleCount) * (2.1 + 3.8 * strength)
+        let density = (theme.hasSnow || theme.hasHail) ? 0.8 : 1.0
+        count = strength == 0 ? 0 : min(Self.seeds.count, Int((budget * density).rounded()))
+
+        let terminal: Double
+        let limit: Double
+        switch theme {
+        case .snow: (speed, terminal, limit) = (58, 1.35, 2.2)
+        case .hail: (speed, terminal, limit) = (610, 12, 0.48)
+        case .drizzle: (speed, terminal, limit) = (270 + 110 * strength, 3.1, 0.78)
+        default: (speed, terminal, limit) = (360 + 190 * strength, 5 + 2.5 * strength, 0.78)
+        }
+        let wind = windSpeed.isFinite ? max(0, windSpeed) / 3.6 : 0
+        let bearing = windDirection.isFinite ? windDirection.truncatingRemainder(dividingBy: 360) : 0
+        let crosswind = -sin(bearing * .pi / 180) * wind
+        tilt = max(-limit, min(limit, crosswind / terminal))
+    }
+
+    func opacity(depth: Double) -> Double {
+        theme.hasSnow ? 0.07 + 0.20 * depth : 0.035 + depth * (0.079 + 0.091 * strength)
+    }
+
+    func mark(index: Int, travel: Travel, width: Double, height: Double) -> Mark {
+        let seed = Self.seeds[index]
+        let depth = Self.depths[index % Self.depths.count]
+        let factor = seed.scale * depth
+        let gust = sin(travel.seconds * 0.77 + depth) * tilt * depth * 21
+        let flutter = theme.hasSnow ? sin(travel.seconds * seed.flutter + seed.phase) * 17 * depth : 0
+        // Wrap well outside the visible canvas so an angled streak cannot
+        // jump while either end is still on screen.
+        func wrapped(_ fraction: Double, _ offset: Double, _ extent: Double) -> Double {
+            let span = max(0, extent) + 96
+            let position = (fraction * span + offset).truncatingRemainder(dividingBy: span)
+            return (position < 0 ? position + span : position) - 48
+        }
+        let x = wrapped(seed.x, travel.x * factor + gust + flutter, width)
+        let y = wrapped(seed.y, travel.y * factor, height)
+        let pellet = theme.hasSnow || (theme.hasHail && !index.isMultiple(of: 4))
+        let radius = pellet ? (theme.hasSnow ? 2.5 : 2) * factor : 0
+        let length = pellet ? 0 : speed * factor / (theme == .drizzle ? 18 : 20)
+        return Mark(x: x, y: y, length: length, radius: radius)
+    }
+}

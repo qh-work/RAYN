@@ -1,384 +1,276 @@
 import SwiftUI
+import CoreGraphics
+import Foundation
 
-/// The atmosphere keeps weather motion on the display-linked timeline while
-/// avoiding a full 4K redraw for static clouds, fog, haze, and stars. The
-/// animated pass is intentionally rendered into a smaller surface and
-/// upscaled: particles are soft atmospheric detail, so this lowers fill-rate
-/// without reducing their animation cadence.
+/// A minute-resolution daylight layer and one independent precipitation
+/// surface. Clear, overcast, fog and haze need no display-linked updates.
 struct DynamicSkyView: View, Equatable {
-    let theme: WeatherTheme
-    let isDay: Bool
-    let intensity: DynamicIntensity
-    let reduceMotion: Bool
-    let lightningEnabled: Bool
-    @Environment(\.scenePhase) private var scenePhase
+    var location: SavedLocation?
+    var theme: WeatherTheme = .clearNight
+    var cloudCover: Double = 0
+    var windSpeed: Double = 0
+    var windDirection: Double = 0
+    var precipitation: Double = 0
+    var visibility: Double = 100
+    var intensity: DynamicIntensity = .low
+    var reduceMotion = false
+    var lightningEnabled = false
+    var detailMode = false
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityDimFlashingLights) private var dimFlashes
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.theme == rhs.theme && lhs.isDay == rhs.isDay &&
-        lhs.intensity == rhs.intensity && lhs.reduceMotion == rhs.reduceMotion &&
-        lhs.lightningEnabled == rhs.lightningEnabled
-    }
-
-    private var hasAnimatedAtmosphere: Bool {
-        theme.hasRain ||
-        theme.hasSnow ||
-        theme.hasHail ||
-        theme == .freezingRain ||
-        (theme == .storm && lightningEnabled)
-    }
-
-    private var animatesParticles: Bool {
-        !reduceMotion && hasAnimatedAtmosphere
-    }
-
-    private var hasStaticAtmosphere: Bool {
-        theme == .clearNight || theme.cloudDensity > 0 || theme.hasFog || theme.hasHaze
+        lhs.location == rhs.location && lhs.theme == rhs.theme &&
+        lhs.cloudCover == rhs.cloudCover && lhs.windSpeed == rhs.windSpeed &&
+        lhs.windDirection == rhs.windDirection && lhs.precipitation == rhs.precipitation &&
+        lhs.visibility == rhs.visibility && lhs.intensity == rhs.intensity &&
+        lhs.reduceMotion == rhs.reduceMotion && lhs.lightningEnabled == rhs.lightningEnabled &&
+        lhs.detailMode == rhs.detailMode
     }
 
     var body: some View {
-        GeometryReader { geometry in
-            ZStack {
-                LinearGradient(
-                    colors: theme.colors(isDay: isDay),
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-
-                if theme == .clearDay {
-                    // The clear-day glow is static; removing an otherwise
-                    // empty display-link update saves work on an idle home
-                    // screen without changing the visual identity.
-                    SunGlowLayer()
-                }
-
-                if hasStaticAtmosphere {
-                    WeatherAtmosphereCanvas(
-                        theme: theme,
-                        intensity: intensity,
-                        lightningEnabled: false,
-                        phase: 0,
-                        pass: .static
-                    )
-                }
-
-                if animatesParticles {
-                    TimelineView(.animation(paused: scenePhase != .active)) { context in
-                        WeatherAtmosphereCanvas(
-                            theme: theme,
-                            intensity: intensity,
-                            lightningEnabled: lightningEnabled,
-                            phase: context.date.timeIntervalSinceReferenceDate,
-                            pass: .animated
-                        )
-                    }
-                } else if reduceMotion && hasAnimatedAtmosphere {
-                    WeatherAtmosphereCanvas(
-                        theme: theme,
-                        intensity: intensity,
-                        lightningEnabled: false,
-                        phase: 0,
-                        pass: .animated
-                    )
-                }
-
-                LinearGradient(
-                    colors: [.black.opacity(0.03), .black.opacity(0.26)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .allowsHitTesting(false)
+        let active = phase == .active
+        let field = PrecipitationField(theme: theme, windSpeed: windSpeed, windDirection: windDirection,
+                                       precipitation: precipitation, intensity: intensity)
+        ZStack {
+            if active, location != nil {
+                TimelineView(.everyMinute) { time in sky(at: time.date) }
+            } else {
+                sky(at: .now)
             }
-            .frame(width: geometry.size.width + 8, height: geometry.size.height + 8)
-            .clipped()
+            if !reduceTransparency && field.count > 0 {
+                PrecipitationLayer(field: field, moving: active && !reduceMotion && !systemReduceMotion,
+                                   lightning: lightningEnabled && !dimFlashes && theme == .storm)
+            }
+            if contrast == .increased || reduceTransparency { Color.black.opacity(0.32) }
         }
         .ignoresSafeArea()
-    }
-}
-
-private struct SunGlowLayer: View {
-    var body: some View {
-        GeometryReader { geometry in
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [.yellow.opacity(0.32), .orange.opacity(0.10), .clear],
-                        center: .center,
-                        startRadius: 2,
-                        endRadius: max(180, geometry.size.height * 0.42)
-                    )
-                )
-                .frame(width: geometry.size.height * 0.92, height: geometry.size.height * 0.92)
-                .position(x: geometry.size.width * 0.78, y: geometry.size.height * 0.15)
-        }
         .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func sky(at date: Date) -> SkyWash {
+        let sun = location.map { SolarPositionCalculator.solarPosition(at: date, location: $0) }
+        return SkyWash(light: SkyLight(elevation: sun?.elevation ?? -12, theme: theme, cloudCover: cloudCover,
+                                       azimuth: sun?.azimuth ?? 180, visibility: visibility),
+                       detailMode: detailMode, drawClouds: phase == .active && !reduceTransparency)
     }
 }
 
-private struct WeatherAtmosphereCanvas: View {
-    enum Pass: Equatable {
-        case `static`
-        case animated
+/// One stationary opaque surface. The larger shapes are drawn at display
+/// resolution, only the diffuse cloud texture needs a small pixel buffer.
+private struct SkyWash: View {
+    let light: SkyLight
+    let detailMode: Bool
+    let drawClouds: Bool
+    @State private var texture: (sheet: CloudSheet, image: Image)?
+
+    var body: some View {
+        let sheet = drawClouds ? CloudSheet(light) : nil
+        Canvas(opaque: true) { context, size in
+            guard size.width > 0, size.height > 0 else { return }
+            let bounds = CGRect(origin: .zero, size: size)
+            let area = Path(bounds)
+            let bottom = CGPoint(x: 0, y: size.height)
+            context.fill(area, with: .linearGradient(skyGradient, startPoint: .zero, endPoint: bottom))
+            drawSolarLight(in: context, size: size)
+            if let texture, texture.sheet == sheet {
+                context.draw(context.resolve(texture.image), in: bounds)
+            }
+            let tint = max(light.twilight, 0.55 * light.mist)
+            let shade = 0.62 + 0.38 * max(light.daylight, light.twilight)
+            glow(in: context, center: CGPoint(x: size.width * 0.17, y: size.height * 0.26),
+                 width: size.width * 0.51, height: size.height * 0.57, stops: [
+                    .init(color: Color(hex: 0x041F44, alpha: (0.445 + 0.07 * tint) * shade), location: 0),
+                    .init(color: Color(hex: 0x041C3F, alpha: (0.39 + 0.08 * tint) * shade), location: 0.54),
+                    .init(color: .clear, location: 1)
+                 ])
+            context.fill(area, with: .linearGradient(readability, startPoint: .zero, endPoint: bottom))
+            if detailMode {
+                let opacity = 0.16 + 0.33 * max(light.daylight, light.twilight)
+                context.fill(area, with: .color(Color(hex: 0x041428, alpha: opacity)))
+            }
+        }
+        .task(id: sheet) {
+            guard let sheet else { texture = nil; return }
+            guard let bytes = await CloudRenderer.shared.pixels(for: sheet), !Task.isCancelled,
+                  let provider = CGDataProvider(data: Data(bytes) as CFData),
+                  let space = CGColorSpace(name: CGColorSpace.sRGB),
+                  let cgImage = CGImage(
+                      width: CloudSheet.width, height: CloudSheet.height, bitsPerComponent: 8, bitsPerPixel: 32,
+                      bytesPerRow: CloudSheet.width * 4, space: space,
+                      bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                      provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent
+                  ) else { return }
+            texture = (sheet, Image(decorative: cgImage, scale: 1))
+        }
     }
 
-    let theme: WeatherTheme
-    let intensity: DynamicIntensity
-    let lightningEnabled: Bool
-    let phase: TimeInterval
-    let pass: Pass
+    private var skyGradient: Gradient {
+        Gradient(stops: [
+            .init(color: Color(hex: light.color(0x081A34, 0x146CBF, 0x54738E, 0x315588, 0x344B79)), location: 0),
+            .init(color: Color(hex: light.color(0x18375A, 0x3291D2, 0x839BB0, 0x8EA0B9, 0xB09AA3)), location: 0.34),
+            .init(color: Color(hex: light.color(0x295675, 0x7EC6EC, 0xC3D4DD, 0xEEB79B, 0xF2AC79)), location: 0.58),
+            .init(color: Color(hex: light.color(0x214567, 0x79BFEB, 0x8CAABD, 0x8B92AD, 0xA5768B)), location: 0.76),
+            .init(color: Color(hex: light.color(0x132F51, 0x4A93D3, 0x698AA5, 0x556F97, 0x5B6892)), location: 1)
+        ])
+    }
 
-    private var renderScale: CGFloat {
-        // Static clouds and haze are rendered once at display resolution;
-        // only continuously moving particles trade a little edge sharpness
-        // for lower fill-rate.
-        pass == .animated ? 0.75 : 1
+    private var readability: Gradient {
+        Gradient(stops: [
+            .init(color: Color(hex: 0x052145, alpha: 0.57), location: 0),
+            .init(color: Color(hex: 0x052145, alpha: 0.52), location: 0.10),
+            .init(color: Color(hex: 0x052145, alpha: 0.22), location: 0.16),
+            .init(color: .clear, location: 0.22),
+            .init(color: .clear, location: 0.36),
+            .init(color: Color(hex: 0x072749, alpha: 0.18), location: 0.53),
+            .init(color: Color(hex: 0x071D3C, alpha: 0.56), location: 1)
+        ])
+    }
+
+    private func drawSolarLight(in context: GraphicsContext, size: CGSize) {
+        let x = size.width * light.sunX
+        if light.twilight > 0.01 {
+            glow(in: context, center: CGPoint(x: x, y: size.height * 0.39),
+                 width: size.width * 0.69, height: size.height * 0.38, stops: [
+                    .init(color: Color(hex: 0xFFD198, alpha: 0.87 * light.twilight), location: 0),
+                    .init(color: Color(hex: 0xFF9973, alpha: 0.40 * light.twilight), location: 0.49),
+                    .init(color: .clear, location: 1)
+                 ])
+        }
+        guard !detailMode, light.beam > 0.06, light.elevation > -4 else { return }
+        let center = CGPoint(x: x, y: size.height * light.sunY)
+        let unit = min(size.width, size.height)
+        let strength = light.halo
+        let core = max(light.disc, 0.62 * strength)
+        let t = SkyLight.smooth(light.elevation / 14)
+        let halo = Color(.sRGB, red: 1, green: (203 + 48 * t) / 255, blue: (136 + 106 * t) / 255)
+        glow(in: context, center: center, width: 0.68 * unit, height: 0.68 * unit, stops: [
+            .init(color: Color(hex: 0xEFF8FF, alpha: 0.38 * strength), location: 0),
+            .init(color: .clear, location: 1)
+        ])
+        glow(in: context, center: center, width: 0.42 * unit, height: 0.42 * unit, stops: [
+            .init(color: Color(hex: 0xFFFFFC, alpha: core), location: 0),
+            .init(color: Color(hex: 0xFFFFF5, alpha: core), location: 1.82 / 42),
+            .init(color: halo.opacity(max(0.89 * light.disc, 0.61 * strength)), location: 2.05 / 42),
+            .init(color: halo.opacity(0.58 * strength), location: 3.4 / 42),
+            .init(color: halo.opacity(0.26 * strength), location: 6.7 / 42),
+            .init(color: Color(hex: 0xFEFBF6, alpha: 0.12 * strength), location: 15.0 / 42),
+            .init(color: .clear, location: 1)
+        ])
+    }
+
+    private func glow(in context: GraphicsContext, center: CGPoint, width: CGFloat, height: CGFloat,
+                      stops: [Gradient.Stop]) {
+        var layer = context
+        layer.translateBy(x: center.x, y: center.y)
+        layer.scaleBy(x: width, y: height)
+        let square = Path(CGRect(x: -1, y: -1, width: 2, height: 2))
+        layer.fill(square, with: .radialGradient(Gradient(stops: stops), center: .zero,
+                                                 startRadius: 0, endRadius: 1))
+    }
+}
+
+private struct PrecipitationLayer: View {
+    let field: PrecipitationField
+    let moving: Bool
+    let lightning: Bool
+    @Environment(\.displayScale) private var displayScale
+    @State private var travel = PrecipitationField.Travel()
+    @State private var anchor = ContinuousClock.now
+
+    private func elapsed(until now: ContinuousClock.Instant) -> TimeInterval {
+        let delta = anchor.duration(to: now).components
+        return Double(delta.seconds) + Double(delta.attoseconds) / 1e18
+    }
+
+    private struct Motion: Equatable {
+        let field: PrecipitationField
+        let moving: Bool
     }
 
     var body: some View {
         GeometryReader { geometry in
-            Canvas(rendersAsynchronously: true) { context, size in
-                switch pass {
-                case .static:
-                    if theme == .clearNight {
-                        drawStars(&context, size: size)
+            // Cap the animated surface at 1536 px wide even on a 4K TV.
+            // Text, plots and static gradients retain native resolution.
+            let pixelWidth = geometry.size.width * displayScale
+            let scale = min(1, 1536 / max(1, pixelWidth))
+            Group {
+                if moving {
+                    TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { _ in
+                        surface(travel.advanced(by: elapsed(until: .now), in: field))
                     }
-                    if theme.cloudDensity > 0 {
-                        drawClouds(&context, size: size)
-                    }
-                    if theme.hasFog {
-                        drawFog(&context, size: size)
-                    }
-                    if theme.hasHaze {
-                        drawHaze(&context, size: size)
-                    }
-                case .animated:
-                    if theme.hasRain {
-                        drawRain(&context, size: size)
-                    }
-                    if theme.hasSnow {
-                        drawSnow(&context, size: size)
-                    }
-                    if theme.hasHail {
-                        drawHail(&context, size: size)
-                    }
-                    if theme == .freezingRain {
-                        drawIceSparkles(&context, size: size)
-                    }
-                    if theme == .storm && lightningEnabled {
-                        drawLightning(&context, size: size)
-                    }
+                } else {
+                    surface(travel)
                 }
             }
-            .frame(
-                width: geometry.size.width * renderScale,
-                height: geometry.size.height * renderScale,
-                alignment: .topLeading
-            )
-            .scaleEffect(1 / renderScale, anchor: .topLeading)
-            .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
+            .frame(width: geometry.size.width * scale, height: geometry.size.height * scale)
+            .scaleEffect(1 / scale, anchor: .topLeading)
         }
-        .allowsHitTesting(false)
-    }
-
-    private var particleCount: Int {
-        intensity.particleCount
-    }
-
-    private func drawStars(_ context: inout GraphicsContext, size: CGSize) {
-        for index in 0..<max(18, particleCount) {
-            let x = CGFloat((index * 71 + 19) % 1000) / 1000 * size.width
-            let y = CGFloat((index * 137 + 31) % 630) / 630 * size.height * 0.72
-            let twinkle = 0.30 + 0.22 * abs(sin(phase / 2.5 + Double(index)))
-            let radius = CGFloat(1 + index % 3)
-            fillEllipse(
-                &context,
-                rect: CGRect(x: x, y: y, width: radius, height: radius),
-                color: .white.opacity(twinkle)
-            )
+        .clipped()
+        .onChange(of: Motion(field: field, moving: moving)) { previous, _ in
+            let now = ContinuousClock.now
+            if previous.moving {
+                travel = travel.advanced(by: elapsed(until: now), in: previous.field)
+            }
+            anchor = now
         }
     }
 
-    private func drawClouds(_ context: inout GraphicsContext, size: CGSize) {
-        let density = min(theme.cloudDensity, 1.18)
-        drawCloud(
-            &context,
-            center: CGPoint(
-                x: size.width * 0.20 + CGFloat(sin(phase / 24) * 18),
-                y: size.height * 0.20
-            ),
-            width: size.width * 0.58,
-            height: 170,
-            opacity: 0.17 * density
-        )
-        drawCloud(
-            &context,
-            center: CGPoint(
-                x: size.width * 0.73 + CGFloat(cos(phase / 29) * 22),
-                y: size.height * 0.34
-            ),
-            width: size.width * 0.45,
-            height: 132,
-            opacity: 0.13 * density
-        )
-        drawCloud(
-            &context,
-            center: CGPoint(
-                x: size.width * 0.50 + CGFloat(sin(phase / 35) * 15),
-                y: size.height * 0.72
-            ),
-            width: size.width * 0.76,
-            height: 190,
-            opacity: 0.10 * density
-        )
-    }
+    private func surface(_ position: PrecipitationField.Travel) -> some View {
+        Canvas { context, size in
+            guard size.width > 0, size.height > 0 else { return }
+            let width = 1920.0
+            let height = width * size.height / size.width
+            context.scaleBy(x: size.width / width, y: size.width / width)
+            let snow = field.theme.hasSnow
+            let ice = field.theme.hasHail || field.theme == .freezingRain
+            let tint = Color(hex: snow ? 0xEDF7FF : (ice ? 0xC6E8FF : 0xC3E0F3))
 
-    private func drawCloud(
-        _ context: inout GraphicsContext,
-        center: CGPoint,
-        width: CGFloat,
-        height: CGFloat,
-        opacity: Double
-    ) {
-        fillEllipse(
-            &context,
-            rect: CGRect(
-                x: center.x - width * 0.40,
-                y: center.y - height * 0.225,
-                width: width * 0.80,
-                height: height * 0.45
-            ),
-            color: .white.opacity(opacity)
-        )
-        fillEllipse(
-            &context,
-            rect: CGRect(
-                x: center.x - width * 0.39,
-                y: center.y - height * 0.405,
-                width: width * 0.34,
-                height: height * 0.65
-            ),
-            color: .white.opacity(opacity * 1.25)
-        )
-        fillEllipse(
-            &context,
-            rect: CGRect(
-                x: center.x - width * 0.05,
-                y: center.y - height * 0.425,
-                width: width * 0.42,
-                height: height * 0.74
-            ),
-            color: .white.opacity(opacity * 1.10)
-        )
-    }
-
-    private func drawRain(_ context: inout GraphicsContext, size: CGSize) {
-        let strength = theme.rainStrength
-        for index in 0..<particleCount {
-            let baseX = CGFloat((index * 71 + 37) % 1000) / 1000 * size.width
-            let baseY = CGFloat((index * 83 + 11) % 700) / 700 * size.height
-            let speed = (90 + CGFloat(index % 8) * 18) * CGFloat(strength)
-            let y = (baseY + CGFloat(phase.truncatingRemainder(dividingBy: 8)) * speed)
-                .truncatingRemainder(dividingBy: size.height + 100) - 80
-            var path = Path()
-            path.move(to: CGPoint(x: baseX, y: y))
-            path.addLine(to: CGPoint(x: baseX - 18 * CGFloat(strength), y: y + (50 + CGFloat(index % 4) * 10) * CGFloat(strength)))
-            context.stroke(
-                path,
-                with: .color(.white.opacity(0.16 + strength * 0.10)),
-                lineWidth: CGFloat(1 + index % 2) * CGFloat(strength)
-            )
+            // A batched path for each depth plane. Vertical shading eases
+            // the effect out at the navigation row and status line.
+            let depths = PrecipitationField.depths
+            for (plane, depth) in depths.enumerated() {
+                var path = Path()
+                for i in stride(from: plane, to: field.count, by: depths.count) {
+                    let drop = field.mark(index: i, travel: position, width: width, height: height)
+                    if drop.radius > 0 {
+                        path.addEllipse(in: CGRect(x: drop.x - drop.radius, y: drop.y - drop.radius,
+                                                   width: 2 * drop.radius, height: 2 * drop.radius))
+                    } else {
+                        let tail = CGPoint(x: drop.x - field.tilt * drop.length, y: drop.y - drop.length)
+                        path.move(to: tail)
+                        path.addLine(to: CGPoint(x: drop.x, y: drop.y))
+                    }
+                }
+                let alpha = field.opacity(depth: depth)
+                let gradient = Gradient(stops: [
+                    .init(color: tint.opacity(alpha * 0.40), location: 0),
+                    .init(color: tint.opacity(alpha * 0.94), location: 0.19),
+                    .init(color: tint.opacity(alpha), location: 0.48),
+                    .init(color: tint.opacity(alpha * 0.66), location: 0.65),
+                    .init(color: tint.opacity(alpha * 0.24), location: 0.82),
+                    .init(color: tint.opacity(alpha * 0.12), location: 1)
+                ])
+                let ink = GraphicsContext.Shading.linearGradient(
+                    gradient, startPoint: .zero, endPoint: CGPoint(x: 0, y: height)
+                )
+                if snow || field.theme.hasHail { context.fill(path, with: ink) }
+                if !snow {
+                    let weight = (field.theme == .drizzle ? 0.67 : 0.9) + 1.08 * depth
+                    context.stroke(path, with: ink, style: StrokeStyle(lineWidth: weight, lineCap: .round))
+                }
+            }
+            if moving && lightning && position.lightningOpacity > 0 {
+                let center = CGPoint(x: width * 0.79, y: 0)
+                let glow = Color(hex: 0xCBDDFF, alpha: position.lightningOpacity)
+                let area = Path(CGRect(x: 0, y: 0, width: width, height: height * 0.61))
+                context.fill(area, with: .radialGradient(Gradient(colors: [glow, .clear]),
+                             center: center, startRadius: 0, endRadius: height * 0.61))
+            }
         }
-    }
-
-    private func drawSnow(_ context: inout GraphicsContext, size: CGSize) {
-        for index in 0..<particleCount {
-            let baseX = CGFloat((index * 97 + 23) % 1000) / 1000 * size.width
-            let baseY = CGFloat((index * 193 + 13) % 800) / 800 * size.height
-            let drift = sin(phase / 3 + Double(index)) * 32
-            let speed = 28 + CGFloat(index % 7) * 7
-            let y = (baseY + CGFloat(phase.truncatingRemainder(dividingBy: 12)) * speed)
-                .truncatingRemainder(dividingBy: size.height + 80) - 40
-            let radius = CGFloat(2 + index % 5)
-            fillEllipse(
-                &context,
-                rect: CGRect(x: baseX + drift, y: y, width: radius, height: radius),
-                color: .white.opacity(0.72)
-            )
-        }
-    }
-
-    private func drawFog(_ context: inout GraphicsContext, size: CGSize) {
-        drawHazeBand(&context, size: size, y: 0.30, width: 0.90, height: 150, opacity: 0.13, drift: sin(phase / 17) * 80)
-        drawHazeBand(&context, size: size, y: 0.55, width: 0.75, height: 110, opacity: 0.10, drift: cos(phase / 13) * 100)
-        drawHazeBand(&context, size: size, y: 0.78, width: 0.88, height: 170, opacity: 0.08, drift: sin(phase / 21) * 120)
-    }
-
-    private func drawHaze(_ context: inout GraphicsContext, size: CGSize) {
-        let band = CGRect(x: 0, y: size.height * 0.38, width: size.width, height: size.height * 0.34)
-        context.fill(Path(band), with: .color(.orange.opacity(0.10)))
-        drawHazeBand(&context, size: size, y: 0.58, width: 0.82, height: 120, opacity: 0.09, drift: sin(phase / 22) * 90)
-    }
-
-    private func drawHazeBand(
-        _ context: inout GraphicsContext,
-        size: CGSize,
-        y: Double,
-        width: Double,
-        height: CGFloat,
-        opacity: Double,
-        drift: Double
-    ) {
-        let rect = CGRect(
-            x: size.width * (0.5 - width / 2) + drift,
-            y: size.height * y - height / 2,
-            width: size.width * width,
-            height: height
-        )
-        context.fill(Path(roundedRect: rect, cornerRadius: height / 2), with: .color(.white.opacity(opacity)))
-    }
-
-    private func drawHail(_ context: inout GraphicsContext, size: CGSize) {
-        for index in 0..<max(12, particleCount / 2) {
-            let baseX = CGFloat((index * 149 + 43) % 1000) / 1000 * size.width
-            let baseY = CGFloat((index * 97 + 29) % 800) / 800 * size.height
-            let speed = 135 + CGFloat(index % 6) * 18
-            let y = (baseY + CGFloat(phase.truncatingRemainder(dividingBy: 8)) * speed)
-                .truncatingRemainder(dividingBy: size.height + 80) - 40
-            let sizeValue = CGFloat(3 + index % 4)
-            fillEllipse(
-                &context,
-                rect: CGRect(x: baseX, y: y, width: sizeValue, height: sizeValue),
-                color: .white.opacity(0.68)
-            )
-        }
-    }
-
-    private func drawIceSparkles(_ context: inout GraphicsContext, size: CGSize) {
-        for index in 0..<max(10, particleCount / 3) {
-            let x = CGFloat((index * 113 + 17) % 1000) / 1000 * size.width
-            let y = CGFloat((index * 173 + 41) % 700) / 700 * size.height
-            let opacity = 0.22 + 0.22 * abs(sin(phase / 2.8 + Double(index)))
-            let radius = CGFloat(2 + index % 3)
-            fillEllipse(
-                &context,
-                rect: CGRect(x: x, y: y, width: radius, height: radius),
-                color: .white.opacity(opacity)
-            )
-        }
-    }
-
-    private func drawLightning(_ context: inout GraphicsContext, size: CGSize) {
-        let pulse = max(0, sin(phase / 7.5))
-        context.fill(
-            Path(CGRect(origin: .zero, size: size)),
-            with: .color(.white.opacity(pulse * pulse * 0.22))
-        )
-    }
-
-    private func fillEllipse(
-        _ context: inout GraphicsContext,
-        rect: CGRect,
-        color: Color
-    ) {
-        context.fill(Path(ellipseIn: rect), with: .color(color))
     }
 }

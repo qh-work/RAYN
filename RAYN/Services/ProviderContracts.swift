@@ -14,6 +14,13 @@ struct DataAttribution: Identifiable, Hashable, Codable {
     urlString: "https://open-meteo.com/"
   )
 
+  static let lunar = DataAttribution(
+    id: "nasa-gsfc-lro",
+    title: "NASA · Goddard Space Flight Center",
+    detail: "LRO / LOLA / LROC  ·  Full Moon  ·  GSFC_20171208_Archive_e000868",
+    urlString: "https://images.nasa.gov/details/GSFC_20171208_Archive_e000868"
+  )
+
   static let rainViewer = DataAttribution(
     id: "rainviewer",
     title: "RainViewer",
