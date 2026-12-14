@@ -41,3 +41,6 @@ sources/
 *.keystore
 *.jks
 *.pfx
+
+# macOS wallpaper app, assets and local previews
+/Wallpaper/dist/

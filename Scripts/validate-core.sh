@@ -49,3 +49,7 @@ fi
 
 "${compiler[@]}" "${core_sources[@]}" "${checks[@]}" -o "$test_output/checks"
 "$test_output/checks"
+
+if [[ "$(uname -s)" == Darwin && -z "${1:-}" ]]; then
+  bash Wallpaper/Tests/check-native.sh
+fi
