@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 APK = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'Android/out/RAYN-Android.apk'
 info = subprocess.check_output(['aapt', 'dump', 'badging', str(APK)], text=True)
 assert "package: name='com.qhwork.rayn'" in info and "sdkVersion:'26'" in info
+assert "versionCode='2'" in info and "versionName='1.0.1'" in info
 assert "targetSdkVersion:'36'" in info and "application-debuggable" not in info
 assert "launchable-activity: name='com.qhwork.rayn.MainActivity'" in info
 assert set(re.findall(r"uses-permission[^:]*: name='([^']+)'", info)) == {
@@ -33,7 +34,10 @@ with ZipFile(APK) as archive:
     doc = archive.read('assets/index.html')
     assert doc == (ROOT / 'Web/dist/RAYN.html').read_text(encoding='utf-8').encode()
     assert b'.chatgpt.site' not in doc and b'<script>window.__RAYN_REVIEW__=' not in doc
-    assert all(code in doc for code in (b'320700', b'320706', b'320706012'))
+    directory = ROOT / 'RAYN/Resources/Assets.xcassets/ChinaPlaces.dataset/ChinaPlaces.tsv'
+    codes = [line.partition(b'\t')[0] for line in directory.read_bytes().splitlines()]
+    assert len(codes) > 3000 and all(code in doc for code in codes)
+    assert b'<meta name="referrer" content="strict-origin"' in doc
     script, = re.findall(b'<script>(.*?)</script>', doc, re.S)
     assert archive.read('assets/script.sha256').strip() == base64.b64encode(hashlib.sha256(script).digest())
 print('Verified Android application, two permissions, signatures, alignment, live document and script policy.')

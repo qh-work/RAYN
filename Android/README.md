@@ -1,11 +1,13 @@
 # RAYN 天气 · Android
 
-这是能直接安装的 APK，包名为 `com.qhwork.rayn`，首版 1.0.0。最低 Android 8.0，系统 WebView 需要 Chromium 108 或更高版本。不包含原生动态库，同一个包可用于常见 ARM 和 x86 设备。
+这是能直接安装的 APK，包名为 `com.qhwork.rayn`，版本 1.0.1（2）。最低 Android 8.0，系统 WebView 需要 Chromium 108 或更高版本。不包含原生动态库，同一个包可用于常见 ARM 和 x86 设备。
 
 ## 使用
 
-1. [下载已签名的 RAYN-Android.apk](https://qh-work.github.io/RAYN/downloads/android-v1.0.0/RAYN-Android.apk)，用手机文件管理器打开并按系统提示安装。无需登录。可在 [GitHub 发布页](https://github.com/qh-work/RAYN/releases/tag/android-v1.0.0)查看版本说明或[核对 SHA-256](https://qh-work.github.io/RAYN/downloads/android-v1.0.0/SHA256SUMS)。
-2. 点首页城市名或右下方的列表按钮。输入“连云港”，点城市或区县名称查看天气。若希望下次仍显示这个地点，先点星标收藏，再点名称查看天气。点区县旁的箭头可继续选街道和乡镇。可直接输入“江苏海州”“赣榆区”“花果山街道”或拼音。
+已安装 1.0.0 的用户可直接覆盖安装，无需卸载。新版沿用原签名和包名，保留本机收藏和偏好。
+
+1. [下载已签名的 RAYN-Android.apk](https://qh-work.github.io/RAYN/downloads/android-v1.0.1/RAYN-Android.apk)，用手机文件管理器打开并按系统提示安装。无需登录。可在 [GitHub 发布页](https://github.com/qh-work/RAYN/releases/tag/android-v1.0.1)查看版本说明或[核对 SHA-256](https://qh-work.github.io/RAYN/downloads/android-v1.0.1/SHA256SUMS)。
+2. 点首页城市名或右下方的列表按钮，按省市浏览或输入城市、区县和拼音。点名称查看预报，点区县旁的箭头可继续选街镇。若希望下次仍显示这个地点，先点星标收藏，再点名称。
 3. 允许定位是可选的。系统询问时可以拒绝，之后依然能手动选城。大致位置权限可在系统的应用权限设置中撤销。
 
 界面、地图图形、月面图和国内地名库都在安装包中。实时天气、空气质量、海况、雷达和目录未收录的地名需要设备连接相关服务。若气象服务暂时无法访问，仍可查看地名列表、切换城市及管理收藏。应用不会用样张冒充实况。详见[隐私说明](../PRIVACY.md)和[数据来源](../NOTICE.md)。

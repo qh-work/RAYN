@@ -2,6 +2,9 @@ import XCTest
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
+#if os(tvOS)
+import UIKit
+#endif
 @testable import RAYN
 
 final class ChinaPlaceSearchTests: XCTestCase {
@@ -14,18 +17,19 @@ final class ChinaPlaceSearchTests: XCTestCase {
         }
     }
 
-    func testBundledLianyungangIncludesItsDistrictsAndCountiesOffline() async throws {
+    func testCitiesExpandOneAdministrativeLevelOffline() async throws {
         let network = Geocoder()
         let provider = OpenMeteoLocationSearchProvider(httpClient: network)
-        let results = try await provider.search(query: "连云港")
+        let results = try await provider.search(query: "福州")
         let city = try XCTUnwrap(results.first)
-        XCTAssertEqual(city.name, "连云港市")
-        XCTAssertEqual(city.administrativeArea, "江苏省")
-        XCTAssertTrue((34.4...34.9).contains(city.latitude))
-        XCTAssertTrue((119...119.5).contains(city.longitude))
+        XCTAssertEqual(city.name, "福州市")
+        XCTAssertEqual(city.administrativeArea, "福建省")
+        XCTAssertTrue((26...26.2).contains(city.latitude))
+        XCTAssertTrue((119.2...119.4).contains(city.longitude))
         let names = Set(results.dropFirst().map(\.name))
-        XCTAssertTrue(names.isSuperset(of: ["连云区", "海州区", "赣榆区", "东海县", "灌云县", "灌南县"]))
-        XCTAssertFalse(names.contains("新浦街道"), "Expand one administrative level at a time")
+        XCTAssertEqual(names, ["鼓楼区", "台江区", "仓山区", "马尾区", "晋安区", "长乐区", "闽侯县",
+                               "连江县", "罗源县", "闽清县", "永泰县", "平潭县", "福清市"])
+        XCTAssertTrue(results.dropFirst().allSatisfy { $0.administrativeArea == "福建省 · 福州市" })
         XCTAssertTrue(results.allSatisfy { $0.countryCode == "CN" && $0.timezoneIdentifier == "Asia/Shanghai" })
         XCTAssertTrue(results.allSatisfy { !$0.isFavorite && $0.hasValidCoordinates })
         XCTAssertEqual(Set(results.map(\.id)).count, results.count)
@@ -36,11 +40,11 @@ final class ChinaPlaceSearchTests: XCTestCase {
     func testFullShortTraditionalAndPinyinQueriesResolveTheSameCity() async throws {
         let network = Geocoder()
         let provider = OpenMeteoLocationSearchProvider(httpClient: network)
-        let baseline = try await provider.search(query: "连云港市")
+        let baseline = try await provider.search(query: "青岛市")
         XCTAssertFalse(baseline.isEmpty)
-        for query in ["江苏连云港", "江苏省 连云港市", "中國江蘇省連雲港市", "连云港城区", "连云港市区",
-                      "lián yún gǎng", "LIANYUNGANG", "Ｌｉａｎ－Ｙｕｎ－Ｇａｎｇ", "lianyungangshi",
-                      "Jiangsu Lianyungang", "320700", "cn-320700", "LYG"] {
+        for query in ["山东青岛", "山东省 青岛市", "中國山東省青島市", "青岛城区", "青岛市区",
+                      "qīng dǎo", "QINGDAO", "Ｑｉｎｇ－Ｄａｏ", "qingdaoshi",
+                      "Shandong Qingdao", "370200", "cn-370200"] {
             let result = try await provider.search(query: query)
             XCTAssertEqual(result, baseline, query)
         }
@@ -48,60 +52,81 @@ final class ChinaPlaceSearchTests: XCTestCase {
         XCTAssertTrue(requests.isEmpty)
     }
 
-    func testHaizhouCanBeChosenByParentWithoutConfusingLiaoningAndJiangsu() throws {
+    func testDistrictNamesCanRepeatWithinAndAcrossProvinces() throws {
         let index = ChinaPlaceSearch.bundled
-        let results = index.search("海州区")
-        let jiangsu = try XCTUnwrap(results.first { $0.administrativeArea == "江苏省 · 连云港市" })
-        let liaoning = try XCTUnwrap(results.first { $0.administrativeArea == "辽宁省 · 阜新市" })
-        XCTAssertFalse(jiangsu.hasSameCoordinates(as: liaoning))
-        for query in ["连云港海州", "連雲港市海州區", "江苏省 海州区", "江苏连云港市海州区",
-                      "江苏省连云港海州", "lianyungang haizhou", "lianyungangshi haizhouqu"] {
-            let matches = index.search(query)
-            XCTAssertEqual(matches.first, jiangsu, query)
-            XCTAssertTrue(matches.dropFirst().allSatisfy { $0.administrativeArea == "江苏省 · 连云港市 · 海州区" })
-            XCTAssertEqual(matches.filter { $0.name == "海州街道" }.count, 1)
-            XCTAssertTrue(matches.contains { $0.name == "新浦街道" })
+        let results = index.search("鼓楼区")
+        let nanjing = try XCTUnwrap(results.first { $0.administrativeArea == "江苏省 · 南京市" })
+        let xuzhou = try XCTUnwrap(results.first { $0.administrativeArea == "江苏省 · 徐州市" })
+        let fuzhou = try XCTUnwrap(results.first { $0.administrativeArea == "福建省 · 福州市" })
+        XCTAssertFalse(nanjing.hasSameCoordinates(as: fuzhou))
+        XCTAssertFalse(nanjing.hasSameCoordinates(as: xuzhou))
+        XCTAssertEqual(Set(index.search("江苏鼓楼区").map(\.id)), [nanjing.id, xuzhou.id])
+        for query in ["福州鼓楼", "福州市鼓樓區", "福建省 鼓楼区", "福建福州市鼓楼区",
+                      "福建省福州鼓楼", "fuzhou gulou", "fuzhoushi gulouqu"] {
+            XCTAssertEqual(index.search(query).first, fuzhou, query)
         }
-        XCTAssertEqual(index.search("阜新海州区"), [liaoning])
-        XCTAssertTrue(index.search("haizhou").contains(jiangsu))
-        XCTAssertTrue(index.search("海州").contains(liaoning))
-        XCTAssertTrue(index.search("辽宁连云港海州区").isEmpty)
+        XCTAssertEqual(index.search("南京鼓楼区").first, nanjing)
+        XCTAssertTrue(index.search("gulou").contains(fuzhou))
+        XCTAssertTrue(index.search("鼓楼").contains(nanjing))
+        XCTAssertTrue(index.search("河南福州鼓楼区").isEmpty)
     }
 
-    func testTownCanBeQualifiedByItsDistrictOrItsEntireAddress() async throws {
+    func testBundledTownsResolveByParentFullAddressAndPinyinOffline() async throws {
+        #if os(tvOS)
+        let data = try XCTUnwrap(NSDataAsset(name: "ChinaPlaces")).data
+        #else
+        let path = try XCTUnwrap(ProcessInfo.processInfo.environment["RAYN_TEST_CHINA_PLACES"])
+        let data = try Data(contentsOf: URL(fileURLWithPath: path))
+        #endif
+        let text = try XCTUnwrap(String(data: data, encoding: .utf8))
+        let rows = text.split(whereSeparator: \.isNewline).map {
+            $0.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
+        }
+        let valid = rows.filter { $0.count == 7 }
+        XCTAssertEqual(valid.count, rows.count)
+        let districts = Dictionary(uniqueKeysWithValues: valid.filter { $0[0].count == 6 }.map { ($0[0], $0) })
+        let towns = valid.filter { $0[0].count == 9 }
+        XCTAssertFalse(towns.isEmpty)
         let network = Geocoder()
         let provider = OpenMeteoLocationSearchProvider(httpClient: network)
-        for query in ["墟沟街道", "连云区墟沟", "连云港墟沟", "江蘇省連雲港市連雲區墟溝街道",
-                      "lianyungang lianyun xugou", "Xūgōu Jiēdào"] {
-            let hits = try await provider.search(query: query)
-            XCTAssertEqual(hits.map(\.name), ["墟沟街道"], query)
-            XCTAssertEqual(hits.first?.administrativeArea, "江苏省 · 连云港市 · 连云区")
+        for row in towns {
+            let district = try XCTUnwrap(districts[String(row[0].prefix(6))])
+            let town = try XCTUnwrap(ChinaPlaceSearch.bundled.search(row[0]).first)
+            let parents = [row[1], row[2], district[3]]
+            XCTAssertEqual(town.name, row[3])
+            XCTAssertEqual(town.administrativeArea, parents.joined(separator: " · "))
+            let districtResults = try await provider.search(query: parents.joined())
+            XCTAssertEqual(districtResults.first?.name, district[3])
+            XCTAssertEqual(districtResults.filter { $0 == town }.count, 1)
+            XCTAssertFalse(ChinaPlaceSearch.bundled.search(row[2]).contains(town))
+            for query in [district[3] + row[3], row[2] + row[3], parents.joined() + row[3], district[6] + row[6]] {
+                let hits = try await provider.search(query: query)
+                XCTAssertTrue(hits.contains(town))
+            }
         }
-        let town = try await provider.search(query: "赣榆青口")
-        XCTAssertEqual(town.first?.name, "青口镇")
         let requests = await network.urls
         XCTAssertTrue(requests.isEmpty)
     }
 
     func testAStreetRequiresItsOwnDistrictEvenWhenItAppearsFirstInTheFile() {
         let index = ChinaPlaceSearch(data: Data("""
-        320706012\t江苏省\t连云港市\t花果山街道\t34.64\t119.24\thuaguoshan
-        320703001\t江苏省\t连云港市\t墟沟街道\t34.74\t119.36\txugou
-        320706\t江苏省\t连云港市\t海州区\t34.57\t119.13\thaizhou
-        320700\t江苏省\t连云港市\t\t34.59\t119.18\tlianyungang
+        440106001\t广东省\t广州市\t五山街道\t23.15\t113.34\twushan
+        440104002\t广东省\t广州市\t洪桥街道\t23.14\t113.26\thongqiao
+        440106\t广东省\t广州市\t天河区\t23.12\t113.36\ttianhe
+        440100\t广东省\t广州市\t\t23.13\t113.26\tguangzhou
         """.utf8))
-        XCTAssertEqual(index.search("海州花果山").first?.name, "花果山街道")
-        XCTAssertEqual(index.search("海州区").map(\.name), ["海州区", "花果山街道"])
-        XCTAssertTrue(index.search("墟沟街道").isEmpty)
-        XCTAssertTrue(index.search("连云区花果山").isEmpty)
+        for query in ["天河五山", "廣東省廣州市天河區五山街道", "guangzhou tianhe wushan", "Wǔ Shān Jiē Dào"] {
+            XCTAssertEqual(index.search(query).map(\.name), ["五山街道"], query)
+        }
+        XCTAssertEqual(index.search("天河区").map(\.name), ["天河区", "五山街道"])
+        XCTAssertTrue(index.search("洪桥街道").isEmpty)
+        XCTAssertTrue(index.search("越秀区五山").isEmpty)
     }
 
     func testAlternateAddressesUseCurrentNamesAndCoordinates() {
         let index = ChinaPlaceSearch.bundled
-        for (query, current) in [("连云港新浦区", "海州区"), ("赣榆县", "赣榆区"),
-                                 ("徐圩新区", "徐圩街道"), ("东海城区", "牛山街道"),
-                                 ("320722001", "牛山街道"), ("Tibet Lhasa", "拉萨市"),
-                                 ("Inner Mongolia Hohhot", "呼和浩特市")] {
+        for (query, current) in [("liuan", "六安市"), ("urumqi", "乌鲁木齐市"),
+                                 ("Tibet Lhasa", "拉萨市"), ("Inner Mongolia Hohhot", "呼和浩特市")] {
             let result = index.search(query).first
             XCTAssertEqual(result?.name, current, query)
             XCTAssertTrue(index.search(current).contains { $0 == result }, query)
@@ -110,13 +135,13 @@ final class ChinaPlaceSearchTests: XCTestCase {
 
     func testPrefixSearchRespectsParentScopeAndNeverExpandsUnconfirmedDistricts() {
         let index = ChinaPlaceSearch.bundled
-        XCTAssertEqual(index.search("江苏连云港花果").map(\.name), ["花果山街道"])
-        XCTAssertTrue(index.search("阜新花果").isEmpty)
-        let partial = index.search("lianyu")
-        XCTAssertTrue(partial.contains { $0.name == "连云港市" })
-        XCTAssertFalse(partial.contains { $0.name == "海州区" })
-        XCTAssertTrue(index.search("江苏省").contains { $0.name == "连云港市" })
-        XCTAssertTrue(index.search("江苏省").allSatisfy { $0.administrativeArea == "江苏省" })
+        XCTAssertEqual(index.search("福建厦门集").map(\.name), ["集美区"])
+        XCTAssertTrue(index.search("青岛集美").isEmpty)
+        let partial = index.search("qingd")
+        XCTAssertTrue(partial.contains { $0.name == "青岛市" })
+        XCTAssertFalse(partial.contains { $0.name == "市南区" })
+        XCTAssertTrue(index.search("福建省").contains { $0.name == "厦门市" })
+        XCTAssertTrue(index.search("福建省").allSatisfy { $0.administrativeArea == "福建省" })
     }
 
     func testPinyinAndScriptFoldingKeepDistinctOfficialNames() {
@@ -169,12 +194,12 @@ final class ChinaPlaceSearchTests: XCTestCase {
     }
 
     func testDamagedRecordsAreSkippedWithoutDuplicateChoices() {
-        let valid = "320700\t江苏省\t连云港市\t\t34.6\t119.2\tlianyungang"
-        let lines = ["# Source notice", "320702\tmissing", valid, valid, "abcdef\t江苏省\t连云港市\t无效区\t1\t2\tx",
-                     "320703\t江苏省\t连云港市\t无效区\tNaN\t119\tx", "320704\t江苏省\t连云港市\t无效区\t34\t200\tx"]
+        let valid = "330100\t浙江省\t杭州市\t\t30.27\t120.16\thangzhou"
+        let lines = ["# Source notice", "330102\tmissing", valid, valid, "abcdef\t浙江省\t杭州市\t无效区\t1\t2\tx",
+                     "330103\t浙江省\t杭州市\t无效区\tNaN\t120\tx", "330104\t浙江省\t杭州市\t无效区\t30\t200\tx"]
         let index = ChinaPlaceSearch(data: Data(lines.joined(separator: "\r\n").utf8))
-        XCTAssertEqual(index.search("连云港").map(\.name), ["连云港市"])
-        XCTAssertTrue(ChinaPlaceSearch(data: Data([0xff])).search("连云港").isEmpty)
+        XCTAssertEqual(index.search("杭州").map(\.name), ["杭州市"])
+        XCTAssertTrue(ChinaPlaceSearch(data: Data([0xff])).search("杭州").isEmpty)
     }
 
     func testUnmatchedInternationalSearchesKeepTheExistingRemoteQueries() async throws {
@@ -196,7 +221,7 @@ final class ChinaPlaceSearchTests: XCTestCase {
         let remote = OpenMeteoLocationSearchProvider(httpClient: network, includeLocalPlaces: false)
         XCTAssertTrue(local.dataAttributions.contains(.wikidata))
         XCTAssertFalse(remote.dataAttributions.contains(.wikidata))
-        let results = try await remote.search(query: "连云港")
+        let results = try await remote.search(query: "厦门")
         XCTAssertTrue(results.isEmpty)
         let requests = await network.urls
         XCTAssertEqual(requests.count, 1)

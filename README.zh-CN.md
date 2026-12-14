@@ -4,7 +4,7 @@
 
 RAYN 提供 Apple TV 原生天气应用、安卓安装包和适配桌面及手机的简体中文网页。一眼就能看到当前气温、接下来几小时的变化和近日温差。需要细节时，可以直接选中一小时、一天或一项读数。
 
-[打开网页版](https://qh-work.github.io/RAYN/) · [查看连云港](https://qh-work.github.io/RAYN/?city=lianyungang) · [下载安卓 1.0.0](https://qh-work.github.io/RAYN/downloads/android-v1.0.0/RAYN-Android.apk) · [核对文件](https://qh-work.github.io/RAYN/downloads/android-v1.0.0/SHA256SUMS)
+[打开网页版](https://qh-work.github.io/RAYN/) · [单文件 HTML 压缩包](https://qh-work.github.io/RAYN/downloads/android-v1.0.1/RAYN-HTML.zip) · [安卓 1.0.1](https://qh-work.github.io/RAYN/downloads/android-v1.0.1/RAYN-Android.apk) · [核对文件](https://qh-work.github.io/RAYN/downloads/android-v1.0.1/SHA256SUMS)
 
 **Apple TV 1.3.0 第 11 次构建为源码候选版。** [Xcode 27.1 已完成 tvOS 27 模拟器构建并通过全部 100 项单元测试](https://github.com/qh-work/RAYN/actions/runs/49194822355)。遥控器交互、签名与实体电视仍待验收。暂未通过 App Store 或 TestFlight 分发。
 
@@ -14,7 +14,7 @@ RAYN 提供 Apple TV 原生天气应用、安卓安装包和适配桌面及手�
 
 ## 安卓和国内城市搜索
 
-[安卓版](Android/README.md)把天气界面和地名库装在手机里，需要安卓 8.0 及以上和 Chromium 108 或更新的系统 WebView。打开无需登录或访问网页托管站，实时预报仍需联网。手机和网页版可从城市列表按省市逐级选择，也可以直接搜索“连云港”“连云港海州”“花果山街道”或拼音。Apple TV 可使用同一份本地地名库搜索。
+[安卓版](Android/README.md)将界面和地名库装在手机里，支持安卓 8.0 及以上和 Chromium 108 或更新的系统 WebView。手机和网页版可在本地按省、市、区县逐级选择，也可用中文、拼音或区划代码搜索。Apple TV 也使用同一份地名库。实时预报需要联网。
 
 ## 在 Mac 上运行
 
@@ -30,7 +30,9 @@ bash Scripts/verify-mac.command --run --city shanghai --scene current
 
 ### 网页
 
-安装 Node.js 20 或更新版。日常运行无需安装其他软件包。
+[下载单文件压缩包](https://qh-work.github.io/RAYN/downloads/android-v1.0.1/RAYN-HTML.zip)，解压后双击 `RAYN.html`。它在浏览器里直接联网查询天气，无需账号、域名或服务器。分享时只发这一个文件即可。
+
+如需修改源码，请安装 Node.js 20 或更新版本。在项目根目录执行以下命令。
 
 ```sh
 cd Web

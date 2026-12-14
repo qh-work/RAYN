@@ -111,7 +111,7 @@ public final class MainActivity extends Activity {
         settings.setGeolocationEnabled(true);
         settings.setJavaScriptEnabled(true);
         settings.setTextZoom(100);
-        settings.setUserAgentString(settings.getUserAgentString() + " RAYN/1.0.0 (https://github.com/qh-work/RAYN)");
+        settings.setUserAgentString(settings.getUserAgentString() + " RAYN/1.0.1 (https://github.com/qh-work/RAYN)");
         CookieManager.getInstance().setAcceptThirdPartyCookies(browser, false);
         WebView.setWebContentsDebuggingEnabled(false);
         browser.setBackgroundColor(NIGHT);
@@ -135,7 +135,7 @@ public final class MainActivity extends Activity {
                 InputStream document = getAssets().open("index.html");
                 Map<String, String> headers = new HashMap<>();
                 headers.put("Content-Security-Policy", policy);
-                headers.put("Referrer-Policy", "strict-origin-when-cross-origin");
+                headers.put("Referrer-Policy", "strict-origin");
                 headers.put("Permissions-Policy", "geolocation=(self), microphone=(), camera=()");
                 headers.put("X-Content-Type-Options", "nosniff");
                 headers.put("Cache-Control", "no-store");

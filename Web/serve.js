@@ -39,7 +39,7 @@ const app = createServer(async (req, res) => {
             'Content-Length': bytes.length,
             'Cache-Control': 'no-cache',
             'X-Content-Type-Options': 'nosniff',
-            'Referrer-Policy': 'strict-origin-when-cross-origin',
+            'Referrer-Policy': 'strict-origin',
             'Permissions-Policy': 'geolocation=(self), microphone=(), camera=()'
         });
         res.end(req.method === 'HEAD' ? undefined : bytes);

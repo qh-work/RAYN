@@ -1,0 +1,71 @@
+{
+  "aliases": {
+    "15": [
+      "innermongolia"
+    ],
+    "150100": [
+      "hohhot"
+    ],
+    "320700": [
+      "lyg",
+      "连云港市区",
+      "连云港城区"
+    ],
+    "320703012": [
+      "徐圩新区"
+    ],
+    "320706": [
+      "新浦区"
+    ],
+    "320707": [
+      "赣榆县"
+    ],
+    "320722001": [
+      "东海城区"
+    ],
+    "341500": [
+      "liuan"
+    ],
+    "54": [
+      "tibet"
+    ],
+    "540100": [
+      "lhasa"
+    ],
+    "650100": [
+      "urumqi"
+    ]
+  },
+  "parentHints": [
+    {
+      "code": "320703",
+      "name": "海州湾街道",
+      "qualified": false,
+      "short": true
+    },
+    {
+      "code": "320706",
+      "name": "宁海街道",
+      "qualified": false,
+      "short": false
+    },
+    {
+      "code": "320722",
+      "name": "石榴街道",
+      "qualified": false,
+      "short": false
+    },
+    {
+      "code": "320723",
+      "name": "南岗镇",
+      "qualified": true,
+      "short": true
+    },
+    {
+      "code": "320724",
+      "name": "李集镇",
+      "qualified": true,
+      "short": true
+    }
+  ]
+}

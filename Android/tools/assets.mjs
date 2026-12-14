@@ -7,13 +7,14 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const destination = process.argv[2];
+const { places } = await import('../../Web/src/china-data.js');
 if (!destination) throw new Error('Specify the Android build asset directory.');
 const html = (await readFile(join(root, 'Web/dist/RAYN.html'), 'utf8')).replace(/\r\n?/g, '\n');
 const scripts = [...html.matchAll(/<script>(.*?)<\/script>/gs)];
 if (
     scripts.length !== 1 ||
     /<script[^>]+src=|<link[^>]+stylesheet|<script>window\.__RAYN_REVIEW__=|\.chatgpt\.site\b/i.test(html) ||
-    !html.includes('320706012') ||
+    !places.trim().split('\n').every((line) => html.includes(line.split('\t', 1)[0])) ||
     !html.includes('https://api.open-meteo.com/v1/forecast')
 ) {
     throw new Error('Build the live single-file app with the bundled directory before packaging.');

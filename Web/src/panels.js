@@ -2,7 +2,7 @@ import { escape, makeFormat } from './format.js';
 import { close, chevron, cond, icon, pin, star } from './icons.js';
 import { presets, samePlace } from './preferences.js';
 import { searchRemoteCities } from './weather.js';
-import { areaMenu, childArea, chinaLink, chinaSearch } from './china-places.js';
+import { areaMenu, childArea, chinaSearch } from './china-places.js';
 import { fresh } from './snapshot.js';
 
 const credit = (url, name) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${name}</a>`;
@@ -189,9 +189,7 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
             return renderList([place, ...others], '', true);
         }
         const favorites = saved.filter((p) => place.id === 'device' || !samePlace(p, place));
-        const choices = [...presets];
-        choices.splice(1, 0, chinaLink('cn-320700'));
-        const options = choices.filter((p) => ![place, ...saved].some((s) => samePlace(s, p)));
+        const options = presets.filter((p) => ![place, ...saved].some((s) => samePlace(s, p)));
         return (
             renderList([place], '', true) +
             browseLink +

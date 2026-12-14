@@ -156,7 +156,7 @@ struct ChinaPlaceSearch: Sendable {
         return matches
     }
 
-    // A partial address such as 连云港花果 may narrow to a single street.
+    // A qualified partial address may narrow to a single street.
     // Avoid intercepting short international queries like Linz or Lima.
     private func suggestions(for key: String) -> [Int] {
         guard !key.allSatisfy(\.isNumber), key.count >= 5 || !key.allSatisfy(\.isASCII) else { return [] }

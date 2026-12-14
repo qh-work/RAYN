@@ -17,11 +17,11 @@ ac542e0853416ee9e436c03415058e89b8cca91caa8089d611d13ac050e2b872  wikidata-cn.ts
 f096a9528d74621c7b10fe55f6ecd91f92cb2dc94441c0475f47cdcb682e84b3  wikidata-proxies.tsv
 ```
 
-## Lianyungang streets, towns and townships
+## Local streets, towns and townships
 
-The additional 84 records in `wikidata-lyg.tsv` cover 27 subdistricts, 53 towns and four townships. Query [Wikidata](https://query.wikidata.org/) with [export.sparql](export.sparql). Match each current nine-digit P13971 code starting with 3207 to the P131 parent corresponding to its six-digit prefix. The query requires a single referenced best-rank Earth coordinate with positive WDQS-reported precision at most 0.001°. Some source statements omit precision, in which case the query service supplies a default. The filter screens out coarse records and does not guarantee positional accuracy. WKT uses longitude before latitude.
+The additional 84 records in `wikidata-localities.tsv` cover 27 subdistricts, 53 towns and four townships. The generic [Wikidata query](export.sparql) returns candidates. Filter to the administrative codes in the [reviewed list](name-checks.tsv) for this snapshot. Each nine-digit code must have a parent matching its six-digit prefix. The query requires a single referenced best-rank Earth coordinate with positive WDQS-reported precision at most 0.001°. Some source statements omit precision, in which case the query service supplies a default. The filter screens out coarse records and does not guarantee positional accuracy. WKT uses longitude before latitude.
 
-The [government name checks](name-checks.tsv) establish usage of the names and parent regions, independent of the point coordinates. The table covers 11 localities in 连云区, 18 in 海州区, 15 in 赣榆区, 18 in 东海县, 12 in 灌云县 and 10 in 灌南县. 海州湾街道, 宁海街道 and 石榴街道 lacked a reliable single coordinate. The directory also lacks stand-alone points for 南岗镇 in 灌云县 and 李集镇 in 灌南县. The web and Android search panels explicitly offer the parent district or county for these names. They do not relabel a county forecast as a street forecast.
+The [government name checks](name-checks.tsv) verify names and parent regions separately from coordinates. [Alternate spellings and parent suggestions](lookup.json) support historic names and localities for which no reliable independent point was available. Search labels a suggested district or county explicitly. It never assigns those coordinates to a street.
 
 ## Shared application assets
 

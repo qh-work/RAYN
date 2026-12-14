@@ -17042,13 +17042,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "搜索城市或区县，例如连云港、海州区"
+            "value" : "搜索城市、区县或拼音"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "搜尋城市或區縣，例如連雲港、海州區"
+            "value" : "搜尋城市、區縣或拼音"
           }
         }
       }

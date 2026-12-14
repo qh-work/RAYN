@@ -8,7 +8,7 @@ See [Notices and attribution](../NOTICE.md) for usage rights, [Privacy](../PRIVA
 
 | Feature | Source | How to interpret it |
 | --- | --- | --- |
-| On-device search | [Wikidata, CC0](../Scripts/Places/README.md) | 3,188 city and county-level points plus 84 Lianyungang streets, towns and townships. Representative coordinates may share a forecast grid. |
+| On-device search | [Wikidata, CC0](../Scripts/Places/README.md) | 3,188 city and county-level points plus 84 local streets, towns and townships. Representative coordinates may share a forecast grid. |
 | Online search after a miss | [Open-Meteo Geocoding](https://open-meteo.com/en/docs/geocoding-api) using [GeoNames](https://www.geonames.org/) | Some common city names use alternate spellings and country filters. Check the region when cities share a name. |
 | Current conditions, hourly and ten-day forecasts | [Open-Meteo Forecast](https://open-meteo.com/en/docs) | These are weather model estimates for a grid near the selected point. Conditions at a particular station or address can differ. |
 | Air quality | [Open-Meteo Air Quality](https://open-meteo.com/en/docs/air-quality-api) using [Copernicus Atmosphere Monitoring Service](https://atmosphere.copernicus.eu/) data | The six bands use the **European AQI** even for cities in China and the US. Local authorities may use other scales. The index is unitless. The six pollutant concentrations are model estimates in µg/m³. |

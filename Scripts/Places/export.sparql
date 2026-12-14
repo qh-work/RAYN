@@ -1,6 +1,6 @@
 SELECT DISTINCT ?code ?name ?location ?item WHERE {
   ?item wdt:P13971 ?code .
-  FILTER(REGEX(?code, "^3207[0-9]{5}$"))
+  FILTER(REGEX(?code, "^[0-9]{9}$"))
   VALUES ?kind { wd:Q986065 wd:Q735428 wd:Q1500350 }
   ?item wdt:P31 ?kind ; rdfs:label ?name ; wdt:P131 ?parent ; p:P625 ?point .
   ?parent wdt:P13971 ?prefix .
