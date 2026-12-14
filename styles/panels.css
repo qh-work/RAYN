@@ -663,3 +663,35 @@ body:has(dialog[open]) {
         }
     }
 }
+
+.location-help {
+    background: #dcefff12;
+    padding: 14px 16px 10px;
+    border-radius: 18px;
+    margin-bottom: 12px;
+    color: #e6f3ff;
+}
+.location-help p {
+    font-size: 15px;
+    line-height: 1.55;
+    margin: 0 0 6px;
+}
+.location-help button {
+    padding: 0 12px;
+    min-height: 44px;
+    border-radius: 12px;
+    background: #cfebff16;
+    color: #eaf7ff;
+    margin: 0 4px 4px 0;
+    font-size: 15px;
+}
+.location-help input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px;
+    font-size: 16px;
+    border-radius: 10px;
+    border: none;
+    color: #112940;
+    background: white;
+}
