@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+        <meta name="theme-color" content="#0d213a" />
+        <meta
+            name="description"
+            content="RAYN 天气。查看所在地的逐小时天气、未来十天预报、空气质量、降水雷达和日照月相。"
+        />
+        <title>RAYN 天气</title>
+        <link rel="manifest" href="./manifest.webmanifest" />
+        <link rel="apple-touch-icon" sizes="180x180" href="./assets/icon-180.png" />
+        <meta name="apple-mobile-web-app-title" content="RAYN 天气" />
+        <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
+        <link rel="stylesheet" href="./styles/main.css" />
+        <link rel="stylesheet" href="./styles/forecast.css" />
+        <link rel="stylesheet" href="./styles/day.css" />
+        <link rel="stylesheet" href="./styles/sky.css" />
+        <link rel="stylesheet" href="./styles/air.css" />
+        <link rel="stylesheet" href="./styles/radar.css" />
+        <link rel="stylesheet" href="./styles/panels.css" />
+        <link rel="stylesheet" href="./styles/compact.css" />
+        <link rel="stylesheet" href="./styles/home.css" />
+        <link rel="stylesheet" href="./styles/instruments.css" />
+        <link rel="stylesheet" href="./styles/atlas.css" />
+    </head>
+    <body>
+        <div id="sky" aria-hidden="true"></div>
+        <canvas id="atmosphere" aria-hidden="true"></canvas>
+        <div id="frame">
+            <header>
+                <button class="logo" data-go="city" aria-label="切换城市">
+                    <svg
+                        viewBox="0 0 46 34"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="5.5"
+                        stroke-linecap="round"
+                        aria-hidden="true"
+                    >
+                        <path d="M4 28L16 6 M17 28L29 6 M30 28L42 6" /></svg
+                    ><span>RAYN</span>
+                </button>
+                <span class="place-date"></span>
+                <span class="freshness" hidden></span>
+                <button data-go="city" data-key="compact" id="collapsed" hidden></button>
+                <div id="city-pages" role="group" aria-label="城市"></div>
+                <div class="row clock"><time aria-label="当地时间"></time></div>
+                <div class="row tools">
+                    <nav aria-label="天气栏目"></nav>
+                    <button class="gear" data-go="settings" aria-label="设置"></button>
+                </div>
+            </header>
+            <main tabindex="-1" aria-label="天气">
+                <noscript>请在浏览器中启用 JavaScript 来查看天气。</noscript>
+            </main>
+            <footer></footer>
+        </div>
+        <dialog id="panel" aria-labelledby="panel-title"></dialog>
+        <div id="announcement" class="sr-only" role="status"></div>
+        <script type="module" src="./src/app.js"></script>
+    </body>
+</html>

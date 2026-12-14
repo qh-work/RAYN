@@ -1,0 +1,297 @@
+/* Switch modes based on available space, including portrait tablets and zoom. */
+.compact {
+    overflow: auto;
+    overflow-x: clip;
+}
+.compact #frame {
+    --gap: clamp(17px, 2.85svh, 27px);
+    position: relative;
+    top: auto;
+    left: auto;
+    transform: none;
+    width: 100%;
+    height: auto;
+    max-width: 800px;
+    overflow: visible;
+    margin: 0 auto;
+    min-height: 100svh;
+    gap: var(--gap);
+    padding: calc(env(safe-area-inset-top) + 20px) max(var(--gutter), env(safe-area-inset-right))
+        calc(env(safe-area-inset-bottom) + 91px) max(var(--gutter), env(safe-area-inset-left));
+}
+.compact main {
+    min-height: 280px;
+}
+.compact button:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 3px;
+    border-radius: 9px;
+}
+.compact header {
+    height: 38px;
+}
+.compact .logo {
+    gap: 8px;
+    font-size: 18px;
+    letter-spacing: 3px;
+    min-width: 0;
+}
+.compact .logo svg {
+    width: 27px;
+    height: 24px;
+    flex-shrink: 0;
+}
+.compact .logo .place-name {
+    max-width: 32vw;
+    font-size: 18px;
+    letter-spacing: 0;
+}
+.compact .logo .chevron {
+    width: 14px;
+    height: 14px;
+}
+.compact .clock {
+    margin-right: 10px;
+    gap: 10px;
+    font-size: clamp(16px, 4.6vw, 23px);
+    letter-spacing: 0;
+    white-space: nowrap;
+}
+.compact .gear {
+    font-size: 23px;
+    width: 44px;
+    height: 44px;
+    margin-right: -8px;
+}
+/* The same mobile toolbar remains reachable on every scene. */
+.compact nav {
+    position: fixed;
+    align-items: stretch;
+    top: auto;
+    z-index: 10;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0;
+    width: calc(100% - 2 * clamp(10px, 4.15vw, 28px));
+    max-width: 650px;
+    bottom: calc(11px + env(safe-area-inset-bottom, 0px));
+    padding: 4px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    border: 1px solid #d9f3ff45;
+    border-radius: 44px;
+    background: #0a1d34d1;
+    -webkit-backdrop-filter: blur(28px) saturate(170%);
+    backdrop-filter: blur(28px) saturate(170%);
+    box-shadow:
+        inset 0 1px 0 #ffffff1c,
+        0 5px 17px #05172a45;
+}
+.compact nav button {
+    flex-direction: column;
+    min-width: 0;
+    font-size: clamp(11px, 2.85vw, 14px);
+    letter-spacing: 0.015em;
+    font-weight: 485;
+    line-height: 1.16;
+    gap: 4px;
+    color: #deecf8;
+    min-height: 51px;
+    padding: 5px 0;
+    border-radius: 32px;
+}
+.compact nav button .icon {
+    display: block;
+    font-size: clamp(21px, 5.6vw, 28px);
+}
+.compact nav button.selected {
+    color: white;
+    background: #d5eeff25;
+    font-weight: 625;
+}
+.compact header::after {
+    content: '';
+    position: fixed;
+    pointer-events: none;
+    inset: auto 0 0;
+    height: calc(103px + env(safe-area-inset-bottom));
+    background: linear-gradient(#0b243d00, #0b243d80 54%, #09213adb 87%);
+    z-index: 4;
+}
+.compact .dial {
+    width: 100%;
+    max-width: 590px;
+    align-self: center;
+    top: 0;
+    padding: 0;
+}
+.compact .dialbar {
+    font-size: clamp(12px, 3.3vw, 18px);
+    margin-top: 9px;
+}
+.compact .dialbar .row {
+    gap: 5px;
+}
+.compact .dialbar b,
+.compact .dialbar .row:nth-child(2) {
+    font-size: inherit;
+}
+.compact .dialbar .icon {
+    font-size: 1.18em;
+}
+.compact .dialbar .chevron {
+    display: none;
+}
+.compact .phase-hero,
+.compact .no-crossing {
+    gap: clamp(25px, 9vw, 54px);
+    height: auto;
+    font-size: 20px;
+}
+.compact .phase-hero .moon-disk {
+    width: clamp(106px, 30vw, 179px);
+}
+.compact .phase-text {
+    font-size: clamp(23px, 6.4vw, 34px);
+    gap: 6px;
+}
+.compact .phase-text small {
+    font-size: clamp(14px, 3.8vw, 20px);
+    gap: 4px;
+}
+.compact .lunar-bar {
+    border: 0;
+    padding: 0;
+    margin-top: 11px;
+}
+.compact footer {
+    height: auto;
+    font-size: 12px;
+    gap: 5px;
+    flex-direction: column;
+    align-items: stretch;
+    letter-spacing: 0;
+}
+.compact footer .row {
+    gap: 8px;
+}
+.compact footer > .row:first-child {
+    flex-wrap: wrap;
+    gap: 4px 7px;
+}
+.compact footer .status {
+    gap: 6px;
+    flex-wrap: nowrap;
+}
+.compact footer .row i {
+    width: 3px;
+    height: 3px;
+}
+.compact footer .status i {
+    width: 6px;
+    height: 6px;
+}
+.compact footer .meta {
+    gap: 12px;
+    justify-content: space-between;
+    max-width: 100%;
+}
+.compact footer .unit {
+    font-size: 15px;
+    line-height: 24px;
+    padding: 0 0 0 12px;
+    min-width: 36px;
+}
+.compact footer .source {
+    white-space: normal;
+    text-align: left;
+}
+.compact footer .refresh {
+    height: 24px;
+    width: 30px;
+    font-size: 16px;
+    margin-left: auto;
+}
+.compact .subhead,
+.compact .subhead.air-top {
+    height: auto;
+    padding: 0;
+    gap: 13px;
+    margin: 0 0 25px;
+}
+.compact .subhead h1 {
+    font-size: 23px;
+}
+.compact .subhead .back {
+    font-size: 17px;
+    width: 38px;
+    height: 38px;
+}
+.compact .action {
+    gap: 8px;
+    font-size: 16px;
+    padding: 10px 16px;
+}
+.compact .empty {
+    font-size: 20px;
+    gap: 20px;
+    min-height: 44svh;
+}
+.compact .empty h1 {
+    font-size: 30px;
+}
+.compact .empty p {
+    font-size: 16px;
+}
+@media (max-width: 405px) {
+    .compact .dialbar .icon {
+        display: none;
+    }
+    .compact .dialbar .row {
+        gap: 3px;
+    }
+}
+@media (pointer: coarse) {
+    .compact input {
+        font-size: 17px;
+    }
+}
+
+@media (max-width: 960px), (max-aspect-ratio: 6/5) {
+    html {
+        scroll-padding-block: 15px calc(env(safe-area-inset-bottom) + 90px);
+    }
+    .compact .air-graph {
+        scroll-margin-bottom: 0;
+    }
+    .compact .empty .row {
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+}
+@media (max-width: 365px) {
+    .compact footer {
+        font-size: 11px;
+    }
+    .compact .day-row time {
+        display: none;
+    }
+}
+#frame :is(.lunar-fortnight, .legend, .conditions, .sun-trend) {
+    --muted: #edf5ffed;
+}
+#frame .dialbar .row:nth-child(2) {
+    color: #edf5fff2;
+}
+.radar-scene {
+    --radar-muted: #e6effbdd;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .compact nav {
+        background: #132e4a;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+}

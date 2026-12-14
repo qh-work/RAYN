@@ -1,0 +1,16 @@
+{
+    "name": "RAYN 天气",
+    "short_name": "RAYN",
+    "lang": "zh-CN",
+    "description": "查看逐小时天气、十天预报、空气质量和降水雷达。",
+    "id": "./",
+    "scope": "./",
+    "start_url": "./",
+    "display": "standalone",
+    "theme_color": "#0d213a",
+    "background_color": "#0d213a",
+    "icons": [
+        { "src": "./assets/icon-192.png", "type": "image/png", "sizes": "192x192" },
+        { "src": "./assets/icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any maskable" }
+    ]
+}

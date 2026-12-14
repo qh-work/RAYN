@@ -1,0 +1,134 @@
+/* Opaque ink and label halos keep radar and streets legible over any weather. */
+.map-link {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+}
+.atlas-missing {
+    margin: auto;
+}
+.atlas-frame {
+    --land: #293d4c;
+    --water: #112d44;
+    --coast: #527284;
+    --urban: #3b4b56;
+    --river: #4d788e;
+    --road: #445966;
+    --artery: #566977;
+    --ink: #eff5f8;
+    --halo: #1b3141;
+    --marker: #f0f5fa;
+    --number: #1a354d;
+    flex: 1;
+    display: block;
+    min-height: 0;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: max(9px, calc(var(--radius, 22px) - var(--pad)));
+    margin: 0 var(--pad) var(--pad);
+    background: var(--water);
+}
+.atlas-light {
+    --land: #f9faf7;
+    --water: #daebfa;
+    --coast: #b7cdd8;
+    --urban: #ededea;
+    --river: #b5d5e9;
+    --road: #ebeae4;
+    --artery: #d9dad2;
+    --ink: #293a46;
+    --halo: #fbfcfc;
+    --marker: #475e72;
+    --number: white;
+}
+.atlas-map {
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    inset: 0;
+    fill-rule: evenodd;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    text-anchor: middle;
+}
+.atlas-land {
+    fill: var(--land);
+}
+.atlas-urban {
+    fill: var(--urban);
+}
+.atlas-lake {
+    fill: var(--water);
+}
+.atlas-coast {
+    stroke: var(--coast);
+    stroke-width: 1.3;
+}
+.atlas-road {
+    stroke: var(--road);
+    stroke-width: 1.05;
+}
+.atlas-highway {
+    stroke: var(--artery);
+    stroke-width: 1.55;
+}
+.atlas-river {
+    stroke: var(--river);
+    stroke-width: 1.3;
+}
+.atlas-stream {
+    stroke: var(--river);
+    stroke-width: 1.95;
+}
+.atlas-echo {
+    opacity: 0.91;
+}
+.atlas-map text {
+    dominant-baseline: central;
+    letter-spacing: 0;
+}
+.atlas-city,
+.atlas-name {
+    paint-order: stroke fill;
+    fill: var(--ink);
+    stroke: var(--halo);
+    stroke-width: 3.6;
+    font-size: 17.5px;
+    font-weight: 530;
+}
+.atlas-city circle {
+    stroke-width: 2.9;
+}
+.atlas-large {
+    font-size: 19px;
+    font-weight: 620;
+}
+.atlas-name {
+    font-weight: 660;
+    font-size: 21px;
+    stroke-width: 4.5;
+}
+.atlas-center circle {
+    fill: var(--marker);
+    stroke: var(--halo);
+    stroke-width: 2.6;
+    filter: drop-shadow(0 2px 3px #0b233b4d);
+}
+.atlas-value {
+    fill: var(--number);
+    font-weight: 660;
+    font-variant-numeric: tabular-nums;
+}
+.atlas-source {
+    position: absolute;
+    right: 7px;
+    bottom: 5px;
+    color: var(--ink);
+    font-size: 10px;
+    text-shadow:
+        0 0 3px var(--halo),
+        0 0 3px var(--halo);
+    font-weight: 550;
+}

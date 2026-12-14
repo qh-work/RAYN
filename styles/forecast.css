@@ -1,0 +1,613 @@
+.hourly,
+.daily,
+.conditions {
+    flex: 1;
+    min-height: 0;
+}
+.hourly {
+    display: flex;
+    flex-direction: column;
+}
+.hourly {
+    padding: 27px 0 32px;
+}
+.hour-readout,
+.hour-conditions,
+.hour-stats,
+.legend,
+.legend span,
+.day-row,
+.day-description,
+.condition-temp {
+    display: flex;
+    align-items: center;
+}
+.hour-readout {
+    gap: 38px;
+    min-height: 192px;
+    padding: 0 5px 14px;
+}
+.hour-stamp {
+    width: 249px;
+    display: grid;
+    gap: 8px;
+}
+.hour-stamp span,
+.hour-conditions small {
+    font-size: 25px;
+    color: var(--muted);
+}
+.hour-stamp strong {
+    font-size: 51px;
+    font-weight: 510;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.hour-conditions {
+    gap: 23px;
+    flex: 1;
+    min-width: 0;
+}
+.hour-conditions .icon {
+    font-size: 76px;
+}
+.hour-conditions > span {
+    font-size: 125px;
+    letter-spacing: -0.064em;
+    font-weight: 315;
+}
+.hour-conditions div {
+    display: grid;
+    gap: 10px;
+}
+.hour-conditions strong {
+    font-size: 35px;
+    font-weight: 520;
+    line-height: 1.2;
+}
+.hour-stats {
+    width: 39%;
+    justify-content: space-between;
+    gap: 16px;
+}
+.stat small .icon {
+    margin-right: 12px;
+    color: var(--ice);
+}
+.stat small .icon:last-child {
+    vertical-align: -0.16em;
+}
+.hour-stats .stat:last-child .icon {
+    color: var(--mint);
+}
+.legend {
+    gap: 45px;
+    border-top: 1px solid var(--line);
+    font-size: 24px;
+    color: var(--muted);
+    padding: 32px 3px;
+}
+.legend span {
+    gap: 12px;
+}
+.legend span:before {
+    content: '';
+    display: inline-block;
+    width: 39px;
+    height: 0;
+    border-top: 3px solid white;
+}
+.legend span:nth-child(2):before {
+    border-top: 3px dashed var(--gold);
+}
+.legend span:nth-child(3) {
+    margin-left: auto;
+}
+.legend span:nth-child(n + 3):before {
+    width: 11px;
+    height: 22px;
+    background: var(--ice);
+    border: 0;
+    border-radius: 3px;
+}
+.legend span:nth-child(4):before {
+    background: var(--mint);
+}
+.plot-scroll {
+    flex: 1;
+    min-height: 0;
+}
+.hour-plot {
+    height: 100%;
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--columns), 1fr);
+}
+.temp-lines {
+    width: 100%;
+    height: 51%;
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+    overflow: visible;
+}
+.plot-hour {
+    min-width: 0;
+    display: grid;
+    grid-template-rows: 51% 15% 21% 13%;
+    align-items: stretch;
+    justify-content: stretch;
+    position: relative;
+    text-align: center;
+    border-radius: 16px;
+    padding: 0;
+}
+.plot-hour[aria-pressed='true'],
+.plot-hour:hover {
+    background: #eaf7ff1a;
+}
+.plot-hour:focus-visible {
+    outline-offset: 1px;
+    z-index: 1;
+}
+.plot-hour.midnight:before {
+    content: '';
+    display: block;
+    width: 1px;
+    border-left: 1px dashed #ffffff42;
+    position: absolute;
+    inset: 0 auto 0 0;
+}
+.trace,
+.plot-symbol,
+.bars,
+.plot-time {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+}
+.temp-dot {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    background: #fff;
+    border-radius: 50%;
+    width: 10px;
+    height: 10px;
+    transform: translateY(-50%);
+}
+.temp-dot b {
+    position: absolute;
+    bottom: 22px;
+    font-size: 28px;
+    letter-spacing: -0.02em;
+    font-weight: 520;
+}
+.plot-hour[aria-pressed='true'] .temp-dot {
+    box-shadow:
+        0 0 0 4px #1c3951,
+        0 0 0 7px #fff;
+}
+.plot-symbol .icon {
+    font-size: 40px;
+}
+.bars {
+    align-items: flex-end;
+    gap: 5px;
+    border-bottom: 1px solid var(--line);
+}
+.bars i {
+    width: 12px;
+    background: var(--ice);
+    border-radius: 5px 5px 0 0;
+    max-height: 100%;
+}
+.bars i + i {
+    background: var(--mint);
+}
+.plot-time {
+    font:
+        470 22px Inter,
+        sans-serif;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    letter-spacing: -0.02em;
+}
+.plot-hour[aria-pressed='true'] .plot-time {
+    color: white;
+    font-weight: 650;
+}
+.daily,
+.conditions {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 1.72fr 1fr;
+    gap: 104px;
+}
+.daily {
+    padding: 41px 8px;
+}
+.day-list {
+    display: grid;
+    grid-auto-rows: minmax(0, 1fr);
+    gap: 3px;
+    height: 100%;
+}
+.day-row {
+    gap: 24px;
+    padding: 0 25px;
+    height: 100%;
+    border-radius: 19px;
+    justify-content: space-between;
+    text-align: left;
+    font-size: 30px;
+    font-weight: 490;
+    font-variant-numeric: tabular-nums;
+}
+.day-row[aria-pressed='true'] {
+    background: #eff7ff21;
+}
+.day-row:focus-visible {
+    outline-offset: 0;
+}
+.day-row strong {
+    font-weight: 550;
+    width: 92px;
+}
+.day-row time {
+    color: var(--muted);
+    font-size: 24px;
+    width: 84px;
+}
+.day-row .wx {
+    font-size: 42px;
+}
+.day-row .chevron {
+    font-size: 21px;
+    opacity: 0.55;
+}
+.day-row .day-rain {
+    font-size: 23px;
+    color: var(--ice);
+    width: 80px;
+}
+.day-low,
+.day-row span:nth-last-child(2) {
+    width: 78px;
+}
+.day-low {
+    color: var(--muted);
+    text-align: right;
+}
+.temperature-range {
+    position: relative;
+    flex: 1;
+    height: 9px;
+    border-radius: 12px;
+    background: #d5eaff1c;
+}
+.temperature-range i {
+    position: absolute;
+    background: linear-gradient(90deg, #9cdafa, #d7e5cf 52%, #ffcc91);
+    height: 100%;
+    min-width: 9px;
+    max-width: 100%;
+    border-radius: inherit;
+}
+.day-overview > p {
+    font-size: 34px;
+    font-weight: 500;
+}
+.day-description {
+    font-size: 45px;
+    gap: 22px;
+    font-weight: 515;
+    margin: 28px 0 11px;
+}
+.day-description .wx {
+    font-size: 75px;
+}
+.day-temperatures {
+    font-size: 121px;
+    font-weight: 300;
+    letter-spacing: -0.07em;
+    white-space: nowrap;
+}
+.day-temperatures span {
+    font-size: 71px;
+    letter-spacing: -0.05em;
+    color: #eff6ffad;
+    margin-left: 10px;
+}
+.day-overview .two-stats {
+    margin-top: 32px;
+}
+.day-overview .stat:nth-child(n + 3) .icon {
+    color: var(--gold);
+}
+.conditions {
+    grid-template-columns: 1fr 1.65fr;
+}
+.now-summary {
+    display: flex;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 16px;
+}
+.condition-temp {
+    font-size: 145px;
+    font-weight: 290;
+    letter-spacing: -0.06em;
+    gap: 30px;
+}
+.condition-temp .wx {
+    font-size: 84px;
+}
+.now-summary > p {
+    font-size: 34px;
+    font-weight: 480;
+}
+.tips {
+    width: 100%;
+    border-top: 1px solid var(--line);
+    margin: 24px 0;
+    padding-top: 40px;
+}
+.tips h2 {
+    color: var(--gold);
+    font-size: 35px;
+    font-weight: 510;
+}
+.tips p {
+    font-size: 28px;
+    line-height: 1.6;
+    color: var(--muted);
+    margin-top: 18px;
+}
+.details-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 56px 28px;
+    border-left: 1px solid var(--line);
+    padding-left: 92px;
+}
+.details-grid .stat strong {
+    font-size: 37px;
+}
+.alerts {
+    max-width: 1350px;
+    overflow-y: auto;
+    margin: 50px 0;
+    font-size: 26px;
+    line-height: 1.55;
+    color: var(--muted);
+}
+.alerts article {
+    margin-bottom: 2em;
+}
+.alerts h2 {
+    font-size: 36px;
+    color: var(--gold);
+    line-height: 1.22;
+    font-weight: 540;
+}
+.alerts p {
+    white-space: pre-line;
+    margin-top: 1em;
+}
+@media (max-width: 960px), (max-aspect-ratio: 6/5) {
+    .compact .hourly {
+        padding: 0;
+    }
+    .compact .hour-readout {
+        gap: 18px 10px;
+        padding: 0 0 22px;
+        display: grid;
+        grid-template-columns: 33% 1fr;
+        min-height: 0;
+    }
+    .compact .hour-stamp {
+        width: auto;
+        gap: 6px;
+    }
+    .compact .hour-stamp span,
+    .compact .hour-conditions small {
+        font-size: clamp(11px, 3.4vw, 18px);
+    }
+    .compact .hour-stamp strong {
+        font-size: clamp(18px, 5.6vw, 36px);
+    }
+    .compact .hour-conditions {
+        gap: 2.4vw;
+        justify-content: flex-end;
+    }
+    .compact .hour-conditions .icon {
+        font-size: clamp(32px, 8.5vw, 68px);
+    }
+    .compact .hour-conditions > span {
+        font-size: clamp(43px, 12vw, 78px);
+    }
+    .compact .hour-conditions div {
+        gap: 4px;
+    }
+    .compact .hour-conditions strong {
+        font-size: clamp(15px, 4.4vw, 28px);
+    }
+    .compact .hour-stats {
+        grid-column: 1/-1;
+        width: 100%;
+        gap: 8px;
+        min-width: 0;
+    }
+    .compact .stat small .icon {
+        margin-right: 5px;
+    }
+    .compact .legend {
+        font-size: clamp(13px, 3vw, 18px);
+        gap: 12px;
+        padding: 19px 0;
+    }
+    .compact .legend span {
+        gap: 4px;
+    }
+    .compact .legend span:before {
+        width: 17px;
+        border-width: 2px;
+    }
+    .compact .legend span:nth-child(n + 3):before {
+        width: 6px;
+        height: 12px;
+    }
+    .compact .plot-scroll,
+    .compact .wave-scroll {
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scroll-snap-type: x proximity;
+        margin-inline: calc(-1 * var(--gutter));
+        padding-inline: var(--gutter);
+    }
+    .compact .hour-plot {
+        height: clamp(290px, 44svh, 430px);
+        width: calc(var(--columns) * 54px);
+        margin-top: 12px;
+    }
+    .compact .plot-hour {
+        scroll-snap-align: center;
+        border-radius: 10px;
+    }
+    .compact .temp-dot b {
+        font-size: 18px;
+        bottom: 14px;
+    }
+    .compact .temp-dot {
+        width: 8px;
+        height: 8px;
+    }
+    .compact .plot-hour[aria-pressed='true'] .temp-dot {
+        box-shadow:
+            0 0 0 3px #1c3951,
+            0 0 0 5px white;
+    }
+    .compact .temp-lines path {
+        stroke-width: 2;
+    }
+    .compact .plot-time {
+        font-size: 14px;
+    }
+    .compact .plot-symbol .icon {
+        font-size: 27px;
+    }
+    .compact .bars i {
+        width: 8px;
+        border-radius: 3px;
+    }
+    .compact .daily {
+        display: block;
+        padding: 0;
+    }
+    .compact .day-list {
+        height: auto;
+        grid-auto-rows: minmax(47px, 6.2svh);
+        gap: 2px;
+    }
+    .compact .day-row {
+        font-size: clamp(15px, 4.2vw, 21px);
+        padding: 0 5px;
+        gap: clamp(5px, 1.7vw, 18px);
+        border-radius: 12px;
+    }
+    .compact .day-row strong {
+        width: 2.4em;
+    }
+    .compact .day-row time {
+        font-size: 0.8em;
+        width: 3em;
+    }
+    .compact .day-row .wx {
+        font-size: 1.5em;
+    }
+    .compact .day-row .day-rain {
+        font-size: 0.78em;
+        width: 3.1em;
+    }
+    .compact .day-low,
+    .compact .day-row span:nth-last-child(2) {
+        width: 2.35em;
+    }
+    .compact .temperature-range {
+        height: 5px;
+    }
+    .compact .temperature-range i {
+        min-width: 4px;
+    }
+    .compact .day-row .chevron {
+        font-size: 0.68em;
+    }
+    .compact .daily .day-overview {
+        display: none;
+    }
+    .compact .day-overview > p {
+        font-size: 20px;
+    }
+    .compact .day-description {
+        font-size: 23px;
+        gap: 12px;
+        margin: 16px 0 6px;
+    }
+    .compact .day-description .wx {
+        font-size: 40px;
+    }
+    .compact .day-temperatures {
+        font-size: 65px;
+    }
+    .compact .day-temperatures span {
+        font-size: 41px;
+    }
+    .compact .day-overview .two-stats {
+        margin-top: 20px;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px 10px;
+    }
+    .compact .conditions {
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+        align-items: stretch;
+    }
+    .compact .now-summary {
+        gap: 8px;
+    }
+    .compact .condition-temp {
+        font-size: 78px;
+        gap: 17px;
+    }
+    .compact .condition-temp .wx {
+        font-size: 50px;
+    }
+    .compact .now-summary > p {
+        font-size: 21px;
+    }
+    .compact .tips {
+        padding-top: 18px;
+        margin: 14px 0;
+    }
+    .compact .tips h2 {
+        font-size: 21px;
+    }
+    .compact .tips p,
+    .compact .alerts,
+    .compact .alerts h2 {
+        font-size: 16px;
+        margin-top: 8px;
+    }
+    .compact .details-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 20px 10px;
+        padding: 20px 0 0;
+        border: 0;
+        border-top: 1px solid var(--line);
+    }
+}

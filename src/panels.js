@@ -1,0 +1,537 @@
+import { escape, makeFormat } from './format.js';
+import { close, chevron, cond, icon, pin, star } from './icons.js';
+import { presets, samePlace } from './preferences.js';
+import { searchRemoteCities } from './weather.js';
+import { areaMenu, childArea, chinaLink, chinaSearch } from './china-places.js';
+import { fresh } from './snapshot.js';
+
+const credit = (url, name) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${name}</a>`;
+const group = (title, key, value, options) =>
+    `<div class="preference"><span>${title}</span><div class="switches" role="group" aria-label="${title}">
+        ${options.map(([v, label]) => `<button data-choice="${key}" data-value="${v}" aria-pressed="${v === value}">${label}</button>`).join('')}
+    </div></div>`;
+
+function settings({ prefs, sample }) {
+    return `<div class="preference-list">
+        ${group('温度', 'fahrenheit', prefs.fahrenheit, [
+            [false, '摄氏 °C'],
+            [true, '华氏 °F']
+        ])}
+        ${group('计量单位', 'imperial', prefs.imperial, [
+            [false, '公制'],
+            [true, '英制']
+        ])}
+        ${group('当地时间', 'twelve', prefs.twelve, [
+            [false, '24 小时'],
+            [true, '12 小时']
+        ])}
+        ${group('天气动态', 'motion', prefs.motion, [
+            [false, '静止'],
+            [true, '开启']
+        ])}
+        ${group('雨雪强度', 'intensity', prefs.intensity, [
+            ['low', '轻'],
+            ['medium', '适中'],
+            ['high', '强']
+        ])}
+        ${group('雷暴微光', 'lightning', prefs.lightning, [
+            [false, '关闭'],
+            [true, '开启']
+        ])}
+    </div>
+    <p class="explain">雨雪根据实况显示。系统开启“减弱动态效果”时，背景保持静止，雷达由你手动播放。</p>
+    ${!sample ? `<button class="panel-link" data-panel="city">管理城市 ${chevron}</button>` : ''}
+    <button class="panel-link" data-panel="about">数据来源与隐私 ${chevron}</button>
+    <p class="explain">${sample ? '离线样张使用固定时刻的预报，各项设置只在当前页面生效。' : '电脑上可用方向键和回车浏览，按 Esc 返回上一级。'}</p>`;
+}
+
+function about(sample) {
+    const android = typeof location === 'object' && location.hostname === 'appassets.androidplatform.net';
+    const om = credit('https://open-meteo.com/', 'Open-Meteo');
+    const license = credit('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0');
+    return `<article class="about">
+        <h3>天气和空气质量</h3>
+        <p>天气、日出日落、月出月落及海况来自 ${om}。空气质量由 Open-Meteo 提供，使用 CAMS ENSEMBLE 等数据，按欧洲 AQI 显示。预报与浓度来自模型，可能与当地监测站不同。数据按所选时区和单位处理，许可为 ${license}。</p>
+        <p>${credit('https://open-meteo.com/en/docs/marine-weather-api', 'Open-Meteo 海况模型')}由 E.U. Copernicus Marine Service / Météo-France、ECMWF、NOAA/NCEP 和 DWD 提供。</p>
+        <p>内置省、市、区县和部分街镇的地名与参考坐标来自 ${credit('https://www.wikidata.org/wiki/Wikidata:Licensing', 'Wikidata（CC0）')}。各地使用代表点查询预报，附近地区可能共用气象网格。在线检索由 Open-Meteo 和 ${credit('https://www.geonames.org/', 'GeoNames')} 提供。${sample ? '样张不会请求设备位置或查询官方预警。' : '在城市列表中选定的美国城市接入 ' + credit('https://www.weather.gov/', 'NWS') + ' 生效预警，官方原文保留英文。请以当地官方发布为准。'}</p>
+        <h3>地图和雷达</h3>
+        <p>首页底图使用 ${credit('https://www.naturalearthdata.com/', 'Natural Earth')} 公有领域数据，在设备上绘制。圆点只显示当前城市的气温。附近地名用于辨认位置。${sample ? '纽约样张包含历史雷达回波。' : '只有进入雷达页时才会请求地图和雷达服务。返回首页后可暂时显示同一地点两小时内的一帧回波。'}</p>
+        <p>美国本土雷达来自 ${credit('https://opengeo.ncep.noaa.gov/', 'NOAA / NWS')}。${sample ? '纽约海岸线取自 ' + credit('https://www.naturalearthdata.com/', 'Natural Earth') + ' 公有领域地图，城市为定位参考。' : '其他地区使用 ' + credit('https://www.rainviewer.com/', 'RainViewer') + '。在线底图 © ' + credit('https://www.openstreetmap.org/copyright', 'OpenStreetMap 贡献者') + '。'}雷达反映过去的回波，没有覆盖不等于无雨。</p>
+        <h3>太阳、月亮与字体</h3>
+        <p>月面资料来自 NASA Goddard Space Flight Center · ${credit('https://images.nasa.gov/details/GSFC_20171208_Archive_e000868', 'LRO / LOLA / LROC')}。太阳位置和月相在设备上估算，明暗随时刻变化，月面纹理固定。NASA 未参与产品制作或背书。</p>
+        <p>Inter 由 The Inter Project Authors 设计，遵循 ${credit('https://openfontlicense.org/', 'SIL Open Font License 1.1')}。</p>
+        <h3>数据如何使用</h3>
+        ${android ? '<p>安卓应用在本机加载页面和地名库。手动选城无需定位权限。使用当前位置时仅申请大致位置，可在系统设置中撤销。收藏和设置保存在应用中，清除应用数据会将它们移除。</p>' : ''}
+        <p>${sample ? '离线样张展示采集时的天气，不会自动联网、读取或保存你的个人设置。' : '按省市选择和匹配到内置地名的搜索都在本机完成。未匹配的地名会发送给在线检索服务。仅在点击“使用当前位置”后请求定位，设备坐标取至小数点后两位。查看天气会将所选地点的坐标发给天气、空气和海况服务。Open-Meteo 可能为排查故障将含有坐标的请求日志保留最多 90 天。打开雷达页时会请求当地的地图和回波。'}</p>
+        ${sample ? '' : '<p>只有设置和主动收藏的城市保存在本机浏览器。设备坐标、搜索记录和未收藏的城市不会写入应用本地存储。RAYN 无账号、无广告或分析脚本。</p>'}
+        <p>RAYN Weather · ${credit('https://github.com/qh-work/RAYN', 'QHWORK')}</p>
+    </article>`;
+}
+
+const magnifier = icon('<circle cx="13.5" cy="13.5" r="9.5"/><path d="m21 21 7 7"/>', '', '0 0 32 32', 2.5);
+const check = icon('<path d="m5 16 7 7 15-15"/>', 'place-check', '0 0 32 32', 3);
+const info = icon('<circle cx="16" cy="16" r="12"/><path d="M16 14v8M16 10v.3"/>');
+const regions = icon('<path d="m3 7 8-3 10 3 8-3v21l-8 3-10-3-8 3zM11 4v21M21 7v21"/>');
+const browseLink = `<button class="area-link" data-area="all">${regions}按省市选区县 ${chevron}</button>`;
+
+// Read the current session only. A nearby search result or a previous city
+// with the same name must never inherit the weather at another grid point.
+export function cityReading(state, place) {
+    const sample = state.sample?.cities[place.id];
+    const now = state.sample ? sample?.fetchedAt : state.now();
+    function matches(d) {
+        const p = d?.location;
+        return (
+            p?.id === place.id &&
+            p.latitude === place.latitude &&
+            p.longitude === place.longitude &&
+            fresh(d, now) &&
+            Number.isFinite(d.fetchedAt) &&
+            Number.isFinite(d.current?.temperature)
+        );
+    }
+    if (state.sample) return matches(sample) ? sample : null;
+    if (matches(state.d)) return state.d;
+    if (place.id !== 'device') {
+        for (const cached of state.recent.values()) if (matches(cached)) return cached;
+    }
+    return null;
+}
+
+function cityCard(d, prefs) {
+    const c = d.current;
+    const f = makeFormat(d.timezoneIdentifier || d.location.timezoneIdentifier, prefs);
+    const sky = c.isDay ? 'day' : 'night';
+    const weather = ['rain', 'drizzle', 'freezingRain', 'storm', 'hail', 'showers'].includes(d.theme)
+        ? 'rain'
+        : d.theme === 'snow'
+          ? 'snow'
+          : ['overcast', 'fog', 'haze', 'cloudy'].includes(d.theme)
+            ? 'clouds'
+            : 'clear';
+    const conditions = cond(c.weatherCode, c.isDay, c.visibility);
+    const time = f.time(d.fetchedAt);
+    return {
+        tone: sky + ' ' + weather,
+        body: `<span class="place-temp">${f.degree(c.temperature)}</span>
+            <span class="place-time">${time} 更新</span>
+            <span class="place-summary">${escape(conditions)}</span>
+            <span class="place-range">高 ${f.degree(c.high)}　低 ${f.degree(c.low)}</span>`
+    };
+}
+
+export function createPanels({ state, choose, change, save, afterClose, show, dismiss }) {
+    const dialog = document.getElementById('panel');
+    let pending,
+        debounce,
+        generation = 0,
+        list = [],
+        page = '',
+        browsing = '',
+        uniqueMatch = false,
+        composing = false,
+        previousCities;
+    const query = (selector) => dialog.querySelector(selector);
+    function cancel() {
+        generation++;
+        clearTimeout(debounce);
+        pending?.abort();
+        pending = null;
+    }
+    function placeRow(p, i, cards, grouped = false, expanded = false) {
+        const { place, saved, sample, prefs } = state;
+        const on = saved.some((s) => samePlace(s, p));
+        const current = p.id === place.id && samePlace(place, p);
+        const detail =
+            p.countryCode === 'CN' && p.administrativeArea
+                ? p.administrativeArea
+                : [p.administrativeArea, p.country].filter((v) => v && v !== p.name).join(' · ');
+        const area = !sample && !expanded && childArea(p);
+        const reading = cards && cityReading(state, p);
+        const card = reading && cityCard(reading, prefs);
+        const name = escape(p.name);
+        return `<div class="place-row${card ? ' place-weather ' + card.tone : ''}">
+                    <button data-select="${i}" aria-current="${current}" title="${name}${detail ? ' · ' + escape(detail) : ''}">
+                        <strong><bdi>${name}</bdi>${current ? check : ''}</strong>
+                        ${card ? card.body : detail ? `<small${grouped ? ' class="sr-only"' : ''}>${escape(detail)}</small>` : ''}
+                    </button>
+                    ${sample || p.id === 'device' ? '' : `<button class="save-star" aria-label="${on ? '取消收藏' : '收藏'}${name}" aria-pressed="${on}" data-save="${i}">${star(on)}</button>`}
+                    ${area && !card && browsing !== area.code ? `<button class="area-next" aria-label="查看${escape(area.label)}" title="查看${escape(area.label)}" data-area="${area.code}">${chevron}</button>` : ''}
+                </div>`;
+    }
+    function renderList(rows, title, cards = false, { grouped = false, expanded = false } = {}) {
+        return `<section${grouped ? ' class="area-group"' : ''}>${title ? `<h3>${title}</h3>` : ''}${rows
+            .map((p) => placeRow(p, list.push(p) - 1, cards, grouped, expanded))
+            .join('')}</section>`;
+    }
+    // A newly loaded forecast should appear in an already open drawer.
+    // Preserve the actual controls, native text selection and scroll offset.
+    function updateCurrent() {
+        if (state.sample || page !== 'city' || browsing || !dialog.open || query('#city-search').value.trim())
+            return;
+        const button = query('button[data-select][aria-current=true]');
+        const i = Number(button?.dataset.select);
+        if (!button || !list[i]) return;
+        const template = document.createElement('template');
+        template.innerHTML = placeRow(list[i], i, true);
+        const row = template.content.firstElementChild;
+        button.parentElement.className = row.className;
+        const label = row.firstElementChild.innerHTML;
+        if (button.innerHTML !== label) button.innerHTML = label;
+    }
+    function initialList() {
+        list = [];
+        const { saved, sample, place } = state;
+        if (sample) {
+            const others = Object.values(sample.cities)
+                .map((s) => s.location)
+                .filter((p) => p.id !== place.id);
+            return renderList([place, ...others], '', true);
+        }
+        const favorites = saved.filter((p) => place.id === 'device' || !samePlace(p, place));
+        const choices = [...presets];
+        choices.splice(1, 0, chinaLink('cn-320700'));
+        const options = choices.filter((p) => ![place, ...saved].some((s) => samePlace(s, p)));
+        return (
+            renderList([place], '', true) +
+            browseLink +
+            (favorites.length ? renderList(favorites, '收藏', true) : '') +
+            (options.length ? renderList(options, '常用城市') : '')
+        );
+    }
+    function menuRows(code) {
+        const menu = areaMenu(code);
+        list = [];
+        const back = `<button class="area-back" data-area="${menu.back}">${chevron}${escape(menu.backName)}</button>`;
+        const head = `<div class="area-title">${back}<h3>${escape(menu.name)}</h3></div>`;
+        if (menu.place) {
+            return (
+                head +
+                renderList([menu.place], '', false, { expanded: true }) +
+                (menu.entries.length
+                    ? renderList(
+                          menu.entries.map((e) => e.place),
+                          menu.entries[0].code.length === 9 ? '街道和乡镇' : '区县',
+                          false,
+                          { grouped: true }
+                      )
+                    : '')
+            );
+        }
+        const links = menu.entries
+            .map((entry) => `<button data-area="${entry.code}">${escape(entry.name)}${chevron}</button>`)
+            .join('');
+        return head + `<div class="area-grid">${links}</div>`;
+    }
+    function browse(code) {
+        cancel();
+        browsing = code;
+        uniqueMatch = false;
+        status('');
+        query('#city-search').value = '';
+        const results = query('#city-results');
+        results.innerHTML = code ? menuRows(code) : initialList();
+        results.scrollTop = 0;
+        query(code ? '.area-back' : '.area-link')?.focus({ preventScroll: true });
+    }
+    function localRows(local) {
+        list = [];
+        uniqueMatch = local.exact;
+        const primary = local.matches.length
+            ? renderList(local.matches, local.fallback || '搜索结果', false, { expanded: local.exact })
+            : '';
+        const title = escape(local.parent) + ' · ' + local.childTitle;
+        return (
+            primary + (local.children.length ? renderList(local.children, title, false, { grouped: true }) : '')
+        );
+    }
+    function status(text) {
+        const live = query('[role="status"]');
+        if (live) live.textContent = text;
+    }
+    function filter() {
+        cancel();
+        browsing = '';
+        uniqueMatch = false;
+        const generationAtStart = generation;
+        const results = query('#city-results'),
+            term = query('#city-search').value.trim();
+        results.scrollTop = 0;
+        status('');
+        if (!term) {
+            results.innerHTML = initialList();
+            return;
+        }
+        results.replaceChildren();
+        if (state.sample) {
+            list = [];
+            const matches = Object.values(state.sample.cities)
+                .map((s) => s.location)
+                .filter((p) =>
+                    (p.name + p.country + p.id).toLowerCase().includes(term.toLowerCase().replaceAll(' ', ''))
+                );
+            results.innerHTML = matches.length ? renderList(matches, '搜索结果', true) : '';
+            if (!matches.length) status('样张收录了六座城市，清空搜索即可查看。');
+            return;
+        }
+        if (term.length < 2) {
+            status('再输入一个字即可搜索');
+            return;
+        }
+        const local = chinaSearch(term);
+        if (local) {
+            results.innerHTML = localRows(local);
+            return;
+        }
+        status('正在搜索…');
+        debounce = setTimeout(async () => {
+            pending = new AbortController();
+            try {
+                const rows = await searchRemoteCities(term, { signal: pending.signal });
+                if (generation !== generationAtStart) return;
+                list = [];
+                status(rows.length ? '' : '没有匹配的城市，试试另一种拼写。');
+                results.innerHTML = rows.length ? renderList(rows, '搜索结果') : browseLink;
+            } catch {
+                if (generation === generationAtStart) {
+                    status('在线搜索暂时不可用。仍可输入国内城市、区县，或按省市选择。');
+                    results.innerHTML = browseLink;
+                }
+            }
+        }, 280);
+    }
+    // Mobile browsers can shrink only the visual viewport for the keyboard.
+    const viewport = window.visualViewport;
+    function fitKeyboard() {
+        if (page !== 'city' || !viewport) return;
+        const covered = viewport.scale === 1 && viewport.height < window.innerHeight - 40;
+        dialog.style.setProperty('--places-height', covered ? viewport.height + 'px' : '100dvh');
+        dialog.style.setProperty('--places-top', covered ? viewport.offsetTop + 'px' : '0px');
+    }
+    viewport?.addEventListener('resize', fitKeyboard);
+    viewport?.addEventListener('scroll', fitKeyboard);
+
+    function open(name, nested = false) {
+        // Back from the privacy notice restores the list without sending a
+        // second geocoding request. Nothing survives closing the dialog.
+        const restore = name === 'city' && previousCities;
+        previousCities =
+            name === 'about' && page === 'city' && query('#city-results button')
+                ? {
+                      term: query('#city-search').value.trim(),
+                      rows: list,
+                      browsing,
+                      top: query('#city-results').scrollTop
+                  }
+                : null;
+        cancel();
+        composing = false;
+        browsing = restore?.browsing || '';
+        uniqueMatch = false;
+        page = name;
+        const city = name === 'city';
+        const title = city ? '城市' : name === 'about' ? '数据来源与隐私' : '设置';
+        const back = nested
+            ? `<button class="panel-back" data-panel="back" aria-label="返回上一级">${chevron}</button>`
+            : '';
+        const closePanel = `<button class="panel-close" aria-label="关闭" data-panel="close">${close}</button>`;
+        const location =
+            city && !state.sample ? `<button class="locate" data-panel="locate">${pin}使用当前位置</button>` : '';
+        const head = `<div class="panel-head">${back}<h2 id="panel-title">${title}</h2>${location}${closePanel}</div>`;
+        const cities = () => {
+            list = [];
+            const local = !state.sample && restore?.term && chinaSearch(restore.term);
+            const rows = browsing
+                ? menuRows(browsing)
+                : local
+                  ? localRows(local)
+                  : restore?.term
+                    ? renderList(restore.rows, '搜索结果', !!state.sample)
+                    : initialList();
+            return `<label class="place-search">${magnifier}<input id="city-search" type="search" maxlength="80" autocomplete="off" spellcheck="false" enterkeyhint="search"
+            placeholder="${state.sample ? '搜索样张城市' : '搜索城市、区县或拼音'}" aria-label="搜索城市" aria-controls="city-results"></label>
+            <p role="status"></p><div id="city-results">${rows}</div>
+            <button class="place-privacy" data-panel="about">${info}${state.sample ? '离线样张 · 数据来源' : '城市搜索与定位隐私'}${chevron}</button>`;
+        };
+        dialog.classList.toggle('places', city);
+        fitKeyboard();
+        dialog.innerHTML = `<div class="panel-inner">${head}${city ? cities() : name === 'about' ? about(state.sample) : settings(state)}<p class="storage-warning" role="alert"></p></div>`;
+        // Keep the software keyboard out of the way until a touch user taps Search.
+        const target = restore
+            ? query('.place-privacy')
+            : city
+              ? query(matchMedia('(pointer: coarse)').matches ? '#panel-title' : '#city-search')
+              : query('.panel-back') || query('.panel-close');
+        if (city) query('#panel-title').tabIndex = -1;
+        target.autofocus = true;
+        if (!dialog.open) dialog.showModal();
+        dialog.scrollTop = 0;
+        if (restore) {
+            query('#city-search').value = restore.term;
+            query('#city-results').scrollTop = restore.top;
+        }
+        target.focus({ preventScroll: true });
+    }
+    function locate() {
+        cancel();
+        const gen = generation;
+        if (!navigator.geolocation || !window.isSecureContext) {
+            status('此浏览器环境无法定位，可搜索城市或使用 HTTPS 打开。');
+            return;
+        }
+        status('正在获取位置…');
+        const failure = () => {
+            if (gen === generation) status('未能获取位置，请检查浏览器定位权限或搜索城市。');
+        };
+        navigator.geolocation.getCurrentPosition(
+            ({ coords }) => {
+                if (gen !== generation) return;
+                const latitude = +coords.latitude.toFixed(2),
+                    longitude = +coords.longitude.toFixed(2);
+                choose({
+                    id: 'device',
+                    name: '当前位置',
+                    country: '',
+                    administrativeArea: '',
+                    latitude,
+                    longitude,
+                    timezoneIdentifier: Intl.DateTimeFormat().resolvedOptions().timeZone
+                });
+            },
+            failure,
+            { enableHighAccuracy: false, timeout: 10000, maximumAge: 180000 }
+        );
+    }
+    dialog.addEventListener('cancel', (e) => {
+        e.preventDefault();
+        dismiss(false);
+    });
+    dialog.addEventListener('keydown', (e) => {
+        if (page !== 'city' || composing || e.isComposing || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey)
+            return;
+        const search = query('#city-search');
+        if (e.key === 'Escape' && browsing) {
+            e.preventDefault();
+            browse(areaMenu(browsing).back);
+            return;
+        }
+        if (e.key === 'Escape' && search.value) {
+            e.preventDefault();
+            search.value = '';
+            filter();
+            search.focus();
+            return;
+        }
+        // Keep the selected column in the scrolling list even as rows pass
+        // behind the fixed search field and the privacy link.
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+            const column = e.target.matches('[data-save]') ? '[data-save]' : '[data-select]';
+            const rows = Array.from(dialog.querySelectorAll('#city-results ' + column));
+            const index = rows.indexOf(e.target);
+            const next = e.key === 'ArrowDown';
+            if (index >= 0 || (next && e.target === search)) {
+                e.preventDefault();
+                const target =
+                    rows[index + (next ? 1 : -1)] ||
+                    (next ? (index >= 0 ? query('.place-privacy') : null) : search);
+                target?.focus({ preventScroll: true });
+                target?.scrollIntoView({ block: 'nearest' });
+                return;
+            }
+        }
+        if (e.key !== 'Enter' || e.target !== search) return;
+        const results = dialog.querySelectorAll('#city-results [data-select]');
+        if (e.target.value.trim() && (results.length === 1 || uniqueMatch)) {
+            e.preventDefault();
+            results[0].click();
+        } else if (results.length) {
+            e.preventDefault();
+            results[0].focus();
+        }
+    });
+    dialog.addEventListener('close', () => {
+        if (dialog.open) return;
+        cancel();
+        page = '';
+        list = [];
+        previousCities = null;
+        dialog.replaceChildren();
+        afterClose();
+    });
+    dialog.addEventListener('compositionstart', () => {
+        composing = true;
+        cancel();
+    });
+    dialog.addEventListener('compositionend', () => {
+        composing = false;
+        filter();
+    });
+    dialog.addEventListener('input', (e) => {
+        if (!composing && !e.isComposing && e.target.id === 'city-search') filter();
+    });
+    dialog.addEventListener('click', (e) => {
+        if (e.target === dialog) {
+            const r = dialog.getBoundingClientRect();
+            if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+                dismiss(true);
+        }
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const { panel, select, choice, value, save: index, area } = btn.dataset;
+        if (panel === 'close') dismiss(true);
+        else if (panel === 'locate') locate();
+        else if (panel === 'back') dismiss(false);
+        else if (panel) show(panel);
+        else if (area != null && !state.sample) browse(area);
+        else if (select != null && list[select]) {
+            cancel();
+            choose(list[select]);
+        } else if (index != null && list[index]) {
+            const p = list[index],
+                i = state.saved.findIndex((s) => samePlace(s, p));
+            if (p.id === 'device' || state.sample) return;
+            if (i >= 0) state.saved.splice(i, 1);
+            else if (state.saved.length < 50) state.saved.push(p);
+            else {
+                status('最多可收藏 50 个城市，请先移除一项。');
+                return;
+            }
+            const results = query('#city-results');
+            if (!browsing && !query('#city-search').value.trim()) {
+                const y = results.scrollTop;
+                results.innerHTML = initialList();
+                results.scrollTop = y;
+                const row = list.findIndex((s) => samePlace(s, p));
+                const target = query(`[data-save="${row}"]`) || query('#city-search');
+                target.focus({ preventScroll: true });
+                target.scrollIntoView({ block: 'nearest' });
+            } else {
+                btn.innerHTML = star(i < 0);
+                btn.setAttribute('aria-pressed', String(i < 0));
+                btn.setAttribute('aria-label', (i < 0 ? '取消收藏' : '收藏') + p.name);
+            }
+            status(p.name + (i < 0 ? '已收藏' : '已取消收藏'));
+            if (!save()) query('.storage-warning').textContent = '浏览器未开启存储，修改仅在本次浏览生效。';
+        } else if (choice) {
+            const ok = change(choice, value === 'true' ? true : value === 'false' ? false : value);
+            btn.parentElement
+                .querySelectorAll('button')
+                .forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+            if (!ok) query('.storage-warning').textContent = '浏览器未开启存储，修改仅在本次浏览生效。';
+        }
+    });
+    return {
+        open,
+        updateCurrent,
+        close: () => {
+            cancel();
+            dialog.close();
+        },
+        get active() {
+            return dialog.open;
+        },
+        get page() {
+            return page;
+        }
+    };
+}

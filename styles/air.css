@@ -1,0 +1,580 @@
+.air-page {
+    container-type: inline-size;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    font-variant-numeric: tabular-nums;
+    position: relative;
+    isolation: isolate;
+    pointer-events: none;
+}
+/* Keep small chemical names legible over a bright midday horizon. */
+body:not(.compact) .air-page::before {
+    content: '';
+    position: absolute;
+    inset: -15% -6.1%;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(ellipse 45% 44% at 76% 40%, rgba(5, 20, 37, 0.35), transparent);
+}
+.air-upper,
+.air-trend {
+    pointer-events: auto;
+}
+.air-layout {
+    height: 100%;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) 17cqw;
+    gap: 1.65cqw;
+    padding-block: max(58px, 3.85cqw) 1.8cqw;
+    --air-line: #ffffff39;
+    --air-muted: #e2effbe0;
+}
+.subhead.air-top + .air-page .air-layout {
+    padding-top: 1cqw;
+}
+.air-upper {
+    display: grid;
+    grid-template-columns: 42% minmax(0, 1fr);
+    min-height: 0;
+}
+.air-heading {
+    font-size: 1.81cqw;
+    font-weight: 540;
+    line-height: 1.3;
+    display: flex;
+    gap: 1.4cqw;
+    align-items: baseline;
+    margin: 0;
+}
+.air-heading > span {
+    font-size: 1.45cqw;
+    color: var(--air-muted);
+    font-weight: 420;
+}
+.air-index {
+    flex-direction: column;
+    justify-content: space-between;
+    text-align: center;
+    margin-right: 3.75cqw;
+    min-width: 0;
+    min-height: 0;
+}
+.air-index .air-heading {
+    justify-content: center;
+}
+.air-gauge {
+    display: block;
+    position: relative;
+    width: 100%;
+    max-width: 34.5cqw;
+    aspect-ratio: 590/288;
+}
+.air-dial {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+.air-index-value,
+.air-grade {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    text-align: center;
+    line-height: 1.1;
+}
+.air-index-value {
+    font-size: 7.4cqw;
+    top: 32%;
+    letter-spacing: -0.045em;
+    font-weight: 265;
+}
+.air-grade {
+    font-size: 2.33cqw;
+    bottom: 1%;
+    font-weight: 550;
+}
+.air-advice {
+    display: block;
+    color: #f7fbffed;
+    font-size: 1.52cqw;
+    line-height: 1.45;
+    text-wrap: balance;
+    max-width: 100%;
+}
+.air-pollutants {
+    padding-left: 3.75cqw;
+    border-left: 1px solid var(--air-line);
+    min-width: 0;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+}
+.air-pollutants > .air-heading {
+    justify-content: space-between;
+}
+.air-cells {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    column-gap: 3.1cqw;
+    row-gap: 1.7cqw;
+    margin-top: 1cqw;
+}
+.air-pollutant {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0.52cqw;
+    position: relative;
+    text-align: left;
+    min-height: 0;
+    min-width: 0;
+}
+.air-pollutant:nth-child(-n + 3)::after {
+    position: absolute;
+    content: '';
+    bottom: -0.85cqw;
+    left: 0;
+    width: 100%;
+    height: 1px;
+    background: var(--air-line);
+}
+.air-label {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.1em 0.65em;
+    line-height: 1.24;
+    font-size: 1.68cqw;
+    font-weight: 525;
+    align-items: baseline;
+}
+.air-label > span {
+    color: #eef6ffed;
+    font-size: 1.32cqw;
+    font-weight: 420;
+}
+.air-concentration {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4cqw;
+    font-size: 3.16cqw;
+    font-weight: 335;
+    line-height: 1.2;
+    letter-spacing: -0.035em;
+}
+.air-mini {
+    width: 34%;
+    height: 2.5cqw;
+    overflow: visible;
+    color: #deefffac;
+    flex-shrink: 1;
+    min-width: 0;
+}
+.air-pollutant[aria-pressed='true'] .air-label,
+.air-pollutant[aria-pressed='true'] .air-mini {
+    color: var(--ice, #a9e2ff);
+}
+.air-pollutant[aria-pressed='true'] .air-label::before {
+    content: '';
+    position: absolute;
+    left: -0.95cqw;
+    width: 0.2cqw;
+    top: 18%;
+    height: 64%;
+    border-radius: 1em;
+    background: currentColor;
+}
+.air-trend {
+    border-top: 1px solid var(--air-line);
+    display: flex;
+    flex-direction: column;
+    gap: 1cqw;
+    padding-top: 1.28cqw;
+    min-height: 0;
+}
+.air-trend-title,
+.air-detail {
+    display: flex;
+    align-items: baseline;
+}
+.air-trend-title {
+    justify-content: space-between;
+}
+.air-detail {
+    gap: 1.1cqw;
+    color: var(--air-muted);
+    font-size: 1.52cqw;
+    line-height: 1.2;
+}
+.air-detail strong {
+    font-size: 2.04cqw;
+    font-weight: 530;
+    color: white;
+}
+.air-detail span {
+    font-weight: 500;
+    font-size: 1.62cqw;
+}
+.air-plot {
+    position: relative;
+    min-height: 0;
+    flex: 1;
+    padding-inline: 1.15cqw;
+}
+.air-graph {
+    position: absolute;
+    inset: 0 1.15cqw 2.45cqw;
+    pointer-events: none;
+    border-bottom: 1px solid #ffffff31;
+}
+.air-trace {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+.air-mark {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 0;
+    display: block;
+}
+.air-mark::before {
+    content: '';
+    position: absolute;
+    top: var(--point-y);
+    bottom: 0;
+    left: -0.5px;
+    border-left: 1px dashed #ffffff36;
+    opacity: 0;
+}
+.air-tick::before {
+    opacity: 1;
+}
+.air-pick::before {
+    opacity: 1;
+    border-left: 0.12cqw solid #ffffff9c;
+}
+.air-mark i,
+.air-value {
+    position: absolute;
+    top: var(--point-y);
+    left: 0;
+}
+.air-mark i {
+    width: 0.48cqw;
+    height: 0.48cqw;
+    background: var(--point-color);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+}
+.air-pick i {
+    width: 1.28cqw;
+    height: 1.28cqw;
+    border: 0.22cqw solid #fff;
+    box-shadow:
+        0 0 0 0.38cqw #ffffff21,
+        0 0 0 0.1cqw #122338;
+}
+.air-value {
+    transform: translate(-50%, calc(-100% - 0.82cqw));
+    font-size: 1.38cqw;
+    font-weight: 490;
+    line-height: 1;
+}
+.air-hours {
+    display: grid;
+    grid-template-columns: repeat(24, minmax(0, 1fr));
+    height: 100%;
+    position: relative;
+}
+.air-point {
+    position: relative;
+    align-items: flex-end;
+    color: var(--air-muted);
+    font-size: 1.24cqw;
+    line-height: 1.2;
+    min-width: 0;
+    overflow: visible;
+}
+.air-point span {
+    display: none;
+    white-space: nowrap;
+    pointer-events: none;
+    flex-shrink: 0;
+}
+.air-point:nth-child(3n + 1) span,
+.air-point:last-child span {
+    display: block;
+}
+.air-point strong {
+    display: none;
+}
+.air-point:focus-visible,
+.air-point.kb {
+    outline-offset: -0.15cqw;
+    border-radius: 0.8cqw;
+}
+.air-point[aria-pressed='true'] {
+    color: #fff;
+}
+.air-empty {
+    width: 100%;
+    flex: 1;
+    display: grid;
+    place-items: center;
+    font-size: clamp(1rem, 1.7vw, 2rem);
+    opacity: 0.86;
+}
+@media (hover: hover) {
+    .air-pollutant:hover .air-mini {
+        color: #fff;
+    }
+    .air-point:hover {
+        background: #ffffff0b;
+        border-radius: 0.8cqw;
+    }
+}
+@media (prefers-contrast: more) {
+    .air-layout {
+        --air-line: #ffffff90;
+        --air-muted: white;
+    }
+    .air-mini {
+        color: white;
+    }
+    .air-value {
+        font-weight: 650;
+    }
+}
+@media (forced-colors: active) {
+    .air-dial path,
+    .air-trace g,
+    .air-mini g {
+        stroke: CanvasText;
+    }
+    .air-dial text {
+        fill: CanvasText;
+    }
+    .air-mark i,
+    .air-pollutant[aria-pressed='true'] .air-label::before {
+        background: CanvasText;
+    }
+    .air-pick i,
+    .air-point[aria-pressed='true'] {
+        outline: 2px solid Highlight;
+    }
+}
+/* The containing page can be either a fixed TV canvas or a fluid browser. */
+body.compact .air-page {
+    max-width: 900px;
+    margin-inline: auto;
+    flex: none;
+}
+body.compact:has(.air-page) #sky::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 70% 44% at 76% 40%, rgba(5, 20, 37, 0.35), transparent);
+}
+@container (max-width:900px) {
+    .air-page button,
+    .air-graph {
+        scroll-margin-block: 12px calc(86px + env(safe-area-inset-bottom));
+    }
+    .air-layout,
+    .air-upper {
+        display: flex;
+        flex-direction: column;
+        height: auto;
+    }
+    .air-layout {
+        gap: 26px;
+        padding: 20px 0;
+        --air-muted: #e3f1fc;
+    }
+    .air-upper {
+        gap: 24px;
+    }
+    .air-heading {
+        font-size: clamp(18px, 5.1cqw, 26px);
+        gap: 0.75em;
+    }
+    .air-heading > span {
+        font-size: 0.82em;
+    }
+    .air-index {
+        width: 100%;
+        max-width: 530px;
+        margin: 0 auto;
+        gap: 16px;
+    }
+    .air-gauge {
+        max-width: 100%;
+    }
+    .air-index-value {
+        font-size: min(22cqw, 117px);
+    }
+    .air-grade {
+        font-size: min(7cqw, 37px);
+    }
+    .air-advice {
+        font-size: clamp(15px, 4.3cqw, 21px);
+    }
+    .air-pollutants {
+        border-left: none;
+        border-top: 1px solid var(--air-line);
+        padding: 22px 0 0;
+        gap: 18px;
+    }
+    .air-cells {
+        grid-template-rows: auto auto;
+        column-gap: 4cqw;
+        row-gap: 24px;
+        margin: 0;
+    }
+    .air-pollutant {
+        gap: 4px;
+    }
+    .air-pollutant:nth-child(-n + 3)::after {
+        bottom: -12px;
+    }
+    .air-pollutant[aria-pressed='true'] .air-label::before {
+        top: auto;
+        bottom: -6px;
+        left: 0;
+        width: 28px;
+        height: 3px;
+    }
+    .air-label {
+        flex-direction: column;
+        font-size: clamp(15px, 4cqw, 21px);
+        font-weight: 550;
+    }
+    .air-label > span {
+        font-size: clamp(12px, 3.2cqw, 17px);
+    }
+    .air-concentration {
+        font-size: clamp(24px, 6.6cqw, 40px);
+        gap: 10px;
+    }
+    .air-mini {
+        height: 5cqw;
+        max-height: 36px;
+    }
+    .air-trend {
+        padding-top: 20px;
+        gap: 12px;
+    }
+    .air-trend-title {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    .air-detail {
+        gap: 0.72em;
+        font-size: clamp(15px, 4.2cqw, 19px);
+        flex-wrap: wrap;
+    }
+    .air-detail strong {
+        font-size: 1.18em;
+    }
+    .air-detail span {
+        font-size: 1em;
+    }
+    .air-plot {
+        flex: none;
+        padding-inline: 0;
+        --air-graph-height: clamp(86px, 22cqw, 158px);
+    }
+    .air-graph {
+        position: relative;
+        inset: auto;
+        height: var(--air-graph-height);
+    }
+    .air-trace g path {
+        stroke-width: 2;
+        vector-effect: non-scaling-stroke;
+    }
+    .air-value {
+        display: none;
+    }
+    .air-mark i {
+        width: 5px;
+        height: 5px;
+    }
+    .air-pick::before {
+        border-left-width: 1px;
+    }
+    .air-pick i {
+        width: 13px;
+        height: 13px;
+        border: 2px solid white;
+        box-shadow: 0 0 0 3px #ffffff27;
+    }
+    .air-hours {
+        position: static;
+        margin-top: 12px;
+        height: auto;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 6px 0;
+    }
+    .air-point {
+        position: static;
+        align-items: center;
+        flex-direction: column;
+        gap: 3px;
+        font-size: clamp(12px, 3.3cqw, 16px);
+        min-height: 55px;
+    }
+    /* Make the plot tappable with the same 24 buttons as the large touch grid. */
+    .air-point::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: calc(var(--air-slot) * 100% / 24);
+        width: calc(100% / 24);
+        height: var(--air-graph-height);
+    }
+    .air-point span {
+        display: block;
+    }
+    .air-point strong {
+        display: inline;
+        font-size: 1.22em;
+        font-weight: 520;
+        color: white;
+    }
+    .air-point[aria-pressed='true'] {
+        background: #ffffff1b;
+        border-radius: 9px;
+        box-shadow: 0 0 0 1px #ffffff95 inset;
+    }
+}
+@container (max-width:488px) {
+    .air-hours {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+@container (max-width:415px) {
+    .air-mini {
+        display: none;
+    }
+}
+@container (max-width:300px) {
+    .air-cells {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .air-hours {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .air-pollutant:nth-child(4)::after {
+        content: '';
+        position: absolute;
+        bottom: -12px;
+        left: 0;
+        width: 100%;
+        height: 1px;
+        background: var(--air-line);
+    }
+}
