@@ -1,3 +1,4 @@
+import { devicePlace, locationLink, locationMessages } from './location.js';
 import { escape, makeFormat } from './format.js';
 import { close, chevron, cond, icon, pin, star } from './icons.js';
 import { presets, samePlace } from './preferences.js';
@@ -136,6 +137,7 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         generation++;
         clearTimeout(debounce);
         pending?.abort();
+        query('.location-help')?.remove();
         pending = null;
     }
     function placeRow(p, i, cards, grouped = false, expanded = false) {
@@ -370,35 +372,54 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         }
         target.focus({ preventScroll: true });
     }
-    function locate() {
+    async function locate(retry = false) {
         cancel();
         const gen = generation;
-        if (!navigator.geolocation || !window.isSecureContext) {
-            status('此浏览器环境无法定位，可搜索城市或使用 HTTPS 打开。');
+        pending = new AbortController();
+        status(retry ? '正在重新获取位置…' : '正在获取位置…');
+        let place;
+        try {
+            place = await devicePlace(pending.signal, retry);
+        } catch (error) {
+            if (gen !== generation || !dialog.open) return;
+            pending = null;
+            status(locationMessages[error.message] || locationMessages.unavailable);
+            const link = locationLink(location.href);
+            const help = document.createElement('div');
+            help.className = 'location-help';
+            const canRetry = !['insecure', 'blocked', 'unsupported'].includes(error.message);
+            const message = link
+                ? '如已允许定位，请复制链接到 Safari 或 Chrome 打开，再点「使用当前位置」。也可以直接搜索城市。'
+                : '请检查系统和浏览器的定位权限，或在上方搜索城市。';
+            help.innerHTML = `<p>${message}</p>
+                ${canRetry ? '<button data-panel="retry-location">重新定位</button>' : ''}
+                ${link ? '<button data-panel="copy-location">复制定位链接</button>' : ''}`;
+            const results = query('#city-results');
+            results.prepend(help);
+            results.scrollTop = 0;
             return;
         }
-        status('正在获取位置…');
-        const failure = () => {
-            if (gen === generation) status('未能获取位置，请检查浏览器定位权限或搜索城市。');
-        };
-        navigator.geolocation.getCurrentPosition(
-            ({ coords }) => {
-                if (gen !== generation) return;
-                const latitude = +coords.latitude.toFixed(2),
-                    longitude = +coords.longitude.toFixed(2);
-                choose({
-                    id: 'device',
-                    name: '当前位置',
-                    country: '',
-                    administrativeArea: '',
-                    latitude,
-                    longitude,
-                    timezoneIdentifier: Intl.DateTimeFormat().resolvedOptions().timeZone
-                });
-            },
-            failure,
-            { enableHighAccuracy: false, timeout: 10000, maximumAge: 180000 }
-        );
+        if (gen !== generation || !dialog.open) return;
+        pending = null;
+        choose(place);
+    }
+    async function copyLocation(button) {
+        const link = locationLink(location.href);
+        if (!link) return;
+        try {
+            await navigator.clipboard.writeText(link);
+            if (button.isConnected) status('链接已复制，请在 Safari 或 Chrome 打开。');
+        } catch {
+            if (!button.isConnected) return;
+            const field = document.createElement('input');
+            field.readOnly = true;
+            field.value = link;
+            field.setAttribute('aria-label', '定位入口链接');
+            button.replaceWith(field);
+            field.focus();
+            field.select();
+            status('请手动复制下方链接，在 Safari 或 Chrome 打开。');
+        }
     }
     dialog.addEventListener('cancel', (e) => {
         e.preventDefault();
@@ -478,6 +499,8 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         const { panel, select, choice, value, save: index, area } = btn.dataset;
         if (panel === 'close') dismiss(true);
         else if (panel === 'locate') locate();
+        else if (panel === 'retry-location') locate(true);
+        else if (panel === 'copy-location') copyLocation(btn);
         else if (panel === 'back') dismiss(false);
         else if (panel) show(panel);
         else if (area != null && !state.sample) browse(area);

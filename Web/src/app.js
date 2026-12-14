@@ -1043,6 +1043,9 @@ window.addEventListener('online', () => {
     reconnected = true;
     resume();
 });
+// Only show the control. Opening a shared link must never request a position.
+const enterLocation = !sample && location.hash === '#locate';
 state.select(start);
 writeHistory('replace');
 resume();
+if (enterLocation) showPanel('city');
