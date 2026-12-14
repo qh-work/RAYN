@@ -285,7 +285,9 @@ function summary(current, hourly, theme) {
 }
 
 export async function fetchForecast(place, options = {}) {
-    const data = await weatherRequest(forecastURL, place, forecastFields, options);
+    // A ten-day response can take 20–30 seconds on a cold provider grid.
+    // City changes still abort at once. Keep shorter lookups on their own deadline.
+    const data = await weatherRequest(forecastURL, place, forecastFields, { timeoutMs: 40000, ...options });
     const fetchedAt = Date.now() / 1000;
     const updatedAt = instant(data.current?.time);
     validate(updatedAt);

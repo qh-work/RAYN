@@ -607,6 +607,19 @@ test('cancellation prevents fetch, stops in-flight work, and releases listeners 
     assert.equal(networkSignal.aborted, false);
 });
 
+test('a slow ten-day forecast gets more time without delaying search or ignoring a caller deadline', async (t) => {
+    const deadlines = [];
+    const schedule = globalThis.setTimeout;
+    t.mock.method(globalThis, 'setTimeout', (fn, ms, ...args) => {
+        deadlines.push(ms);
+        return schedule(fn, ms, ...args);
+    });
+    await fetchForecast(place, serves(forecast()));
+    await searchCities('Paris', serves({ results: [] }));
+    await fetchForecast(place, { ...serves(forecast()), timeoutMs: 1500 });
+    assert.deepEqual(deadlines, [40000, 12000, 1500]);
+});
+
 test('timeout aborts stalled body reads even if the fetcher ignores abort', async () => {
     let networkSignal;
     const pending = fetchAir(place, {
