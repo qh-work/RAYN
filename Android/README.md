@@ -1,0 +1,41 @@
+# RAYN 天气 · Android
+
+这是能直接安装的 APK，包名为 `com.qhwork.rayn`，首版 1.0.0。最低 Android 8.0，系统 WebView 需要 Chromium 108 或更高版本。不包含原生动态库，同一个包可用于常见 ARM 和 x86 设备。
+
+## 使用
+
+1. 从项目的 [GitHub Releases](https://github.com/qh-work/RAYN/releases) 获取已签名的 `RAYN-Android.apk`。核对来源后，用手机的文件管理器打开并按系统提示安装。无需登录、扫码或另开网站。
+2. 点首页城市名或右下方的列表按钮。输入“连云港”，点城市或区县名称查看天气。点星标收藏，点区县旁的箭头可继续选街道和乡镇。可直接输入“江苏海州”“赣榆区”“花果山街道”或拼音。
+3. 允许定位是可选的。系统询问时可以拒绝，之后依然能手动选城。大致位置权限可在系统的应用权限设置中撤销。
+
+界面、地图图形、月面图和国内地名库都在安装包中。实时天气、空气质量、海况、雷达和目录未收录的地名需要设备连接相关服务。若气象服务暂时无法访问，仍可查看地名列表、切换城市及管理收藏。应用不会用样张冒充实况。详见[隐私说明](../PRIVACY.md)和[数据来源](../NOTICE.md)。
+
+## 构建
+
+需要 JDK 17 或 21、Node.js 20+、Android SDK Platform 36、Android Build Tools 36.0.0、zip 和 unzip。将 `ANDROID_HOME` 指向本地 SDK，在仓库根目录执行以下命令。
+
+```sh
+npm --prefix Web ci
+bash Android/build.sh
+```
+
+未提供签名信息时输出 `Android/out/RAYN-unsigned.apk`，仅用于检查。要生成自己的安装包，请使用你保管的 PKCS#12 密钥和仅本机可读的密码文件，放在仓库之外。密钥密码与密钥库密码需要相同。用同一签名和递增的 `versionCode` 才能覆盖安装后续版本。
+
+```sh
+export RAYN_KEYSTORE="$HOME/.rayn/release.p12"
+export RAYN_KEY_ALIAS=rayn
+export RAYN_STORE_PASS_FILE="$HOME/.rayn/release.pass"
+export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
+bash Android/build.sh
+python3 Android/test/check-apk.py
+```
+
+可在不运行模拟器的情况下测试源地址、图片、天气服务、外链和脚本策略。
+
+```sh
+mkdir -p Android/out/tests
+javac --release 8 -encoding UTF-8 -d Android/out/tests Android/src/com/qhwork/rayn/WeatherPolicy.java Android/test/WeatherPolicyTest.java
+java -cp Android/out/tests com.qhwork.rayn.WeatherPolicyTest
+```
+
+`assets/index.html` 的内容来自实时版 [Web](../Web/README.md)。WebView 将应用内置的 HTTPS 地址直接映射到这个文件。顶层页面只加载内置内容，脚本用 SHA-256 校验。数据服务按主机和路径限定，用户主动点击的来源链接由系统浏览器打开。未启用文件访问、明文 HTTP、调试接口或 JavaScript 原生桥。设备返回手势按应用内历史逐层退出。

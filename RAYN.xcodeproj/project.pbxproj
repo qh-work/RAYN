@@ -34,6 +34,7 @@
 		B00025 /* RainViewerRadarProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00025 /* RainViewerRadarProvider.swift */; };
 		B00026 /* OpenMeteoMarineProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00026 /* OpenMeteoMarineProvider.swift */; };
 		B00027 /* OpenMeteoLocationSearchProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00027 /* OpenMeteoLocationSearchProvider.swift */; };
+		B00123 /* ChinaPlaceSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00123 /* ChinaPlaceSearch.swift */; };
 		B00028 /* RefreshCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00028 /* RefreshCoordinator.swift */; };
 		B00006 /* WeatherTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00006 /* WeatherTheme.swift */; };
 		B00007 /* DynamicSkyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00007 /* DynamicSkyView.swift */; };
@@ -71,6 +72,7 @@
 		BT003 /* PresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FT003 /* PresentationTests.swift */; };
 		BT004 /* WeatherAtlasTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FT004 /* WeatherAtlasTests.swift */; };
 		BT005 /* UITestWeatherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FT005 /* UITestWeatherTests.swift */; };
+		BT006 /* ChinaPlaceSearchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FT006 /* ChinaPlaceSearchTests.swift */; };
 		BU001 /* RAYNUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FU001 /* RAYNUITests.swift */; };
 /* End PBXBuildFile section */
 
@@ -119,6 +121,7 @@
 		F00025 /* RainViewerRadarProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RainViewerRadarProvider.swift; sourceTree = "<group>"; };
 		F00026 /* OpenMeteoMarineProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenMeteoMarineProvider.swift; sourceTree = "<group>"; };
 		F00027 /* OpenMeteoLocationSearchProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenMeteoLocationSearchProvider.swift; sourceTree = "<group>"; };
+		F00123 /* ChinaPlaceSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChinaPlaceSearch.swift; sourceTree = "<group>"; };
 		F00028 /* RefreshCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefreshCoordinator.swift; sourceTree = "<group>"; };
 		F00006 /* WeatherTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherTheme.swift; sourceTree = "<group>"; };
 		F00007 /* DynamicSkyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DynamicSkyView.swift; sourceTree = "<group>"; };
@@ -156,6 +159,7 @@
 		FT003 /* PresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresentationTests.swift; sourceTree = "<group>"; };
 		FT004 /* WeatherAtlasTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherAtlasTests.swift; sourceTree = "<group>"; };
 		FT005 /* UITestWeatherTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestWeatherTests.swift; sourceTree = "<group>"; };
+		FT006 /* ChinaPlaceSearchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChinaPlaceSearchTests.swift; sourceTree = "<group>"; };
 		FU001 /* RAYNUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RAYNUITests.swift; sourceTree = "<group>"; };
 		P00001 /* RAYN.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RAYN.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		P00002 /* RAYNTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RAYNTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -237,6 +241,7 @@
 				F00024 /* OpenMeteoAirQualityProvider.swift */,
 				F00026 /* OpenMeteoMarineProvider.swift */,
 				F00027 /* OpenMeteoLocationSearchProvider.swift */,
+				F00123 /* ChinaPlaceSearch.swift */,
 				F00025 /* RainViewerRadarProvider.swift */,
 				F00018 /* WeatherKitForecastProvider.swift */,
 				F00019 /* ProviderConfiguration.swift */,
@@ -303,6 +308,7 @@
 				FT003 /* PresentationTests.swift */,
 				FT004 /* WeatherAtlasTests.swift */,
 				FT005 /* UITestWeatherTests.swift */,
+				FT006 /* ChinaPlaceSearchTests.swift */,
 			);
 			path = RAYNTests;
 			sourceTree = "<group>";
@@ -522,6 +528,7 @@
 				B00025 /* RainViewerRadarProvider.swift in Sources */,
 				B00026 /* OpenMeteoMarineProvider.swift in Sources */,
 				B00027 /* OpenMeteoLocationSearchProvider.swift in Sources */,
+				B00123 /* ChinaPlaceSearch.swift in Sources */,
 				B00028 /* RefreshCoordinator.swift in Sources */,
                 B00101 /* WeatherAlertProvider.swift in Sources */,
                 B00102 /* NOAARadarProvider.swift in Sources */,
@@ -564,6 +571,7 @@
 				BT003 /* PresentationTests.swift in Sources */,
 				BT004 /* WeatherAtlasTests.swift in Sources */,
 				BT005 /* UITestWeatherTests.swift in Sources */,
+				BT006 /* ChinaPlaceSearchTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

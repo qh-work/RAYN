@@ -1,3 +1,5 @@
+import { chinaSearch } from './china-places.js';
+
 // Open-Meteo adapters. All public times are Unix seconds. Temperatures are °C,
 // speeds km/h, visibility km, precipitation mm, snowfall cm, humidity % and
 // mean sea-level pressure hPa.
@@ -513,6 +515,11 @@ function placeFor(row) {
 }
 
 export async function searchCities(query, options = {}) {
+    const local = chinaSearch(query);
+    return local ? [...local.matches, ...local.children] : searchRemoteCities(query, options);
+}
+
+export async function searchRemoteCities(query, options = {}) {
     const term = text(query).normalize('NFKC').replace(/\s+/g, ' ');
     if (term.length < 2) return [];
     const plan = searchPlan(term);

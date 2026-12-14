@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fetchAir, fetchForecast, fetchMarine, searchCities } from '../src/weather.js';
+import { fetchAir, fetchForecast, fetchMarine, searchRemoteCities } from '../src/weather.js';
 
 const HOUR = 3600,
     DAY = 86400;
@@ -489,7 +489,7 @@ const city = {
 
 test('Chinese province and city suffixes disambiguate names and allow the index spelling', async () => {
     const calls = [];
-    const matches = await searchCities(' 中国 浙江省 杭州市 ', {
+    const matches = await searchRemoteCities(' 中国 浙江省 杭州市 ', {
         fetcher: async (url) => {
             const { hostname, searchParams } = new URL(url);
             assert.equal(hostname, 'geocoding-api.open-meteo.com');
@@ -519,7 +519,7 @@ test('Chinese province and city suffixes disambiguate names and allow the index 
 });
 
 test('an exact town match cannot hide the same-name provincial capital', async () => {
-    const matches = await searchCities('长沙', {
+    const matches = await searchRemoteCities('长沙', {
         fetcher: async (url) => {
             const name = new URL(url).searchParams.get('name');
             const result =
@@ -540,7 +540,7 @@ test('district and exonym lookups constrain the region and avoid unrelated landm
         { ...city, name: '浦东新区', admin1: '上海市' },
         { ...city, id: 3, name: '浦东', admin1: '浙江' }
     ];
-    const district = await searchCities(
+    const district = await searchRemoteCities(
         '上海市浦东新区',
         serves({ results: rows }, (url) => {
             assert.equal(url.searchParams.get('name'), '浦东新区');
@@ -549,7 +549,7 @@ test('district and exonym lookups constrain the region and avoid unrelated landm
     assert.equal(district.length, 1);
     assert.equal(district[0].name, '浦东新区');
     const london = { ...city, country_code: 'GB', name: '倫敦', timezone: 'Europe/London' };
-    const names = await searchCities(
+    const names = await searchRemoteCities(
         '伦敦',
         serves({ results: [london, { ...london, id: 9, name: 'London Bridge' }] }, (url) => {
             assert.equal(url.searchParams.get('name'), 'London');
@@ -560,10 +560,10 @@ test('district and exonym lookups constrain the region and avoid unrelated landm
         names.map((row) => row.name),
         ['伦敦']
     );
-    assert.deepEqual(await searchCities('  ', { fetcher: assert.fail }), []);
-    assert.deepEqual(await searchCities('No Such Place', serves({ generationtime_ms: 0 })), []);
-    await assert.rejects(searchCities('Broken', serves({})));
-    await assert.rejects(searchCities('Broken', serves({ results: [{ ...city, timezone: 'No/Zone' }] })));
+    assert.deepEqual(await searchRemoteCities('  ', { fetcher: assert.fail }), []);
+    assert.deepEqual(await searchRemoteCities('No Such Place', serves({ generationtime_ms: 0 })), []);
+    await assert.rejects(searchRemoteCities('Broken', serves({})));
+    await assert.rejects(searchRemoteCities('Broken', serves({ results: [{ ...city, timezone: 'No/Zone' }] })));
 });
 
 test('request rejects invalid coordinates, non-2xx, malformed JSON and service errors', async () => {
@@ -574,7 +574,7 @@ test('request rejects invalid coordinates, non-2xx, malformed JSON and service e
         fetchForecast(place, { fetcher: async () => ({ ok: true, json: () => JSON.parse('{') }) }),
         SyntaxError
     );
-    await assert.rejects(searchCities('Paris', serves({ error: true, reason: 'bad request' })));
+    await assert.rejects(searchRemoteCities('Paris', serves({ error: true, reason: 'bad request' })));
 });
 
 test('cancellation prevents fetch, stops in-flight work, and releases listeners after success', async () => {
@@ -596,7 +596,7 @@ test('cancellation prevents fetch, stops in-flight work, and releases listeners 
     await assert.rejects(pending, { name: 'AbortError' });
     assert.equal(networkSignal.aborted, true);
     const done = new AbortController();
-    await searchCities('Paris', {
+    await searchRemoteCities('Paris', {
         signal: done.signal,
         fetcher: async (_, init) => {
             networkSignal = init.signal;
@@ -615,7 +615,7 @@ test('a slow ten-day forecast gets more time without delaying search or ignoring
         return schedule(fn, ms, ...args);
     });
     await fetchForecast(place, serves(forecast()));
-    await searchCities('Paris', serves({ results: [] }));
+    await searchRemoteCities('Paris', serves({ results: [] }));
     await fetchForecast(place, { ...serves(forecast()), timeoutMs: 1500 });
     assert.deepEqual(deadlines, [40000, 12000, 1500]);
 });

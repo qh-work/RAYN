@@ -19,8 +19,12 @@ export const presets = [
     administrativeArea: ''
 }));
 
-export const samePlace = (a, b) =>
-    !!(a && b) && Math.abs(a.latitude - b.latitude) < 0.001 && Math.abs(a.longitude - b.longitude) < 0.001;
+export const samePlace = (a, b) => {
+    if (!a || !b) return false;
+    // A city and a district may share a seat (e.g. 三沙市 and 西沙区).
+    if (a.id?.startsWith('cn-') && b.id?.startsWith('cn-')) return a.id === b.id;
+    return Math.abs(a.latitude - b.latitude) < 0.001 && Math.abs(a.longitude - b.longitude) < 0.001;
+};
 export const defaults = {
     fahrenheit: false,
     imperial: false,

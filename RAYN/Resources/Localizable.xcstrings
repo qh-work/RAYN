@@ -1393,60 +1393,60 @@
         }
       }
     },
-    "When you submit a search, Open-Meteo receives the place name, language and any country filter. Selecting a result saves that city and uses its published coordinates." : {
+    "RAYN first checks its directory of cities and districts in China. If there is no match, Open-Meteo receives the place name, language and any country filter. RAYN saves the place you select and uses its public coordinates." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "When you submit a search, Open-Meteo receives the place name, language and any country filter. Selecting a result saves that city and uses its published coordinates."
+            "value" : "RAYN first checks its directory of cities and districts in China. If there is no match, Open-Meteo receives the place name, language and any country filter. RAYN saves the place you select and uses its public coordinates."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lorsque vous lancez une recherche, Open-Meteo reçoit le nom du lieu, la langue et le filtre par pays éventuel. RAYN enregistre la ville que vous sélectionnez et utilise ses coordonnées publiques."
+            "value" : "RAYN consulte d’abord son répertoire des villes et districts de Chine. Si aucun lieu ne correspond, Open-Meteo reçoit le nom, la langue et le filtre par pays éventuel. RAYN enregistre le lieu choisi et utilise ses coordonnées publiques."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Beim Absenden der Suche erhält Open-Meteo den Ortsnamen, die Sprache und gegebenenfalls den Länderfilter. RAYN speichert die gewählte Stadt und verwendet ihre veröffentlichten Koordinaten."
+            "value" : "RAYN durchsucht zuerst das lokale Verzeichnis chinesischer Städte und Bezirke. Nur bei einer erfolglosen Suche erhält Open-Meteo den Ortsnamen, die Sprache und ggf. den Länderfilter. RAYN speichert den gewählten Ort und nutzt seine öffentlichen Koordinaten."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Al enviar una búsqueda, Open-Meteo recibe el nombre del lugar, el idioma y el filtro de país, si lo hay. RAYN guarda la ciudad que elijas y utiliza sus coordenadas públicas."
+            "value" : "RAYN busca primero en su directorio de ciudades y distritos de China. Si no hay coincidencias, Open-Meteo recibe el nombre, el idioma y el filtro de país, si lo hay. RAYN guarda el lugar que elijas y usa sus coordenadas públicas."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quando avvii una ricerca, Open-Meteo riceve il nome del luogo, la lingua e l’eventuale filtro per Paese. RAYN salva la città che scegli e ne usa le coordinate pubbliche."
+            "value" : "RAYN consulta prima il suo elenco di città e distretti della Cina. Se non trova corrispondenze, invia a Open-Meteo il nome del luogo, la lingua e l’eventuale filtro per Paese. RAYN salva il luogo selezionato e ne usa le coordinate pubbliche."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "検索を実行すると、地名、言語、指定があれば国の絞り込み条件がOpen-Meteoに送信されます。RAYNは選択した都市を保存し、その都市の公開座標を使います。"
+            "value" : "RAYNはまず端末内で中国の都市・区・県を検索します。該当する場所がない場合のみ、地名、言語、指定があれば国の絞り込み条件をOpen-Meteoに送信します。選択した場所を保存し、その場所の公開座標を使います。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "검색을 실행하면 지명, 언어, 국가 필터(있는 경우)가 Open-Meteo로 전송됩니다. RAYN은 선택한 도시를 저장하고 해당 도시의 공개 좌표를 사용합니다."
+            "value" : "RAYN은 기기에 저장된 중국 도시와 구·군 목록에서 먼저 검색합니다. 일치하는 장소가 없을 때만 지명, 언어, 설정한 국가 필터를 Open-Meteo로 보냅니다. 선택한 장소를 저장하고 해당 장소의 공개 좌표를 사용합니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "提交搜索时，Open-Meteo 会收到地名、语言和适用的国家筛选条件。选中城市后，RAYN 会收藏该城市并使用其公开坐标。"
+            "value" : "RAYN 会先查找本机内置的中国城市和区县。没有匹配结果时，才会将地名、语言和适用的国家筛选条件发送给 Open-Meteo。选定地点后，RAYN 会将其收藏并使用该地点的公开坐标。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "送出搜尋時，Open-Meteo 會收到地名、語言和適用的國家篩選條件。選取城市後，RAYN 會收藏該城市並使用其公開座標。"
+            "value" : "RAYN 會先查找本機內建的中國城市和區縣。沒有符合的結果時，才會將地名、語言和適用的國家篩選條件傳給 Open-Meteo。選取地點後，RAYN 會將其加入收藏並使用該地點的公開座標。"
           }
         }
       }
@@ -1973,60 +1973,60 @@
         }
       }
     },
-    "Device coordinates are rounded to two decimal places. City searches and weather requests go to providers. Open-Meteo may log queries, including coordinates, for up to 90 days for troubleshooting." : {
+    "Only searches with no local match go to Open-Meteo. Weather requests use coordinates. RAYN rounds device coordinates to two decimal places. Open-Meteo may keep request logs for up to 90 days." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Device coordinates are rounded to two decimal places. City searches and weather requests go to providers. Open-Meteo may log queries, including coordinates, for up to 90 days for troubleshooting."
+            "value" : "Only searches with no local match go to Open-Meteo. Weather requests use coordinates. RAYN rounds device coordinates to two decimal places. Open-Meteo may keep request logs for up to 90 days."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les coordonnées de l’appareil sont arrondies à deux décimales. Les recherches de villes et les requêtes météo sont transmises aux fournisseurs. Open-Meteo peut les journaliser, coordonnées comprises, pendant 90 jours au maximum à des fins de dépannage."
+            "value" : "Seules les recherches sans résultat local sont envoyées à Open-Meteo. La météo utilise des coordonnées. RAYN arrondit celles de l’appareil à deux décimales. Open-Meteo peut conserver les journaux des requêtes pendant 90 jours au maximum."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Gerätekoordinaten werden auf zwei Dezimalstellen gerundet. Stadt- und Wetteranfragen werden an die Anbieter gesendet. Open-Meteo kann diese Anfragen einschließlich Koordinaten zur Fehlerbehebung bis zu 90 Tage protokollieren."
+            "value" : "Nur Suchen ohne lokalen Treffer gehen an Open-Meteo. Wetteranfragen verwenden Koordinaten. RAYN rundet die Gerätekoordinaten auf zwei Nachkommastellen. Open-Meteo kann Anfragen bis zu 90 Tage protokollieren."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las coordenadas del dispositivo se redondean a dos decimales. Las búsquedas de ciudades y las consultas del tiempo se envían a los proveedores. Open-Meteo puede registrar las consultas y las coordenadas durante un máximo de 90 días para resolver problemas."
+            "value" : "Solo se envían a Open-Meteo las búsquedas sin resultados locales. Las consultas del tiempo usan coordenadas. RAYN redondea las del dispositivo a dos decimales. Open-Meteo puede conservar los registros hasta 90 días."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le coordinate del dispositivo sono arrotondate a due decimali. Le ricerche di città e le richieste meteo vengono inviate ai fornitori. Open-Meteo può registrare le richieste, comprese le coordinate, per un massimo di 90 giorni per la risoluzione dei problemi."
+            "value" : "Solo le ricerche senza risultati locali vengono inviate a Open-Meteo. Le richieste meteo usano le coordinate. RAYN arrotonda quelle del dispositivo a due decimali. Open-Meteo può conservare i registri delle richieste fino a 90 giorni."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "端末の座標は小数点以下2桁に丸められます。都市の検索と気象情報のリクエストは提供元に送信されます。Open-Meteoは問題の調査のため、座標を含むリクエストのログを最長90日間保存する場合があります。"
+            "value" : "端末内で地名が見つからない場合のみ、検索内容をOpen-Meteoに送信します。気象情報の取得には座標を使い、端末の座標は小数点以下2桁に丸めます。Open-Meteoはリクエストのログを最長90日間保存する場合があります。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "기기의 좌표는 소수점 둘째 자리까지 반올림합니다. 도시 검색과 날씨 요청은 제공업체에 전송됩니다. Open-Meteo는 문제 해결을 위해 좌표를 포함한 요청 기록을 최대 90일간 보관할 수 있습니다."
+            "value" : "기기에서 일치하는 지명을 찾지 못할 때만 검색어를 Open-Meteo로 보냅니다. 날씨 요청에는 좌표가 사용되며 기기의 좌표는 소수점 둘째 자리까지 반올림합니다. Open-Meteo는 요청 기록을 최대 90일간 보관할 수 있습니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "设备坐标会四舍五入至小数点后两位。城市搜索和天气查询会发送给数据服务商。为排查故障，Open-Meteo 可能将含有坐标的请求日志保留最多 90 天。"
+            "value" : "RAYN 先在本机查找地名，查不到时才将搜索内容发给 Open-Meteo。查询天气时会发送坐标，设备定位坐标会四舍五入至小数点后两位。Open-Meteo 可能保留请求日志，最长 90 天。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "裝置座標會四捨五入至小數點後兩位。城市搜尋和天氣查詢會傳送給資料供應商。為排除故障，Open-Meteo 可能將含有座標的請求記錄保留最多 90 天。"
+            "value" : "RAYN 先在本機查找地名，找不到時才將搜尋內容傳給 Open-Meteo。查詢天氣時會傳送座標，裝置定位座標會四捨五入至小數點後兩位。Open-Meteo 可能保留請求記錄，最長 90 天。"
           }
         }
       }
@@ -7189,6 +7189,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "檢查 Apple TV 的網路連線。"
+          }
+        }
+      }
+    },
+    "Place names and coordinates in China" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Place names and coordinates in China"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noms et coordonnées des lieux en Chine"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ortsnamen und Koordinaten in China"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombres y coordenadas de lugares de China"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nomi e coordinate delle località in Cina"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中国の地名と座標"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "중국 지명 및 좌표"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中国城市和区县的地名与坐标"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中國城市和區縣的地名與座標"
           }
         }
       }
@@ -16937,60 +16995,60 @@
         }
       }
     },
-    "Search cities, for example Paris or Tokyo" : {
+    "Search for a city, district or county" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Städte suchen, zum Beispiel Paris oder Tokio"
+            "value" : "Nach Stadt, Bezirk oder Landkreis suchen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Search cities, for example Paris or Tokyo"
+            "value" : "Search for a city, district or county"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buscar ciudades, por ejemplo París o Tokio"
+            "value" : "Buscar una ciudad, un distrito o un condado"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rechercher des villes, par exemple Paris ou Tokyo"
+            "value" : "Chercher une ville, un district ou un comté"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cerca città, ad esempio Parigi o Tokyo"
+            "value" : "Cerca una città, un distretto o una contea"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "都市を検索します (例: パリや東京)"
+            "value" : "都市・区・県を検索"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "도시 검색(예: 파리 또는 도쿄)"
+            "value" : "도시, 구 또는 군 검색"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "搜索城市，例如巴黎或东京"
+            "value" : "搜索城市或区县，例如连云港、海州区"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "搜尋城市，例如巴黎或東京"
+            "value" : "搜尋城市或區縣，例如連雲港、海州區"
           }
         }
       }

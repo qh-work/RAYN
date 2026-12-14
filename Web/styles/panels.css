@@ -348,6 +348,89 @@ body:has(dialog[open]) {
     font-size: 0.78em;
     color: #fff;
 }
+.area-link,
+.area-back,
+.area-grid button,
+.area-next {
+    min-height: 44px;
+    gap: 8px;
+    border-radius: 13px;
+    font-size: clamp(16px, 1.12vw, 19px);
+    color: #c8e9ff;
+}
+.area-link {
+    justify-content: flex-start;
+    width: 100%;
+    margin: 8px 0;
+    padding: 8px 13px;
+    min-height: 50px;
+    background: #aedcff12;
+}
+.area-link > .icon:first-child {
+    font-size: 1.3em;
+}
+.area-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    justify-content: space-between;
+    padding-bottom: 10px;
+}
+#panel.places .area-title h3 {
+    text-align: right;
+    font-weight: 540;
+    font-size: clamp(17px, 1.3vw, 21px);
+    color: white;
+}
+.area-back {
+    flex-shrink: 0;
+    max-width: 52%;
+    padding: 6px;
+    gap: 3px;
+}
+.area-back .chevron {
+    transform: rotate(180deg);
+}
+.area-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+}
+.area-grid button {
+    text-align: left;
+    justify-content: flex-start;
+    padding: 11px 11px 11px 14px;
+    background: #d3eaff0e;
+    color: #fff;
+    line-height: 1.45;
+}
+.area-next {
+    flex: none;
+    width: 44px;
+    margin-right: 3px;
+}
+.area-link .chevron,
+.area-next .chevron,
+.area-grid .chevron {
+    font-size: 15px;
+    color: #c6e4ffb8;
+}
+.area-grid .chevron,
+.area-link .chevron {
+    margin-left: auto;
+}
+.place-row:has(.area-next) .save-star {
+    margin-right: 0;
+}
+#city-results section:not(.area-group) .place-row small {
+    flex-basis: 100%;
+}
+.area-group .place-row > button[data-select] {
+    min-height: 50px;
+}
+#city-results section:has(.area-next) .place-row:not(:has(.area-next)) .save-star {
+    margin-right: 47px;
+}
 .place-row .save-star {
     flex: none;
     width: 44px;
@@ -427,13 +510,7 @@ body:has(dialog[open]) {
 }
 .place-weather.day.clear::before {
     opacity: 0.93;
-    background: radial-gradient(
-        circle at 54% 23%,
-        #fffdeb 0 5px,
-        #fff0b688 7px,
-        #b2e3ff55 19px,
-        transparent 68px
-    );
+    background: radial-gradient(circle at 54% 23%, #fffdeb 0 5px, #fff0b688 7px, #b2e3ff55 19px, transparent 68px);
 }
 .place-weather.night.clear::before {
     background:
@@ -518,6 +595,9 @@ body:has(dialog[open]) {
 }
 @media (hover: hover) {
     .place-row > button:hover,
+    .area-link:hover,
+    .area-back:hover,
+    .area-grid button:hover,
     .places .panel-head button:hover {
         background: #f3faff15;
     }

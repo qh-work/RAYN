@@ -447,7 +447,7 @@ final class RAYNTests: XCTestCase {
       #"{"results":[{"name":"测试城市","latitude":31.2,"longitude":121.5,"timezone":"Asia/Shanghai","country":"中国","admin1":"测试省"}]}"#
         .utf8)
     let provider = OpenMeteoLocationSearchProvider(
-      httpClient: StaticHTTPClient(response: response)
+      httpClient: StaticHTTPClient(response: response), includeLocalPlaces: false
     )
 
     let results = try await provider.search(query: "测试")
@@ -466,7 +466,7 @@ final class RAYNTests: XCTestCase {
         {"name":"Conflicting label","latitude":49.28,"longitude":-123.12,"timezone":"America/Vancouver","country":"United States","country_code":"CA"}
       ]}
       """.utf8)
-    let provider = OpenMeteoLocationSearchProvider(httpClient: StaticHTTPClient(response: response))
+    let provider = OpenMeteoLocationSearchProvider(httpClient: StaticHTTPClient(response: response), includeLocalPlaces: false)
     let results = try await provider.search(query: "New York City")
     XCTAssertEqual(results.map(\.countryCode), ["US", "US", nil, "CA"])
     XCTAssertEqual(results.map(USWeatherCoverage.includes), [true, true, false, false])

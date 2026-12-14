@@ -21,6 +21,13 @@ struct DataAttribution: Identifiable, Hashable, Codable {
     urlString: "https://www.geonames.org/"
   )
 
+  static let wikidata = DataAttribution(
+    id: "wikidata",
+    title: "Wikidata",
+    detail: String(localized: "Place names and coordinates in China") + "  ·  CC0",
+    urlString: "https://www.wikidata.org/wiki/Wikidata:Licensing"
+  )
+
   static let naturalEarth = DataAttribution(
     id: "natural-earth",
     title: "Natural Earth",

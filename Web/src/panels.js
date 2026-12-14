@@ -1,7 +1,8 @@
 import { escape, makeFormat } from './format.js';
 import { close, chevron, cond, icon, pin, star } from './icons.js';
 import { presets, samePlace } from './preferences.js';
-import { searchCities } from './weather.js';
+import { searchRemoteCities } from './weather.js';
+import { areaMenu, childArea, chinaLink, chinaSearch } from './china-places.js';
 import { fresh } from './snapshot.js';
 
 const credit = (url, name) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${name}</a>`;
@@ -45,13 +46,14 @@ function settings({ prefs, sample }) {
 }
 
 function about(sample) {
+    const android = typeof location === 'object' && location.hostname === 'appassets.androidplatform.net';
     const om = credit('https://open-meteo.com/', 'Open-Meteo');
     const license = credit('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0');
     return `<article class="about">
         <h3>天气和空气质量</h3>
         <p>天气、日出日落、月出月落及海况来自 ${om}。空气质量由 Open-Meteo 提供，使用 CAMS ENSEMBLE 等数据，按欧洲 AQI 显示。预报与浓度来自模型，可能与当地监测站不同。数据按所选时区和单位处理，许可为 ${license}。</p>
         <p>${credit('https://open-meteo.com/en/docs/marine-weather-api', 'Open-Meteo 海况模型')}由 E.U. Copernicus Marine Service / Météo-France、ECMWF、NOAA/NCEP 和 DWD 提供。</p>
-        <p>城市检索由 Open-Meteo 和 ${credit('https://www.geonames.org/', 'GeoNames')} 提供。${sample ? '样张不会请求设备位置或查询官方预警。' : '在城市列表中选定的美国城市接入 ' + credit('https://www.weather.gov/', 'NWS') + ' 生效预警，官方原文保留英文。请以当地官方发布为准。'}</p>
+        <p>内置省、市、区县和部分街镇的地名与参考坐标来自 ${credit('https://www.wikidata.org/wiki/Wikidata:Licensing', 'Wikidata（CC0）')}。各地使用代表点查询预报，附近地区可能共用气象网格。在线检索由 Open-Meteo 和 ${credit('https://www.geonames.org/', 'GeoNames')} 提供。${sample ? '样张不会请求设备位置或查询官方预警。' : '在城市列表中选定的美国城市接入 ' + credit('https://www.weather.gov/', 'NWS') + ' 生效预警，官方原文保留英文。请以当地官方发布为准。'}</p>
         <h3>地图和雷达</h3>
         <p>首页底图使用 ${credit('https://www.naturalearthdata.com/', 'Natural Earth')} 公有领域数据，在设备上绘制。圆点只显示当前城市的气温。附近地名用于辨认位置。${sample ? '纽约样张包含历史雷达回波。' : '只有进入雷达页时才会请求地图和雷达服务。返回首页后可暂时显示同一地点两小时内的一帧回波。'}</p>
         <p>美国本土雷达来自 ${credit('https://opengeo.ncep.noaa.gov/', 'NOAA / NWS')}。${sample ? '纽约海岸线取自 ' + credit('https://www.naturalearthdata.com/', 'Natural Earth') + ' 公有领域地图，城市为定位参考。' : '其他地区使用 ' + credit('https://www.rainviewer.com/', 'RainViewer') + '。在线底图 © ' + credit('https://www.openstreetmap.org/copyright', 'OpenStreetMap 贡献者') + '。'}雷达反映过去的回波，没有覆盖不等于无雨。</p>
@@ -59,7 +61,8 @@ function about(sample) {
         <p>月面资料来自 NASA Goddard Space Flight Center · ${credit('https://images.nasa.gov/details/GSFC_20171208_Archive_e000868', 'LRO / LOLA / LROC')}。太阳位置和月相在设备上估算，明暗随时刻变化，月面纹理固定。NASA 未参与产品制作或背书。</p>
         <p>Inter 由 The Inter Project Authors 设计，遵循 ${credit('https://openfontlicense.org/', 'SIL Open Font License 1.1')}。</p>
         <h3>数据如何使用</h3>
-        <p>${sample ? '离线样张展示采集时的天气，不会自动联网、读取或保存你的个人设置。' : '点击“使用当前位置”后，浏览器才会请求定位。坐标取至小数点后两位，用于向天气、空气和海况服务请求数据。输入的地名发送给城市检索服务。Open-Meteo 可能为排查故障将含有坐标的请求日志保留最多 90 天。打开雷达页时会请求当地的地图和回波。'}</p>
+        ${android ? '<p>安卓应用在本机加载页面和地名库。手动选城无需定位权限。使用当前位置时仅申请大致位置，可在系统设置中撤销。收藏和设置保存在应用中，清除应用数据会将它们移除。</p>' : ''}
+        <p>${sample ? '离线样张展示采集时的天气，不会自动联网、读取或保存你的个人设置。' : '按省市选择和匹配到内置地名的搜索都在本机完成。未匹配的地名会发送给在线检索服务。仅在点击“使用当前位置”后请求定位，设备坐标取至小数点后两位。查看天气会将所选地点的坐标发给天气、空气和海况服务。Open-Meteo 可能为排查故障将含有坐标的请求日志保留最多 90 天。打开雷达页时会请求当地的地图和回波。'}</p>
         ${sample ? '' : '<p>只有设置和主动收藏的城市保存在本机浏览器。设备坐标、搜索记录和未收藏的城市不会写入应用本地存储。RAYN 无账号、无广告或分析脚本。</p>'}
         <p>RAYN Weather · ${credit('https://github.com/qh-work/RAYN', 'QHWORK')}</p>
     </article>`;
@@ -68,6 +71,8 @@ function about(sample) {
 const magnifier = icon('<circle cx="13.5" cy="13.5" r="9.5"/><path d="m21 21 7 7"/>', '', '0 0 32 32', 2.5);
 const check = icon('<path d="m5 16 7 7 15-15"/>', 'place-check', '0 0 32 32', 3);
 const info = icon('<circle cx="16" cy="16" r="12"/><path d="M16 14v8M16 10v.3"/>');
+const regions = icon('<path d="m3 7 8-3 10 3 8-3v21l-8 3-10-3-8 3zM11 4v21M21 7v21"/>');
+const browseLink = `<button class="area-link" data-area="all">${regions}按省市选区县 ${chevron}</button>`;
 
 // Read the current session only. A nearby search result or a previous city
 // with the same name must never inherit the weather at another grid point.
@@ -122,6 +127,8 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         generation = 0,
         list = [],
         page = '',
+        browsing = '',
+        uniqueMatch = false,
         composing = false,
         previousCities;
     const query = (selector) => dialog.querySelector(selector);
@@ -131,31 +138,37 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         pending?.abort();
         pending = null;
     }
-    function placeRow(p, i, cards) {
+    function placeRow(p, i, cards, grouped = false, expanded = false) {
         const { place, saved, sample, prefs } = state;
         const on = saved.some((s) => samePlace(s, p));
         const current = p.id === place.id && samePlace(place, p);
-        const detail = [p.administrativeArea, p.country].filter((v) => v && v !== p.name).join(' · ');
+        const detail =
+            p.countryCode === 'CN' && p.administrativeArea
+                ? p.administrativeArea
+                : [p.administrativeArea, p.country].filter((v) => v && v !== p.name).join(' · ');
+        const area = !sample && !expanded && childArea(p);
         const reading = cards && cityReading(state, p);
         const card = reading && cityCard(reading, prefs);
         const name = escape(p.name);
         return `<div class="place-row${card ? ' place-weather ' + card.tone : ''}">
                     <button data-select="${i}" aria-current="${current}" title="${name}${detail ? ' · ' + escape(detail) : ''}">
                         <strong><bdi>${name}</bdi>${current ? check : ''}</strong>
-                        ${card ? card.body : detail ? `<small>${escape(detail)}</small>` : ''}
+                        ${card ? card.body : detail ? `<small${grouped ? ' class="sr-only"' : ''}>${escape(detail)}</small>` : ''}
                     </button>
                     ${sample || p.id === 'device' ? '' : `<button class="save-star" aria-label="${on ? '取消收藏' : '收藏'}${name}" aria-pressed="${on}" data-save="${i}">${star(on)}</button>`}
+                    ${area && !card && browsing !== area.code ? `<button class="area-next" aria-label="查看${escape(area.label)}" title="查看${escape(area.label)}" data-area="${area.code}">${chevron}</button>` : ''}
                 </div>`;
     }
-    function renderList(rows, title, cards = false) {
-        return `<section>${title ? `<h3>${title}</h3>` : ''}${rows
-            .map((p) => placeRow(p, list.push(p) - 1, cards))
+    function renderList(rows, title, cards = false, { grouped = false, expanded = false } = {}) {
+        return `<section${grouped ? ' class="area-group"' : ''}>${title ? `<h3>${title}</h3>` : ''}${rows
+            .map((p) => placeRow(p, list.push(p) - 1, cards, grouped, expanded))
             .join('')}</section>`;
     }
     // A newly loaded forecast should appear in an already open drawer.
     // Preserve the actual controls, native text selection and scroll offset.
     function updateCurrent() {
-        if (state.sample || page !== 'city' || !dialog.open || query('#city-search').value.trim()) return;
+        if (state.sample || page !== 'city' || browsing || !dialog.open || query('#city-search').value.trim())
+            return;
         const button = query('button[data-select][aria-current=true]');
         const i = Number(button?.dataset.select);
         if (!button || !list[i]) return;
@@ -176,11 +189,60 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
             return renderList([place, ...others], '', true);
         }
         const favorites = saved.filter((p) => place.id === 'device' || !samePlace(p, place));
-        const options = presets.filter((p) => ![place, ...saved].some((s) => samePlace(s, p)));
+        const choices = [...presets];
+        choices.splice(1, 0, chinaLink('cn-320700'));
+        const options = choices.filter((p) => ![place, ...saved].some((s) => samePlace(s, p)));
         return (
             renderList([place], '', true) +
+            browseLink +
             (favorites.length ? renderList(favorites, '收藏', true) : '') +
             (options.length ? renderList(options, '常用城市') : '')
+        );
+    }
+    function menuRows(code) {
+        const menu = areaMenu(code);
+        list = [];
+        const back = `<button class="area-back" data-area="${menu.back}">${chevron}${escape(menu.backName)}</button>`;
+        const head = `<div class="area-title">${back}<h3>${escape(menu.name)}</h3></div>`;
+        if (menu.place) {
+            return (
+                head +
+                renderList([menu.place], '', false, { expanded: true }) +
+                (menu.entries.length
+                    ? renderList(
+                          menu.entries.map((e) => e.place),
+                          menu.entries[0].code.length === 9 ? '街道和乡镇' : '区县',
+                          false,
+                          { grouped: true }
+                      )
+                    : '')
+            );
+        }
+        const links = menu.entries
+            .map((entry) => `<button data-area="${entry.code}">${escape(entry.name)}${chevron}</button>`)
+            .join('');
+        return head + `<div class="area-grid">${links}</div>`;
+    }
+    function browse(code) {
+        cancel();
+        browsing = code;
+        uniqueMatch = false;
+        status('');
+        query('#city-search').value = '';
+        const results = query('#city-results');
+        results.innerHTML = code ? menuRows(code) : initialList();
+        results.scrollTop = 0;
+        query(code ? '.area-back' : '.area-link')?.focus({ preventScroll: true });
+    }
+    function localRows(local) {
+        list = [];
+        uniqueMatch = local.exact;
+        const primary = local.matches.length
+            ? renderList(local.matches, local.fallback || '搜索结果', false, { expanded: local.exact })
+            : '';
+        const title = escape(local.parent) + ' · ' + local.childTitle;
+        return (
+            primary + (local.children.length ? renderList(local.children, title, false, { grouped: true }) : '')
         );
     }
     function status(text) {
@@ -189,6 +251,8 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
     }
     function filter() {
         cancel();
+        browsing = '';
+        uniqueMatch = false;
         const generationAtStart = generation;
         const results = query('#city-results'),
             term = query('#city-search').value.trim();
@@ -214,17 +278,25 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
             status('再输入一个字即可搜索');
             return;
         }
+        const local = chinaSearch(term);
+        if (local) {
+            results.innerHTML = localRows(local);
+            return;
+        }
         status('正在搜索…');
         debounce = setTimeout(async () => {
             pending = new AbortController();
             try {
-                const rows = await searchCities(term, { signal: pending.signal });
+                const rows = await searchRemoteCities(term, { signal: pending.signal });
                 if (generation !== generationAtStart) return;
                 list = [];
                 status(rows.length ? '' : '没有匹配的城市，试试另一种拼写。');
-                results.innerHTML = rows.length ? renderList(rows, '搜索结果') : '';
+                results.innerHTML = rows.length ? renderList(rows, '搜索结果') : browseLink;
             } catch {
-                if (generation === generationAtStart) status('搜索服务暂时不可用。请清空搜索，从常用城市中选择。');
+                if (generation === generationAtStart) {
+                    status('在线搜索暂时不可用。仍可输入国内城市、区县，或按省市选择。');
+                    results.innerHTML = browseLink;
+                }
             }
         }, 280);
     }
@@ -244,15 +316,18 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         // second geocoding request. Nothing survives closing the dialog.
         const restore = name === 'city' && previousCities;
         previousCities =
-            name === 'about' && page === 'city' && query('#city-results [data-select]')
+            name === 'about' && page === 'city' && query('#city-results button')
                 ? {
                       term: query('#city-search').value.trim(),
                       rows: list,
+                      browsing,
                       top: query('#city-results').scrollTop
                   }
                 : null;
         cancel();
         composing = false;
+        browsing = restore?.browsing || '';
+        uniqueMatch = false;
         page = name;
         const city = name === 'city';
         const title = city ? '城市' : name === 'about' ? '数据来源与隐私' : '设置';
@@ -265,9 +340,16 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         const head = `<div class="panel-head">${back}<h2 id="panel-title">${title}</h2>${location}${closePanel}</div>`;
         const cities = () => {
             list = [];
-            const rows = restore?.term ? renderList(restore.rows, '搜索结果', !!state.sample) : initialList();
+            const local = !state.sample && restore?.term && chinaSearch(restore.term);
+            const rows = browsing
+                ? menuRows(browsing)
+                : local
+                  ? localRows(local)
+                  : restore?.term
+                    ? renderList(restore.rows, '搜索结果', !!state.sample)
+                    : initialList();
             return `<label class="place-search">${magnifier}<input id="city-search" type="search" maxlength="80" autocomplete="off" spellcheck="false" enterkeyhint="search"
-            placeholder="${state.sample ? '搜索样张城市' : '搜索城市或地区'}" aria-label="搜索城市" aria-controls="city-results"></label>
+            placeholder="${state.sample ? '搜索样张城市' : '搜索城市、区县或拼音'}" aria-label="搜索城市" aria-controls="city-results"></label>
             <p role="status"></p><div id="city-results">${rows}</div>
             <button class="place-privacy" data-panel="about">${info}${state.sample ? '离线样张 · 数据来源' : '城市搜索与定位隐私'}${chevron}</button>`;
         };
@@ -328,6 +410,11 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         if (page !== 'city' || composing || e.isComposing || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey)
             return;
         const search = query('#city-search');
+        if (e.key === 'Escape' && browsing) {
+            e.preventDefault();
+            browse(areaMenu(browsing).back);
+            return;
+        }
         if (e.key === 'Escape' && search.value) {
             e.preventDefault();
             search.value = '';
@@ -354,7 +441,7 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         }
         if (e.key !== 'Enter' || e.target !== search) return;
         const results = dialog.querySelectorAll('#city-results [data-select]');
-        if (e.target.value.trim() && results.length === 1) {
+        if (e.target.value.trim() && (results.length === 1 || uniqueMatch)) {
             e.preventDefault();
             results[0].click();
         } else if (results.length) {
@@ -390,11 +477,12 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         }
         const btn = e.target.closest('button');
         if (!btn) return;
-        const { panel, select, choice, value, save: index } = btn.dataset;
+        const { panel, select, choice, value, save: index, area } = btn.dataset;
         if (panel === 'close') dismiss(true);
         else if (panel === 'locate') locate();
         else if (panel === 'back') dismiss(false);
         else if (panel) show(panel);
+        else if (area != null && !state.sample) browse(area);
         else if (select != null && list[select]) {
             cancel();
             choose(list[select]);
@@ -409,7 +497,7 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
                 return;
             }
             const results = query('#city-results');
-            if (!query('#city-search').value.trim()) {
+            if (!browsing && !query('#city-search').value.trim()) {
                 const y = results.scrollTop;
                 results.innerHTML = initialList();
                 results.scrollTop = y;

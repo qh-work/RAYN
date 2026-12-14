@@ -172,7 +172,7 @@ private struct LocationSettings: View {
         HStack(spacing: 22) {
             // Cancel the previous query before submission. A delayed onChange
             // after the tvOS keyboard closes would cancel the new request.
-            TextField("Search cities, for example Paris or Tokyo", text: Binding(
+            TextField("Search for a city, district or county", text: Binding(
                 get: { query },
                 set: { value in
                     guard value != query else { return }
@@ -407,7 +407,7 @@ private struct AboutSettings: View {
         }
         Rule()
         Text("Privacy").tvType(30, .medium).accessibilityAddTraits(.isHeader)
-        Text("Device coordinates are rounded to two decimal places. City searches and weather requests go to providers. Open-Meteo may log queries, including coordinates, for up to 90 days for troubleshooting.")
+        Text("Only searches with no local match go to Open-Meteo. Weather requests use coordinates. RAYN rounds device coordinates to two decimal places. Open-Meteo may keep request logs for up to 90 days.")
             .tvType(24).foregroundStyle(.white.opacity(0.78))
             .focusable()
             .focused(focus, equals: .privacy)
@@ -431,7 +431,7 @@ private struct PrivacyPolicyPage: View {
                     section("location", "Current Location",
                             "Location is off on a new install. Upgrades keep your setting. With permission, RAYN rounds both coordinates to two decimal places before asking Apple Maps for a city name or requesting weather.")
                     section("search", "Search Cities",
-                            "When you submit a search, Open-Meteo receives the place name, language and any country filter. Selecting a result saves that city and uses its published coordinates.")
+                            "RAYN first checks its directory of cities and districts in China. If there is no match, Open-Meteo receives the place name, language and any country filter. RAYN saves the place you select and uses its public coordinates.")
                     section("weather", "Weather services",
                             "Open-Meteo uses coordinates for weather and air quality. Opening Astronomy also requests marine conditions. Some versions use Apple WeatherKit for forecasts.")
                     section("radar", "Alerts and radar",

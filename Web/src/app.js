@@ -10,6 +10,7 @@ import { mapCard } from './home.js';
 import { fields, projection, moveProbe } from './day-chart.js';
 import { mountRadar } from './radar.js';
 import { defaults, presets, readStored, persist, samePlace } from './preferences.js';
+import { chinaLink } from './china-places.js';
 import { createPanels } from './panels.js';
 import { WeatherSession } from './session.js';
 import { enableArrows } from './navigation.js';
@@ -60,7 +61,11 @@ const initial = sample ? { prefs: { ...defaults }, saved: [] } : readStored();
 const source = sample ? Object.values(sample.cities).map((d) => d.location) : presets;
 const startKey = new URLSearchParams(location.search).get('city');
 const start =
-    source.find((p) => p.id === startKey) || initial.last || source.find((p) => p.id === 'shanghai') || source[0];
+    source.find((p) => p.id === startKey) ||
+    (!sample && chinaLink(startKey)) ||
+    initial.last ||
+    source.find((p) => p.id === 'shanghai') ||
+    source[0];
 const route = () => (Object.hasOwn(titles, location.hash.slice(1)) ? location.hash.slice(1) : 'home');
 const session = new WeatherSession({ sample, changed: schedule });
 const state = Object.assign(session, {
@@ -483,7 +488,7 @@ function empty(title, message = '', retry = '', button = '重试') {
             retry
                 ? `<div class="row"><button class="action primary" data-go="${retry}">${button}</button>
             <button class="action" data-go="city">切换城市</button></div>`
-                : '<div class="loading-bar"></div>'
+                : '<div class="loading-bar"></div><button class="action" data-go="city">切换城市</button>'
         }
     </section>`;
 }

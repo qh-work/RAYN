@@ -2,21 +2,27 @@
 
 Last updated 14 December 2026 · Maintained by [QHWORK](AUTHORS.md)
 
-**You can use RAYN without sharing your device location.** Choose a city by name. Both apps contact weather services directly. RAYN has no accounts, ads, analytics or tracking SDKs. The project maintainer receives no copy of your searches, location, saved cities or preferences through the apps.
+**You can use RAYN without sharing your device location.** Choose a city by name. The apps contact weather services directly. RAYN has no accounts, ads, analytics or tracking SDKs. The project maintainer receives no copy of your searches, location, saved cities or preferences through the apps.
 
 ## Apple TV
 
 - **First launch.** RAYN waits for you to choose a city or enable **Use Current Location** before requesting weather. Upgrades keep your saved setting, which may already be on. A missing or invalid setting defaults to off.
-- **City search.** RAYN sends the place name to Open-Meteo when you submit a search. Selecting a result saves the city on this Apple TV and switches RAYN to manual mode.
+- **City search.** Submitted searches check the on-device directory first. Only a miss sends the place name to Open-Meteo. Selecting a result saves the city on this Apple TV and switches RAYN to manual mode.
 - **Device location.** When enabled, RAYN requests a single reading from [Apple Location Services](https://www.apple.com/legal/privacy/data/en/location-services/) at launch or when you select this option. It rounds both coordinates to two decimal places before asking [Apple Maps](https://www.apple.com/legal/privacy/data/en/apple-maps/) for a city name and time zone or requesting weather. If positioning fails, RAYN can use a saved city and retry later.
 - **Local data.** tvOS preferences hold settings, upgrade flags, saved cities with coordinates and time zones, and the selected city's ID. RAYN keeps weather, device locations and radar tiles in memory. Its weather and search requests use a temporary network session. Local performance diagnostics exclude coordinates, searches and weather values.
 
 To stop using device location, turn off **Settings → Cities & Location → Use Current Location**. You can also revoke permission in Apple TV's Location Services settings. Remove individual cities with the trash button under **Saved Locations**. Deleting the app clears its local preferences.
 
+## Android
+
+The signed app loads its interface and directory from the APK on the device. A local WebView origin is used for display and preference storage. No OpenAI account, general file access or external website is required to open the app. Live requests, manual choices and favorites work as described for the web client. The app opens attribution links in the system browser only when you choose one.
+
+**Location is optional.** Selecting **使用当前位置** requests approximate location while using the app. The manifest has no precise or background location permission. You can deny the request and select a city, revoke location in Android app settings or clear app storage to remove local preferences and saved places.
+
 ## Web
 
-- **Live version.** Opening the page or `RAYN.html` requests weather for a preset city specified in the URL, the last selected favorite, or Shanghai by default. A web host can see the page URL and your IP address. The browser may keep page history and cached responses.
-- **City search.** After you type at least two characters and pause briefly, the browser sends the search to Open-Meteo. It may try another spelling. You do not need to press Enter.
+- **Live version.** Opening the page or `RAYN.html` requests weather for a known city or district specified in the URL, the last selected favorite, or Shanghai by default. A web host can see the page URL and your IP address. The browser may keep page history and cached responses.
+- **City search.** Browsing by province and matches in the built-in directory stay on your device. If at least two typed characters have no local match, a brief pause sends the current text to Open-Meteo. This can include unfinished queries. The service may be asked about another spelling. No Enter keypress is required.
 - **Device location.** Choosing **使用当前位置** (Use Current Location) asks the browser for one reading. RAYN rounds both coordinates to two decimal places before sending requests. Switch cities or close the page to stop reusing that location. Revoke future access in your browser's site permissions.
 - **Local data.** RAYN saves only display preferences, up to 50 starred cities with coordinates and time zones, and the selected favorite's ID in browser local storage. Unstar a city to remove it. Close the page and clear its site data and browser cache to remove saved settings, favorites and cached responses.
 - **Session memory.** To switch cities quickly, the tab can keep up to six recent city forecasts. This cache excludes device locations. After you open radar, the tab can also keep the last successfully displayed frame and its center coordinates. The home map reuses it only for the same coordinates and only while the observation is at most two hours old. RAYN does not write these caches to local storage.
@@ -24,13 +30,13 @@ To stop using device location, turn off **Settings → Cities & Location → Use
 
 ## Which services receive data
 
-Both live versions refresh weather while in use. For a city you pick, RAYN uses its published coordinates, which can have more decimal places than a device location. Service operators can see your IP address and the request URL.
+All live versions refresh weather while in use. For a city you pick, RAYN uses its published coordinates, which can have more decimal places than a device location. Service operators can see your IP address and the request URL.
 
 **Home maps use local geography.** Apple TV and the standalone HTML files include the map data. The website loads the same data from its own static files, with no coordinates in the map file URLs. Drawing this map requires no additional device location reading or contact with a third-party map or radar service.
 
 | Feature | Recipient and purpose |
 | --- | --- |
-| Search | [Open-Meteo](https://open-meteo.com/en/terms) receives the search name, language and sometimes a country filter to find cities. |
+| Online search after a local miss | [Open-Meteo](https://open-meteo.com/en/terms) receives the search name, language and sometimes a country filter to find cities. |
 | Weather and air quality | Open-Meteo receives coordinates to return forecasts and air quality. Viewing Astronomy or marine conditions can also request sea conditions for that point. |
 | Official alerts | RAYN sends coordinates for recognized US locations to the [National Weather Service](https://www.weather.gov/privacy) to check active warnings. The browser supplies no country label with a location reading, so choose a US city by name for alerts. |
 | Radar | Opening radar, including through automatic rotation on Apple TV, sends map bounds, tile numbers or center coordinates to [NOAA](https://www.noaa.gov/protecting-your-privacy) for the contiguous US or [RainViewer](https://www.rainviewer.com/privacy.html) elsewhere or as a fallback. |

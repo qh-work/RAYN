@@ -2,7 +2,7 @@
 
 Copyright (c) 2026 QHWORK. RAYN Weather's original code and assets are distributed under the [MIT License](LICENSE) unless a file states otherwise. Keep the copyright and permission notice with copies or substantial portions of the software.
 
-Third-party data, images, fonts, maps, names and marks retain their own terms. This applies to Apple TV, the website, standalone HTML files and any recordings you redistribute. Check the providers' current terms before publishing a build. See [Data sources and coverage](docs/DATA_SOURCES.md) for how the apps use each source.
+Third-party data, images, fonts, maps, names and marks retain their own terms. This applies to Apple TV, Android, the website, standalone HTML files and any recordings you redistribute. Check the providers' current terms before publishing a build. See [Data sources and coverage](docs/DATA_SOURCES.md) for how the apps use each source.
 
 ## Weather, air quality, marine data and places
 
@@ -11,7 +11,8 @@ Third-party data, images, fonts, maps, names and marks retain their own terms. T
 - **Forecasts.** [Open-Meteo's forecast service](https://open-meteo.com/en/docs) selects weather models by location. See its [source licences](https://open-meteo.com/en/licence) for the contributing weather services.
 - **Air quality.** [CAMS ENSEMBLE](https://atmosphere.copernicus.eu/) via [Open-Meteo](https://open-meteo.com/en/docs/air-quality-api). The Copernicus Atmosphere Monitoring Service supplies European and global air quality products. Open-Meteo's documentation lists the contributing institutions and their recommended citation.
 - **Marine conditions.** [Open-Meteo Marine](https://open-meteo.com/en/docs/marine-weather-api) combines models according to coverage. Météo-France MFWAM waves, SMOC currents and tides, and sea surface temperature are generated using E.U. Copernicus Marine Service Information ([waves](https://doi.org/10.48670/moi-00017), [ocean physics](https://doi.org/10.48670/moi-00016)). Other listed sources include ECMWF WAM, NOAA/NCEP GFS Wave and German Weather Service (DWD) EWAM and GWAM. The service also credits [Copernicus Climate Change Service information](https://doi.org/10.24381/cds.adbb2d47) for ERA5 ocean reanalysis.
-- **City search.** [Open-Meteo Geocoding](https://open-meteo.com/en/docs/geocoding-api) uses place data from [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **On-device directory.** Names, division codes and representative coordinates adapted from [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). See the [snapshot and data preparation notes](Scripts/Places/README.md).
+- **Online city search.** [Open-Meteo Geocoding](https://open-meteo.com/en/docs/geocoding-api) uses place data from [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 The [free Open-Meteo API terms](https://open-meteo.com/en/terms) restrict access to non-commercial use below 10,000 calls per day, 5,000 per hour and 600 per minute. These service limits are separate from the data licence. Commercial deployments, including ad-supported or subscription products, need an appropriate service plan or another authorized provider.
 

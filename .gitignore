@@ -33,3 +33,11 @@ sources/
 # Web development only
 /Web/node_modules/
 /Web/dist/
+
+# Android packages and private signing material
+/Android/out/
+*.apk
+*.idsig
+*.keystore
+*.jks
+*.pfx

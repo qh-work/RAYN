@@ -1,14 +1,18 @@
 # RAYN Weather
 
-English · [简体中文](README.zh-CN.md) · [Apple TV installation](docs/INSTALLATION.md) · [Web guide](Web/README.md)
+English · [简体中文](README.zh-CN.md) · [Apple TV installation](docs/INSTALLATION.md) · [Web guide](Web/README.md) · [Android](Android/README.md)
 
-RAYN brings the local forecast to Apple TV and the browser. Check the temperature and daily range at a glance. Pick an hour, a day or a reading for the detail behind it.
+RAYN brings the local forecast to Apple TV, Android and the browser. Check the temperature and daily range at a glance. Pick an hour, a day or a reading for the detail behind it.
 
-**1.3.0 build 11 is a source preview.** The redesigned tvOS client still needs an Xcode 27 build and physical Apple TV checks. The project is distributed as source. There is no App Store or TestFlight release.
+**1.3.0 build 11 is a source preview.** The redesigned tvOS client still needs an Xcode 27 build and physical Apple TV checks. The Apple TV project is distributed as source. There is no App Store or TestFlight release.
 
 ![Shanghai at night in the web client. The hourly forecast sits beside a map, with daily ranges, air quality and four smaller readings below.](docs/media/web/shanghai.jpg)
 
 These are [live web captures](docs/media/README.md). See [New York in daylight](docs/media/web/new-york.jpg), [tablet](docs/media/web/tablet.jpg), [phone](docs/media/web/phone.jpg), [hourly outlook](docs/media/web/hours.jpg), [day inspector](docs/media/web/day.jpg), [air quality](docs/media/web/air.jpg) and [astronomy](docs/media/web/astronomy.jpg). Older tvOS captures are marked separately.
+
+## Android and local city search
+
+The [Android app](Android/README.md) bundles the interface, map artwork and city directory. It runs without an account or web hosting. Live forecasts need internet access. In the city list, search for **连云港** to see the city and its six districts and counties. Search **连云港海州** or **花果山街道** for a more specific location. The browser and Android clients also support browsing by province.
 
 ## Run on a Mac
 

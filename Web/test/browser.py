@@ -334,7 +334,7 @@ def exercise(browser, width, height):
         click("nav [data-go=daily]")
         click(".logo")
         query("#city-search").fill("厦门")
-        expect(query("[data-select]")).to_have_count(1)
+        expect(query("[data-select]")).to_have_count(7)
         key("Enter")
         expect(query("#panel")).not_to_be_visible()
         expect(query(".logo")).to_contain_text("厦门")

@@ -31,4 +31,5 @@ let package = Package(
 )
 SWIFT
 export RAYN_TEST_ATLAS="${RAYN_TEST_ATLAS:-$PWD/RAYN/Resources/Assets.xcassets/WeatherAtlas.dataset/WeatherAtlas.bin}"
+export RAYN_TEST_CHINA_PLACES="${RAYN_TEST_CHINA_PLACES:-$PWD/RAYN/Resources/Assets.xcassets/ChinaPlaces.dataset/ChinaPlaces.tsv}"
 swift test --package-path "$root" --jobs 4

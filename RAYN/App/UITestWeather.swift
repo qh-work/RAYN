@@ -35,14 +35,14 @@ struct UITestWeather: ForecastProvider, AirQualityProvider, WeatherAlertProvider
     }
 
     // Preserve the attribution controls without loading an external logo.
-    var dataAttributions: [DataAttribution] { [.openMeteo] }
+    var dataAttributions: [DataAttribution] { [.openMeteo, .wikidata] }
 
     private struct NoDeviceLocation: CurrentLocationProviding {
         var canReuseCurrentLocation: Bool { false }
         func currentLocation() async throws -> SavedLocation { throw LocationServiceError.authorizationDenied }
     }
 
-    func search(query: String) async throws -> [SavedLocation] { [] }
+    func search(query: String) async throws -> [SavedLocation] { ChinaPlaceSearch.bundled.search(query) }
     func data(for request: URLRequest) async throws -> Data { throw URLError(.notConnectedToInternet) }
 
     func fetchForecast(for location: SavedLocation) async throws -> WeatherSnapshot {

@@ -5,15 +5,26 @@ import FoundationNetworking
 
 struct OpenMeteoLocationSearchProvider: LocationSearchProvider {
   private let httpClient: HTTPClient
+  private let includeLocalPlaces: Bool
 
-  init(httpClient: HTTPClient = URLSessionHTTPClient()) {
+  init(httpClient: HTTPClient = URLSessionHTTPClient(), includeLocalPlaces: Bool = true) {
     self.httpClient = httpClient
+    self.includeLocalPlaces = includeLocalPlaces
   }
-  let dataAttributions: [DataAttribution] = [.openMeteo, .geoNames]
+
+  var dataAttributions: [DataAttribution] {
+    includeLocalPlaces ? [.wikidata, .openMeteo, .geoNames] : [.openMeteo, .geoNames]
+  }
 
   func search(query: String) async throws -> [SavedLocation] {
+    try Task.checkCancellation()
     let searchPlan = Self.searchRequest(for: query)
     guard !searchPlan.name.isEmpty else { return [] }
+    if includeLocalPlaces {
+      let local = ChinaPlaceSearch.bundled.search(query)
+      try Task.checkCancellation()
+      if !local.isEmpty { return local }
+    }
     var components = URLComponents(string: "https://geocoding-api.open-meteo.com/v1/search")
     var queryItems = [
       URLQueryItem(name: "name", value: searchPlan.name),
