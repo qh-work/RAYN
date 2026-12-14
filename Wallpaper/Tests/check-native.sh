@@ -25,7 +25,11 @@ frameworks=(-framework Cocoa -framework CoreGraphics -framework WebKit)
 
 "${compiler[@]}" -arch arm64 -arch x86_64 "$wallpaper/Native/main.m" \
     "${frameworks[@]}" -o "$work/RAYNWallpaper"
-xcrun --sdk macosx lipo "$work/RAYNWallpaper" -verify_arch arm64 x86_64
+architectures="$(xcrun --sdk macosx lipo -archs "$work/RAYNWallpaper")"
+if [[ " $architectures " != *" arm64 "* || " $architectures " != *" x86_64 "* ]]; then
+    printf 'Missing architecture in RAYNWallpaper (%s).\n' "$architectures" >&2
+    exit 1
+fi
 printf 'Wallpaper host built for Apple silicon and Intel. Running local tests on %s.\n' "$host"
 
 "${compiler[@]}" -arch "$host" "$wallpaper/Tests/native-test.m" \
