@@ -1,4 +1,8 @@
 #include "services.hpp"
+#include "advice.hpp"
+#include "cma.hpp"
+#include <cstdio>
+#include <ctime>
 #include <shlobj.h>
 #include <winhttp.h>
 
@@ -15,62 +19,120 @@ struct Connection {
     explicit operator bool() const { return h != nullptr; }
 };
 
-std::string get(const wchar_t* host, const std::string& path, Result& task) {
-    if (task.cancelled)
-        return {};
-    const ULONGLONG deadline = GetTickCount64() + 19000;
-    // Respect a manually configured Windows proxy (and its bypass list).
-    // For PAC/WPAD use WinHTTP's automatic proxy resolution.
-    WINHTTP_CURRENT_USER_IE_PROXY_CONFIG proxy{};
-    WinHttpGetIEProxyConfigForCurrentUser(&proxy);
-    bool fixedProxy = proxy.lpszProxy && *proxy.lpszProxy && !proxy.lpszAutoConfigUrl;
-    Connection session(WinHttpOpen(
-        L"RAYN-Weather/1.0", fixedProxy ? WINHTTP_ACCESS_TYPE_NAMED_PROXY : WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-        fixedProxy ? proxy.lpszProxy : WINHTTP_NO_PROXY_NAME,
-        fixedProxy ? proxy.lpszProxyBypass : WINHTTP_NO_PROXY_BYPASS, 0));
-    GlobalFree(proxy.lpszAutoConfigUrl);
-    GlobalFree(proxy.lpszProxy);
-    GlobalFree(proxy.lpszProxyBypass);
-    if (!session && !fixedProxy) {
-        session.h = WinHttpOpen(L"RAYN-Weather/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
-                                WINHTTP_NO_PROXY_BYPASS, 0);
+// One client per worker. Reading multiple CAP documents reuses the same
+// HTTPS connection, with a shared deadline for the whole lookup.
+struct Client {
+    Connection session{nullptr}, connection{nullptr};
+    const wchar_t* connected = nullptr;
+    Result& task;
+    ULONGLONG deadline = GetTickCount64() + 24000;
+
+    explicit Client(Result& r) : task(r) {
+        // Respect a manually configured Windows proxy (and its bypass list).
+        // For PAC/WPAD use WinHTTP's automatic proxy resolution.
+        WINHTTP_CURRENT_USER_IE_PROXY_CONFIG proxy{};
+        WinHttpGetIEProxyConfigForCurrentUser(&proxy);
+        bool fixedProxy = proxy.lpszProxy && *proxy.lpszProxy && !proxy.lpszAutoConfigUrl;
+        session.h =
+            WinHttpOpen(L"RAYN-Weather/1.0.1 (https://github.com/qh-work/RAYN)",
+                        fixedProxy ? WINHTTP_ACCESS_TYPE_NAMED_PROXY : WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+                        fixedProxy ? proxy.lpszProxy : WINHTTP_NO_PROXY_NAME,
+                        fixedProxy ? proxy.lpszProxyBypass : WINHTTP_NO_PROXY_BYPASS, 0);
+        GlobalFree(proxy.lpszAutoConfigUrl);
+        GlobalFree(proxy.lpszProxy);
+        GlobalFree(proxy.lpszProxyBypass);
+        if (!session && !fixedProxy) {
+            session.h = WinHttpOpen(L"RAYN-Weather/1.0.1 (https://github.com/qh-work/RAYN)",
+                                    WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
+                                    WINHTTP_NO_PROXY_BYPASS, 0);
+        }
+        if (session)
+            WinHttpSetTimeouts(session.h, 5000, 5500, 5000, 8500);
     }
-    if (!session)
-        return {};
-    WinHttpSetTimeouts(session.h, 5000, 5500, 5000, 8500);
-    Connection connection(WinHttpConnect(session.h, host, INTERNET_DEFAULT_HTTPS_PORT, 0));
-    if (!connection)
-        return {};
-    Connection request(WinHttpOpenRequest(connection.h, L"GET", wide(path).c_str(), nullptr, WINHTTP_NO_REFERER,
-                                          WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE));
-    if (!request)
-        return {};
-    DWORD disabled = WINHTTP_DISABLE_COOKIES | WINHTTP_DISABLE_REDIRECTS;
-    if (!WinHttpSetOption(request.h, WINHTTP_OPTION_DISABLE_FEATURE, &disabled, sizeof(disabled)))
-        return {};
-    if (task.cancelled ||
-        !WinHttpSendRequest(request.h, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
-        !WinHttpReceiveResponse(request.h, nullptr))
-        return {};
-    DWORD status = 0, size = sizeof(status);
-    if (!WinHttpQueryHeaders(request.h, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-                             WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX))
-        return {};
-    if (status == 429)
-        task.error = "数据服务请求较多，请稍后刷新。";
-    if (status != 200)
-        return {};
-    std::string bytes;
-    char block[8192];
-    while (!task.cancelled && GetTickCount64() < deadline) {
-        DWORD n = 0;
-        if (!WinHttpReadData(request.h, block, sizeof(block), &n) || bytes.size() + n > 1024 * 1024)
+    std::string get(const wchar_t* host, const std::string& path, size_t limit = 1024 * 1024) {
+        if (!session || task.cancelled || GetTickCount64() >= deadline)
             return {};
-        if (!n)
-            return bytes;
-        bytes.append(block, n);
+        if (!connected || lstrcmpW(connected, host)) {
+            if (connection)
+                WinHttpCloseHandle(connection.h);
+            connection.h = WinHttpConnect(session.h, host, INTERNET_DEFAULT_HTTPS_PORT, 0);
+            connected = host;
+        }
+        if (!connection)
+            return {};
+        Connection request(WinHttpOpenRequest(connection.h, L"GET", wide(path).c_str(), nullptr,
+                                              WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
+                                              WINHTTP_FLAG_SECURE | WINHTTP_FLAG_REFRESH));
+        if (!request)
+            return {};
+        DWORD disabled = WINHTTP_DISABLE_COOKIES | WINHTTP_DISABLE_REDIRECTS;
+        if (!WinHttpSetOption(request.h, WINHTTP_OPTION_DISABLE_FEATURE, &disabled, sizeof(disabled)))
+            return {};
+        if (task.cancelled ||
+            !WinHttpSendRequest(request.h, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0,
+                                0) ||
+            !WinHttpReceiveResponse(request.h, nullptr))
+            return {};
+        DWORD status = 0, size = sizeof(status);
+        if (!WinHttpQueryHeaders(request.h, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                                 WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX))
+            return {};
+        if (status == 429)
+            task.error = "数据服务请求较多，请稍后刷新。";
+        if (status != 200)
+            return {};
+        std::string bytes;
+        DWORD length = 0;
+        size = sizeof(length);
+        if (WinHttpQueryHeaders(request.h, WINHTTP_QUERY_CONTENT_LENGTH | WINHTTP_QUERY_FLAG_NUMBER,
+                                WINHTTP_HEADER_NAME_BY_INDEX, &length, &size, WINHTTP_NO_HEADER_INDEX)) {
+            if (length > limit)
+                return {};
+            bytes.reserve(length);
+        }
+        char block[8192];
+        while (!task.cancelled && GetTickCount64() < deadline) {
+            DWORD n = 0;
+            if (!WinHttpReadData(request.h, block, sizeof(block), &n) || bytes.size() + n > limit)
+                return {};
+            if (!n)
+                return bytes;
+            bytes.append(block, n);
+        }
+        return {};
     }
-    return {};
+};
+
+void lookupWarnings(Result& task) {
+    const auto code = mainlandCode(task.place);
+    if (!code.empty()) {
+        Client client(task);
+        const auto index = readIndex(
+            client.get(L"alert-feed-worldweather-org.s3.amazonaws.com", "/cn-cma-xx/rss.xml", 2 * 1024 * 1024),
+            code, std::time(nullptr));
+        if (index.valid) {
+            std::vector<CmaRecord> records;
+            bool partial = index.partial;
+            for (const auto& link : index.matches) {
+                if (task.cancelled)
+                    return;
+                auto row = readRecord(client.get(L"alert-hub-hko.s3.amazonaws.com", link.path, 192 * 1024),
+                                      code, link.id);
+                // An empty directory selection is distinct from attempts
+                // where no CAP response could be verified.
+                records.push_back(std::move(row));
+            }
+            task.official = recentCMA(std::move(records), partial, std::time(nullptr));
+        }
+    } else if (useNWS(task.place)) {
+        char path[112];
+        std::snprintf(path, sizeof(path), "/alerts/active?point=%.4f,%.4f&status=actual", task.place.latitude,
+                      task.place.longitude);
+        auto body = Client(task).get(L"api.weather.gov", path);
+        task.official = parseNWS(body, std::time(nullptr));
+    }
+    if (!task.official.valid && task.error.empty())
+        task.error = "暂时无法核实官方预警，请查看当地气象台最新消息。";
 }
 
 void process(Result& task) {
@@ -78,17 +140,21 @@ void process(Result& task) {
         return;
     switch (task.kind) {
     case Request::forecast:
-        task.weather = parseWeather(get(L"api.open-meteo.com", queryWeather(task.place), task));
+        task.weather = parseWeather(Client(task).get(L"api.open-meteo.com", queryWeather(task.place)));
+        if (task.weather.valid() && !freshObservation(task.weather, std::time(nullptr))) {
+            task.weather = {};
+            task.error = "天气资料时间异常，请检查系统时间或稍后刷新。";
+        }
         if (!task.weather.valid() && task.error.empty())
             task.error = "天气更新失败，请检查网络后刷新。";
         break;
     case Request::air:
-        task.air = parseAir(get(L"air-quality-api.open-meteo.com", queryAir(task.place), task));
+        task.air = parseAir(Client(task).get(L"air-quality-api.open-meteo.com", queryAir(task.place)));
         if (!task.air.valid() && task.error.empty())
             task.error = "空气质量暂不可用";
         break;
     case Request::lookup: {
-        const auto body = get(L"geocoding-api.open-meteo.com", queryCities(task.term), task);
+        const auto body = Client(task).get(L"geocoding-api.open-meteo.com", queryCities(task.term));
         task.cities = parseCities(body);
         if (task.cities.empty() && task.error.empty()) {
             task.error =
@@ -96,6 +162,9 @@ void process(Result& task) {
         }
         break;
     }
+    case Request::bulletins:
+        lookupWarnings(task);
+        break;
     case Request::position:
         locate(task);
         break;
@@ -188,16 +257,5 @@ bool saveSettings(const Settings& state) {
         return true;
     DeleteFileW(temp.c_str());
     return false;
-}
-
-std::string directoryResource() {
-    auto module = GetModuleHandleW(nullptr);
-    auto key = FindResourceW(module, MAKEINTRESOURCEW(102), RT_RCDATA);
-    if (!key)
-        return {};
-    const auto* data = static_cast<const char*>(LockResource(LoadResource(module, key)));
-    if (!data)
-        return {};
-    return {data, SizeofResource(module, key)};
 }
 } // namespace rayn

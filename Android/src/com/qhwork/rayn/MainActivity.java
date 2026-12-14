@@ -111,7 +111,7 @@ public final class MainActivity extends Activity {
         settings.setGeolocationEnabled(true);
         settings.setJavaScriptEnabled(true);
         settings.setTextZoom(100);
-        settings.setUserAgentString(settings.getUserAgentString() + " RAYN/1.0.1 (https://github.com/qh-work/RAYN)");
+        settings.setUserAgentString(settings.getUserAgentString() + " " + WeatherPolicy.CLIENT);
         CookieManager.getInstance().setAcceptThirdPartyCookies(browser, false);
         WebView.setWebContentsDebuggingEnabled(false);
         browser.setBackgroundColor(NIGHT);
@@ -129,7 +129,11 @@ public final class MainActivity extends Activity {
         @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             String url = request.getUrl().toString();
             if (!"GET".equals(request.getMethod())) return denied();
-            if (!request.isForMainFrame()) return WeatherPolicy.subresource(url) ? null : denied();
+            if (!request.isForMainFrame()) {
+                if (request.isRedirect()) return denied();
+                if (WeatherPolicy.CMA_INDEX.equals(url)) return alertIndex(request);
+                return WeatherPolicy.subresource(url) ? null : denied();
+            }
             if (!WeatherPolicy.localPage(url)) return denied();
             try {
                 InputStream document = getAssets().open("index.html");
@@ -146,6 +150,29 @@ public final class MainActivity extends Activity {
             }
         }
 
+        // WebView calls this interceptor off the UI thread. The alerts page
+        // requests the fixed feed only when the user opens its detail view.
+        private WebResourceResponse alertIndex(WebResourceRequest request) {
+            for (Map.Entry<String, String> header : request.getRequestHeaders().entrySet()) {
+                if ("Origin".equalsIgnoreCase(header.getKey()) && !WeatherPolicy.localOrigin(header.getValue())) {
+                    return denied();
+                }
+            }
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Access-Control-Allow-Origin", WeatherPolicy.ORIGIN);
+            headers.put("X-Content-Type-Options", "nosniff");
+            headers.put("Cache-Control", "no-store");
+            try {
+                byte[] data = AlertIndex.read();
+                headers.put("Content-Length", Integer.toString(data.length));
+                return new WebResourceResponse("application/rss+xml", "UTF-8", 200, "OK", headers,
+                    new ByteArrayInputStream(data));
+            } catch (IOException | SecurityException unavailable) {
+                return new WebResourceResponse("text/plain", "UTF-8", 503, "Service Unavailable", headers,
+                    new ByteArrayInputStream(new byte[0]));
+            }
+        }
+
         private WebResourceResponse denied() {
             return new WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", new HashMap<>(),
                 new ByteArrayInputStream(new byte[0]));
@@ -155,11 +182,12 @@ public final class MainActivity extends Activity {
             if (!request.isForMainFrame()) return true;
             Uri uri = request.getUrl();
             if (WeatherPolicy.localPage(uri.toString())) return false;
-            if (request.hasGesture() && WeatherPolicy.externalCredit(uri.toString())) {
+            if (request.hasGesture() && !request.isRedirect() && "GET".equals(request.getMethod())
+                    && WeatherPolicy.externalCredit(uri.toString())) {
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE));
-                } catch (ActivityNotFoundException missing) {
-                    Toast.makeText(MainActivity.this, "没有可打开此链接的浏览器", Toast.LENGTH_SHORT).show();
+                } catch (ActivityNotFoundException | SecurityException unavailable) {
+                    Toast.makeText(MainActivity.this, "无法打开浏览器，请检查系统设置", Toast.LENGTH_SHORT).show();
                 }
             }
             return true;

@@ -1,5 +1,6 @@
 #pragma once
 #include "model.hpp"
+#include "official.hpp"
 #include <windows.h>
 #include <memory>
 #include <atomic>
@@ -23,7 +24,7 @@ inline std::string utf8(const std::wstring& s) {
 }
 
 constexpr UINT completeMessage = WM_APP + 21;
-enum class Request { forecast, air, lookup, position };
+enum class Request { forecast, air, lookup, position, bulletins };
 struct Result;
 using Token = std::shared_ptr<Result>;
 
@@ -35,6 +36,7 @@ struct Result {
     std::string term;
     Weather weather;
     Air air;
+    Official official;
     std::vector<Place> cities;
     std::string error;
 };
@@ -44,5 +46,4 @@ Token submit(HWND window, Request kind, const Place& place, const std::string& t
 void cancel(Token& task);
 Settings loadSettings();
 bool saveSettings(const Settings&);
-std::string directoryResource();
 } // namespace rayn

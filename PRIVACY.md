@@ -2,7 +2,7 @@
 
 Last updated 14 December 2026 · Maintained by [QHWORK](AUTHORS.md)
 
-**You can use RAYN without sharing your device location.** Choose a city by name. The apps contact weather services directly. RAYN has no accounts, ads, analytics or tracking SDKs. The project maintainer receives no copy of your searches, location, saved cities or preferences through the apps.
+**You can use RAYN without sharing your device location.** Choose a city by name. Forecasts are requested directly from weather providers. The browser uses a separate public directory for mainland Chinese bulletins, as described below. RAYN has no accounts, ads, analytics or tracking SDKs. The project maintainer receives no copy of your searches, location, saved cities or preferences through the apps.
 
 ## Apple TV
 
@@ -12,6 +12,10 @@ Last updated 14 December 2026 · Maintained by [QHWORK](AUTHORS.md)
 - **Local data.** tvOS preferences hold settings, upgrade flags, saved cities with coordinates and time zones, and the selected city's ID. RAYN keeps weather, device locations and radar tiles in memory. Its weather and search requests use a temporary network session. Local performance diagnostics exclude coordinates, searches and weather values.
 
 To stop using device location, turn off **Settings → Cities & Location → Use Current Location**. You can also revoke permission in Apple TV's Location Services settings. Remove individual cities with the trash button under **Saved Locations**. Deleting the app clears its local preferences.
+
+## Windows
+
+The widget stores window placement, display preferences and the last manually selected place in `%LOCALAPPDATA%\RAYN\weather.json`. It reads device location once on request, rounds to two decimals for weather lookups and keeps it in memory. An online place lookup runs only on request. Exit from the tray to stop updates. Delete the preferences file while the app is closed to reset it.
 
 ## Android
 
@@ -39,7 +43,9 @@ All live versions refresh weather while in use. For a city you pick, RAYN uses i
 | --- | --- |
 | Online search after a local miss | [Open-Meteo](https://open-meteo.com/en/terms) receives the search name, language and sometimes a country filter to find cities. |
 | Weather and air quality | Open-Meteo receives coordinates to return forecasts and air quality. Viewing Astronomy or marine conditions can also request sea conditions for that point. |
-| Official alerts | RAYN sends coordinates for recognized US locations to the [National Weather Service](https://www.weather.gov/privacy) to check active warnings. The browser supplies no country label with a location reading, so choose a US city by name for alerts. |
+| Outfit guidance and short-term risks | Computed on the device from the weather data. No profile, new permission or additional location lookup is required. |
+| Mainland China bulletins | Opening details for a supported named place fetches the same nationwide index, regardless of location. Windows, Android and Apple TV fetch the public feed directly. Browsers including local HTML request the [project-hosted index](https://rayn-weather.majesticshortbread16.chatgpt.site/cma/index.xml) without credentials, query parameters or a referrer. Matching runs locally. All clients request up to eight original CAP files from the alert hub. Hosts can see the client IP address. File IDs can indicate the region being read. |
+| US alerts | RAYN sends coordinates for recognized US locations to the [National Weather Service](https://www.weather.gov/privacy) to check active warnings. The browser supplies no country label with a location reading, so choose a US city by name for alerts. |
 | Radar | Opening radar, including through automatic rotation on Apple TV, sends map bounds, tile numbers or center coordinates to [NOAA](https://www.noaa.gov/protecting-your-privacy) for the contiguous US or [RainViewer](https://www.rainviewer.com/privacy.html) elsewhere or as a fallback. |
 | Radar base maps | In the radar view, Apple TV uses Apple Maps. The live web app requests visible tiles from [OpenStreetMap](https://osmfoundation.org/wiki/Privacy_Policy) when served over HTTP or HTTPS. |
 

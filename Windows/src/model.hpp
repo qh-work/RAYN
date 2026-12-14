@@ -19,6 +19,7 @@ enum class Size { small, medium, large };
 struct Place {
     std::string id, name, area;
     double latitude = 0, longitude = 0;
+    std::string countryCode{};
     bool device() const { return id == "device"; }
     bool valid() const {
         return !id.empty() && !name.empty() && std::abs(latitude) <= 90 && std::abs(longitude) <= 180;
@@ -38,6 +39,8 @@ struct Hour {
     double temp = missing;
     int code = -1, rain = missing;
     bool day = true;
+    double wind = missing, gust = missing;
+    double apparent = missing, visibility = missing, uv = missing;
 };
 
 struct Day {
@@ -102,21 +105,10 @@ std::vector<Place> parseCities(const std::string&);
 Settings parseSettings(const std::string&);
 std::string serializeSettings(const Settings&);
 
-class Directory {
-    struct Entry {
-        Place place;
-        std::string key, pinyin, context, aliases;
-        bool district;
-    };
-    std::vector<Entry> entries;
-    std::vector<Place> favorites;
-
-public:
-    // The directory is only loaded while selecting a city.
-    explicit Directory(const std::string& tsv);
-    std::vector<Place> search(const std::string& term, size_t limit = 10) const;
-    size_t count() const { return entries.size(); }
-};
+namespace Directory {
+size_t count();
+std::vector<Place> search(const std::string& term, size_t limit = 10);
+} // namespace Directory
 
 std::string compact(const std::string& name);
 std::string encode(const std::string& value);

@@ -1,4 +1,5 @@
 import { requestJSON } from './weather.js';
+import { supportsChina } from './cma.js';
 
 const endpoint = 'https://api.weather.gov/alerts/active';
 const usNames = new Set([
@@ -71,7 +72,10 @@ function activeAlerts(data, now) {
 
         seen.add(feature.id);
         const rank = Math.max(0, severities.indexOf(message.severity));
-        alerts.push({ rank, item: { title, detail, instruction, startDate, endDate } });
+        const item = { title, detail, instruction, startDate, endDate };
+        const issuer = typeof message.senderName === 'string' ? message.senderName.trim() : '';
+        if (issuer && !/[_@<>\r\n]/.test(issuer)) item.issuer = issuer;
+        alerts.push({ rank, item });
     }
     alerts.sort((a, b) => b.rank - a.rank || b.item.startDate - a.item.startDate);
     return alerts.map((alert) => alert.item);
@@ -98,4 +102,98 @@ export async function fetchAlerts(place, options = {}) {
     );
     const checkedAt = Date.now() / 1000;
     return { checkedAt, alerts: activeAlerts(data, checkedAt) };
+}
+
+// The manual link is identical everywhere. Never pass an address, search
+// query or coordinates to an external website. GPS alone is not a country.
+function officialSite(place) {
+    if (inUnitedStates(place))
+        return { name: '美国国家气象局', label: '美国国家气象局 · NWS', url: 'https://www.weather.gov/' };
+    const china = /^[A-Z]{2}$/.test(place?.countryCode)
+        ? place.countryCode === 'CN'
+        : /^(?:中国|中國|中华人民共和国|中華人民共和國|China|CN)$/i.test(
+              typeof place?.country === 'string' ? place.country.trim() : ''
+          );
+    if (china || supportsChina(place))
+        return {
+            name: '中央气象台',
+            label: '中央气象台 · 预警信号',
+            url: 'https://www.nmc.cn/publish/alarm.html'
+        };
+}
+
+export const alertLifetime = 600;
+
+// Official status has its own clock. The forecast's age is irrelevant,
+// and an expired record cannot prove that there are no new notices.
+function recentStatus(data, state, site, now) {
+    const base = { site, checked: data?.checkedAt, items: [], recent: true };
+    if (state === 'unsupported') return { ...base, kind: 'unsupported' };
+    if (state === 'failed') return { ...base, kind: 'failed' };
+    if (state === 'loading') return { ...base, kind: 'loading' };
+    if (state !== 'ready') return { ...base, kind: 'manual' };
+    if (!data?.recent || !Number.isFinite(base.checked) || !Array.isArray(data.alerts))
+        return { ...base, kind: 'failed' };
+    if (base.checked > now || now - base.checked >= alertLifetime) return { ...base, kind: 'stale' };
+    const items = data.alerts.filter(
+        (item) =>
+            item &&
+            typeof item.title === 'string' &&
+            item.title.trim() &&
+            Number.isFinite(item.startDate) &&
+            item.startDate > now - 86400 &&
+            item.startDate <= now &&
+            (item.publishedAt === undefined ||
+                (Number.isFinite(item.publishedAt) &&
+                    item.publishedAt > now - 86400 &&
+                    item.publishedAt <= now)) &&
+            (item.cancelled || item.endDate === null || (Number.isFinite(item.endDate) && item.endDate > now))
+    );
+    return { ...base, items, partial: data.partial, kind: 'recent' };
+}
+
+export function officialStatus({ alertState, chinaState, d, place, now, sampleMode, notices }) {
+    const data = notices ?? d;
+    const site = officialSite(place ?? d?.location);
+    const checked = data?.alertsCheckedAt;
+    const list = data?.alerts;
+    const pending = Array.isArray(list) && list.some((item) => item?.startDate <= now && item?.endDate > now);
+    const status = { site, checked, items: [], pending };
+    if (sampleMode) return { ...status, kind: 'sample' };
+    if (supportsChina(place ?? d?.location)) return recentStatus(data?.china, chinaState, site, now);
+    if (!alertState || alertState === 'unsupported') return { ...status, kind: 'unsupported' };
+    if (alertState === 'failed') return { ...status, kind: 'failed' };
+    if (alertState !== 'ready') return { ...status, kind: 'loading' };
+    if (
+        !Number.isFinite(checked) ||
+        !Array.isArray(list) ||
+        list.some(
+            (item) =>
+                !Number.isFinite(item?.startDate) ||
+                !Number.isFinite(item.endDate) ||
+                item.startDate >= item.endDate ||
+                typeof item.title !== 'string' ||
+                !item.title.trim()
+        )
+    )
+        return { ...status, kind: 'failed' };
+    if (checked > now || now - checked >= alertLifetime) return { ...status, kind: 'stale' };
+    const items = list.filter((item) => item.startDate <= now && item.endDate > now);
+    return { ...status, items, kind: items.length ? 'active' : list.length ? 'stale' : 'clear' };
+}
+
+// An expiry can occur between two minute ticks, including while the detail
+// is open. A cancellation remains a historical record until its 24-hour mark.
+export function nextOfficialChange(status) {
+    if (!['active', 'clear', 'recent'].includes(status?.kind)) return null;
+    let cutoff = status.checked + alertLifetime;
+    for (const record of status.items) {
+        if (status.recent)
+            cutoff = Math.min(
+                cutoff,
+                Math.min(record.startDate, record.publishedAt ?? record.startDate) + 86400
+            );
+        if (!record.cancelled && Number.isFinite(record.endDate)) cutoff = Math.min(cutoff, record.endDate);
+    }
+    return cutoff;
 }

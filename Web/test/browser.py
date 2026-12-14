@@ -81,6 +81,9 @@ def exercise(browser, width, height):
             data = air(provider_time)
         elif url.hostname == "marine-api.open-meteo.com":
             data = {"current": {"wave_height": None}}
+        elif route.request.url == "https://rayn-weather.majesticshortbread16.chatgpt.site/cma/index.xml":
+            route.fulfill(status=503, json={"error": True}, headers={"Access-Control-Allow-Origin": "*"})
+            return
         elif url.hostname == "geocoding-api.open-meteo.com":
             data = {"results": [{"id": 7878, "name": "厦门", "admin1": "福建省", "country": "中国",
                                  "latitude": 24.48, "longitude": 118.08, "timezone": "Asia/Shanghai"}]}

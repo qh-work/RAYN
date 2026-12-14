@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Apple TV 1.3.0 build 12, Android 1.0.2, Windows 1.0.1 and live web
+
+- Added clothing suggestions based on apparent temperature, layers for changes in weather and a six-hour outlook for local hazards.
+- Added on-demand mainland Chinese CAP bulletins with local area checks, updates and withdrawals. Separated official status, coverage gaps, failures and model-based risks.
+- Added outfit and priority risk labels to all three native Windows widget sizes. The single executable uses an immutable place index and partial redraws.
+- Updated the live site, single HTML file and signed Android app. The Android update preserves the original package and signing certificate.
+
 ### 1.3.0 build 11 · source candidate
 
 - Rebuilt the tvOS home view around the local reading, hour strip, daily ranges, air quality, four smaller readings and a local map. Added date-specific hourly exploration, stable focus after returning, a layered app icon and two static Top Shelf sizes.

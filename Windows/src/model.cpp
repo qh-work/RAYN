@@ -1,7 +1,5 @@
 #include "model.hpp"
-#include <cctype>
 #include <cstdio>
-#include <sstream>
 
 namespace rayn {
 
@@ -123,9 +121,15 @@ std::string weekday(int index) {
 // All dates come from the forecast grid in the selected place's local time.
 // Never convert them through the PC's current UTC offset or time zone.
 int weekdayOf(const std::string& iso) {
-    int y, m, d;
-    if (iso.size() < 10 || iso[4] != '-' || iso[7] != '-' ||
-        std::sscanf(iso.c_str(), "%4d-%2d-%2d", &y, &m, &d) != 3 || y < 1900 || m < 1 || m > 12 || d < 1)
+    if (iso.size() < 10 || iso[4] != '-' || iso[7] != '-')
+        return -1;
+    for (int i : {0, 1, 2, 3, 5, 6, 8, 9})
+        if (iso[i] < '0' || iso[i] > '9')
+            return -1;
+    const auto pair = [&](int i) { return (iso[i] - '0') * 10 + iso[i + 1] - '0'; };
+    int y = pair(0) * 100 + pair(2);
+    const int m = pair(5), d = pair(8);
+    if (y < 1900 || m < 1 || m > 12 || d < 1)
         return -1;
     const bool leap = !(y % 400) || (!(y % 4) && y % 100);
     const int lengths[] = {31, 28 + leap, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
@@ -167,8 +171,9 @@ std::string queryWeather(const Place& p) {
     return "/v1/forecast?" + coordinates(p) +
            "&forecast_days=10"
            "&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m,"
-           "wind_speed_10m,wind_direction_10m,is_day,surface_pressure,visibility"
-           "&hourly=temperature_2m,weather_code,is_day,precipitation_probability"
+           "wind_speed_10m,wind_gusts_10m,wind_direction_10m,is_day,surface_pressure,visibility"
+           "&hourly=temperature_2m,weather_code,is_day,precipitation_probability,wind_speed_10m,wind_gusts_10m"
+           ",apparent_temperature,visibility,uv_index"
            "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,"
            "sunrise,sunset,uv_index_max,wind_speed_10m_max,precipitation_sum";
 }
@@ -205,68 +210,4 @@ std::string compact(const std::string& name) {
     return out;
 }
 
-Directory::Directory(const std::string& tsv) {
-    std::istringstream input(tsv);
-    std::string line;
-    entries.reserve(3400);
-    while (std::getline(input, line)) {
-        std::istringstream parts(line);
-        std::string id, name, area, lat, lon, primary, pinyin, context, aliases, kind;
-        if (!std::getline(parts, id, '\t') || !std::getline(parts, name, '\t') ||
-            !std::getline(parts, area, '\t') || !std::getline(parts, lat, '\t') ||
-            !std::getline(parts, lon, '\t') || !std::getline(parts, primary, '\t') ||
-            !std::getline(parts, pinyin, '\t') || !std::getline(parts, context, '\t') ||
-            !std::getline(parts, aliases, '\t') || !std::getline(parts, kind))
-            continue;
-        Place place{id, name, area, std::strtod(lat.c_str(), nullptr), std::strtod(lon.c_str(), nullptr)};
-        if (!place.valid())
-            continue;
-        if (kind == "preset")
-            favorites.push_back(place);
-        entries.push_back({std::move(place), primary, pinyin, context, aliases, kind == "district"});
-    }
-}
-
-std::vector<Place> Directory::search(const std::string& raw, size_t limit) const {
-    const auto term = compact(raw);
-    if (term.empty()) {
-        auto result = favorites;
-        if (result.size() > limit)
-            result.resize(limit);
-        return result;
-    }
-    std::vector<std::pair<int, size_t>> ranked;
-    for (size_t i = 0; i < entries.size(); ++i) {
-        const auto& e = entries[i];
-        const auto& name = e.place.name;
-        int rank;
-        if (term == name || term == e.key || term == e.pinyin)
-            rank = 0;
-        else if (e.aliases.find("|" + term + "|") != std::string::npos)
-            rank = 1;
-        else if (!e.key.compare(0, term.size(), term) || !e.pinyin.compare(0, term.size(), term))
-            rank = 2;
-        else if (e.context.find(term) != std::string::npos || e.aliases.find(term) != std::string::npos)
-            rank = 3;
-        else if (e.key.find(term) != std::string::npos || e.pinyin.find(term) != std::string::npos)
-            rank = 4;
-        else
-            continue;
-        ranked.emplace_back(rank * 2 + e.district, i);
-    }
-    std::sort(ranked.begin(), ranked.end());
-    std::vector<Place> result;
-    for (auto& match : ranked) {
-        if (result.size() >= limit)
-            break;
-        const auto& place = entries[match.second].place;
-        // Merge the standard shortcuts with the equivalent municipality.
-        if (std::none_of(result.begin(), result.end(), [&](const Place& p) {
-                return place.name == p.name && std::abs(place.latitude - p.latitude) < .15 &&
-                       std::abs(place.longitude - p.longitude) < .15;
-            }))
-            result.push_back(place);
-    }
-    return result;
-}
 } // namespace rayn

@@ -124,7 +124,7 @@ function hourlyPoint(row) {
     return {
         ...conditions(row),
         time: row.time,
-        apparentTemperature: required(row.apparent_temperature),
+        apparentTemperature: optional(row.apparent_temperature),
         precipitationProbability: required(row.precipitation_probability, 0, 100),
         snowfall: required(row.snowfall, 0),
         windGust: optional(row.wind_gusts_10m, 0),
@@ -235,7 +235,7 @@ function currentConditions(row, today, hour) {
         moonset,
         daylightDuration,
         precipitationProbability: hour.precipitationProbability,
-        feelsLike: required(row.apparent_temperature),
+        feelsLike: optional(row.apparent_temperature),
         dewPoint: required(row.dew_point_2m),
         relativeHumidity: required(row.relative_humidity_2m, 0, 100),
         pressure: required(row.pressure_msl),
@@ -276,7 +276,8 @@ function summary(current, hourly, theme) {
     if (current.uvIndex >= 6) insights.push('紫外线较强，外出注意防晒。');
     return {
         headline: '今天最低 ' + Math.round(current.low) + '℃，最高 ' + Math.round(current.high) + '℃。',
-        detail: '当前 ' + Math.round(current.temperature) + '℃，体感 ' + Math.round(current.feelsLike) + '℃。',
+        detail: '当前 ' + Math.round(current.temperature) + '℃' +
+            (Number.isFinite(current.feelsLike) ? '，体感 ' + Math.round(current.feelsLike) + '℃。' : '。'),
         insights,
         hasAlert:
             ['storm', 'hail', 'freezingRain', 'snow'].includes(theme) ||

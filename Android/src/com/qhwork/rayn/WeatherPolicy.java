@@ -11,6 +11,14 @@ import java.util.regex.Pattern;
 final class WeatherPolicy {
     static final String ORIGIN = "https://appassets.androidplatform.net";
     static final String HOME = ORIGIN + "/index.html";
+    static final String CLIENT = "RAYN/1.0.2 (https://github.com/qh-work/RAYN)";
+    // The index is served only by the fixed native reader. Individual CAP
+    // documents already support CORS and are fetched directly by WebView.
+    static final String CMA_INDEX = "https://alert-feed-worldweather-org.s3.amazonaws.com/cn-cma-xx/rss.xml";
+    private static final String CMA_REPORTS = "https://alert-hub-hko.s3.amazonaws.com/cn-cma-xx/";
+    private static final Pattern CMA_DOCUMENT = Pattern.compile(Pattern.quote(CMA_REPORTS)
+        + "([0-9]{4})/(0[1-9]|1[0-2])/(0[1-9]|[12][0-9]|3[01])/([01][0-9]|2[0-3])/([0-5][0-9])/"
+        + "\\1-\\2-\\3-\\4-\\5-[0-5][0-9]-[0-9]{3}-[0-9a-f]{5}\\.xml");
     private static final String NOAA = "https://opengeo.ncep.noaa.gov/geoserver/conus/conus_bref_qcd/ows";
     private static final String RADAR = "https://tilecache.rainviewer.com/v2/radar/";
     private static final String MAP = "https://tile.openstreetmap.org/7/";
@@ -23,10 +31,12 @@ final class WeatherPolicy {
         "https://api.rainviewer.com/public/weather-maps.json",
         NOAA
     );
+    // Links opened in a separate browser after a tap. These grant no WebView network access.
     private static final List<String> CREDITS = Arrays.asList(
         "https://open-meteo.com/", "https://open-meteo.com/en/docs/marine-weather-api",
         "https://creativecommons.org/licenses/by/4.0/", "https://www.geonames.org/",
         "https://www.wikidata.org/wiki/Wikidata:Licensing", "https://www.weather.gov/",
+        "https://www.nmc.cn/publish/alarm.html",
         "https://www.naturalearthdata.com/", "https://opengeo.ncep.noaa.gov/",
         "https://www.rainviewer.com/", "https://www.openstreetmap.org/copyright",
         "https://images.nasa.gov/details/GSFC_20171208_Archive_e000868", "https://openfontlicense.org/",
@@ -70,6 +80,7 @@ final class WeatherPolicy {
 
     static boolean provider(String value) {
         if (value == null) return false;
+        if (value.startsWith(CMA_REPORTS)) return CMA_DOCUMENT.matcher(value).matches();
         try {
             URI request = new URI(value);
             if (!"https".equals(request.getScheme()) || request.getHost() == null
@@ -92,6 +103,6 @@ final class WeatherPolicy {
         return "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; "
             + "script-src 'sha256-" + digest + "'; style-src 'unsafe-inline'; font-src data:; "
             + "img-src blob: data: " + MAP + " " + NOAA + "; connect-src "
-            + String.join(" ", SERVICES) + " " + RADAR + ";";
+            + String.join(" ", SERVICES) + " " + RADAR + " " + CMA_INDEX + " " + CMA_REPORTS + ";";
     }
 }

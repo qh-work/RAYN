@@ -1,4 +1,6 @@
 #include "model.hpp"
+#include "advice.hpp"
+#include "official.hpp"
 #include <cassert>
 #include <fstream>
 #include <iostream>
@@ -13,12 +15,92 @@ std::string file(const std::string& path) {
     return buffer.str();
 }
 
+void guidance() {
+    assert(adviceFor({}).outfit.empty());
+    Weather w;
+    w.now = {"2026-05-01T22:15", 21, 0, 1, false, 9, 11};
+    w.visibility = 12000;
+    w.days.emplace_back();
+    w.offset = 8 * 3600;
+    const auto observation = parseCAPTime("2026-05-01T14:15:00Z");
+    assert(freshObservation(w, observation) && freshObservation(w, observation + 7199));
+    assert(!freshObservation(w, observation + 7200) && !freshObservation(w, observation - 301));
+    auto& d = w.days.front();
+    d.low = 11;
+    d.high = 21;
+    for (const auto& p :
+         {std::pair<double, int>{7.9, 0}, {8, 1}, {15.9, 1}, {16, 2}, {23.9, 2}, {24, 3}, {28.9, 3}, {29, 4}}) {
+        w.feels = p.first;
+        assert(clothingLevel(p.first) == p.second);
+        assert(adviceFor(w).outfit == clothingName(p.first));
+    }
+    w.feels = missing;
+    assert(adviceFor(w).grade == "舒适");
+    assert(!adviceFor(w).extra.empty());
+    d.low = 12;
+    assert(adviceFor(w).extra.empty());
+    for (const auto* t : {"2026-05-01T23:00", "2026-05-02T00:00", "2026-05-02T01:00", "2026-05-02T02:00",
+                          "2026-05-02T03:00", "2026-05-02T04:00", "2026-05-02T05:00"}) {
+        w.hours.push_back({t, 21, 0, 0, false, 10, 30, 18, 8000});
+    }
+    w.hours.back().code = 99;
+    const auto quiet = adviceFor(w);
+    assert(quiet.risks.empty() && quiet.complete && quiet.hours.size() == 6);
+    w.hours[1].rain = 60;
+    assert(adviceFor(w).conditions.find("带伞") != std::string::npos);
+    w.hours[2].wind = 30;
+    assert(adviceFor(w).conditions.find("带伞") == std::string::npos && adviceFor(w).risks.empty());
+    w.hours[2].wind = 10;
+    w.wind = 50;
+    w.now.wind = 49.8;
+    assert(adviceFor(w).risks.empty()); // displayed wind rounded up, raw wind below warning level
+    w.now.wind = 9;
+    w.wind = 9;
+    for (int code : {56, 57, 66, 67, 71, 73, 75, 77, 85, 86, 95, 96, 99}) {
+        w.hours[1].code = code;
+        assert(adviceFor(w).conditions.find("带伞") == std::string::npos);
+    }
+    w.hours[1].code = 95;
+    w.hours[2].code = 95;
+    w.hours[3].visibility = 999;
+    w.hours[4].gust = 60;
+    w.hours[4].temp = 35;
+    w.hours[5].temp = -10;
+    w.hours[5].code = 75;
+    const auto risks = adviceFor(w);
+    assert(risks.complete && risks.risks.size() == 6);
+    assert(risks.risks.front().title == "雷暴" && risks.risks.front().time == "明天 00:00");
+    assert(risks.risks.at(1).title == "低能见度");
+    w.hours[1].gust = missing;
+    assert(!adviceFor(w).complete);
+    w.hours.erase(w.hours.begin() + 1);
+    assert(!adviceFor(w).complete && adviceFor(w).hours.size() == 5);
+    Place p{"cn-310115001", "Test", "", 31, 121, "CN"};
+    assert(mainlandCode(p) == "310115001" && !useNWS(p));
+    p.countryCode = "JP";
+    assert(mainlandCode(p).empty());
+    p.countryCode = "CN";
+    p.id = "cn-810000";
+    assert(mainlandCode(p).empty());
+    p.id = "shanghai";
+    assert(mainlandCode(p) == "310000");
+    p = {"remote-1", "Example", "", 40, -74, "US"};
+    assert(useNWS(p) && useNWS(parseSettings(serializeSettings(Settings{p})).manual));
+    p.countryCode = "CA";
+    assert(!useNWS(p));
+    p = {"device", "Device", "美国", 40, -74, "US"};
+    assert(!useNWS(p));
+    std::cout
+        << "PASS hourly layers, temperature bands, wind, overnight risk, missing data and regional scope\n";
+}
+
 int main(int argc, char** argv) {
-    assert(argc > 1);
+    guidance();
     static_assert(recent(1000, 7201000) && !recent(1000, 7201001));
     static_assert(!recent(9000, 100) && !recent(0, 100));
     assert(weekdayOf("2024-02-29") == 4 && weekdayOf("2025-02-29") < 0);
     assert(weekdayOf("2026-12-14") == 1 && weekdayOf("2026-13-14") < 0);
+    assert(weekdayOf("2026-1x-16") < 0 && weekdayOf("2026-01-2x") < 0);
     assert(weekday(weekdayOf("2023-01-01")) == "周日");
     assert(windDirection(360) == std::string("北"));
     assert(temperature(-1.6, false) == "-2°" && temperature(2.4, true) == "36°");
@@ -71,20 +153,28 @@ int main(int argc, char** argv) {
     assert(restored.left == -50 && !restored.manual.valid());
     assert(restored.size == Size::large && restored.fahrenheit && restored.pinned);
     assert(parseSettings(R"({"size":4,"pinned":"1","left":999999})").left == missing);
-    Directory directory(file(argv[1]));
-    assert(directory.count() > 3200);
-    assert(directory.search("").size() == 10);
+    assert(Directory::count() > 3200);
+    assert(Directory::search("").size() == 10);
     for (const char* s : {"广州", "Guang Zhou", "朝阳区", "杭州市", "香港", "上海市浦东新区", "浦东新区",
                           "广东深圳南山", "beijing", "海淀", "上海"}) {
-        assert(!directory.search(s).empty());
+        assert(!Directory::search(s).empty());
     }
-    assert(directory.search("广东深圳南山").at(0).name == "南山区");
-    assert(directory.search("ChaoYang").size() > 1);
-    assert(directory.search("not-a-real-name-zzzyy").empty());
-    s.manual = directory.search("北京").front();
+    assert(Directory::search("广东深圳南山").at(0).name == "南山区");
+    assert(Directory::search("shenzhennanshan").front().name == "南山区");
+    assert(Directory::search("ChaoYang").size() > 1);
+    assert(Directory::search("not-a-real-name-zzzyy").empty());
+    assert(Directory::search("", 0).empty() && Directory::search("市", 0).empty());
+    assert(Directory::search("", 3).size() == 3 && Directory::search("市", 3).size() == 3);
+    auto shortcuts = Directory::search("");
+    assert(shortcuts.front().id == "shanghai" && shortcuts.front().longitude == 121.4737);
+    assert(Directory::search("LoN-don").front().longitude == -0.1276);
+    auto exact = Directory::search("BEI JING");
+    assert(exact.front().id == "beijing");
+    assert(std::count_if(exact.begin(), exact.end(), [](const Place& p) { return p.name == "北京"; }) == 1);
+    s.manual = Directory::search("北京").front();
     assert(parseSettings(serializeSettings(s)).manual.name == "北京");
-    if (argc >= 3) {
-        std::string path = argv[2];
+    if (argc >= 2) {
+        std::string path = argv[1];
         const auto w = parseWeather(file(path + "/res1.json"));
         const auto a = parseAir(file(path + "/res2.json"));
         const auto g = parseCities(file(path + "/res3.json"));
@@ -95,6 +185,6 @@ int main(int argc, char** argv) {
         std::cout << "PASS captured service responses, " << w.days.size() << " days, " << w.hours.size()
                   << " time slots, EAQI " << a.aqi << ", " << g.size() << " cities\n";
     }
-    std::cout << "PASS weather, calendar, nulls, place lookup, settings and privacy (" << directory.count()
+    std::cout << "PASS weather, calendar, nulls, place lookup, settings and privacy (" << Directory::count()
               << " entries)\n";
 }

@@ -1,6 +1,6 @@
 # RAYN 桌面天气 · Windows
 
-这一版面向 Windows 10 22H2 和 Windows 11 的 x64 电脑。组件和预报窗口都由同一个 Win32 程序绘制，双击不会启动浏览器。下载 Windows 压缩包后，解压到任意可写文件夹，运行 `RAYN.exe` 即可。应用使用当前用户权限，无需安装服务、注册账户或另装运行库。
+这一版面向 Windows 10 22H2 和 Windows 11 的 x64 电脑。组件和预报窗口都由同一个 Win32 程序绘制，双击不会启动浏览器。直接[下载 RAYN.exe](https://qh-work.github.io/RAYN/downloads/windows-v1.0.1/RAYN.exe)，双击运行即可。文件大小为 678.5 KB，可[核对 SHA-256](https://qh-work.github.io/RAYN/downloads/windows-v1.0.1/SHA256SUMS)。已运行旧版时请先从托盘退出，换用新文件即可沿用设置。应用使用当前用户权限，无需安装服务、注册账户或另装运行库。
 
 ![同一份公开预报数据在三种桌面组件上的显示效果](Media/widgets.png)
 
@@ -25,21 +25,33 @@
 | 中 | 356 × 168 | 增加六个时段。临近日出或日落时，会按时间顺序插入对应时刻 |
 | 大 | 356 × 356 | 加上随后五天的预报、降水机会和温差条 |
 
+## 穿衣指数与天气预警
+
+三种尺寸都会显示简短的穿衣建议。有短时风险时优先显示黄色提醒。双击组件打开预报。
+
+- 选择「穿衣指数」或按 `Ctrl + W`。按体感温度分五档，缺少体感时用气温。下方列出未来 6 小时的逐时温度和穿衣建议，连续时段穿法相同就合并显示。衣物建议还会考虑温差、风、雨雪和防晒。
+- 选择「天气预警」或按 `Ctrl + J`。上方是根据天气数据推算的短时风险，下方显示官方来源。按左右键翻阅，使用鼠标滚轮或上下键滚动原文。`Esc` 返回预报。
+- 选择国内目录中的城市、区县或街镇并打开预警页，程序才会按行政区核对中国气象局通报。仅收录过去 24 小时内的部分消息，含更新和解除。通报不一定仍在生效。国内通报使用北京时间，NWS 使用 UTC。请以当地气象部门最新发布为准。
+- 对于明确识别的美国城市，组件或预报显示期间会检查 NWS 生效预警。设备定位只给出坐标，缺少行政归属时仍可看穿衣和短时风险。选择有名称的地点可核对相应官方来源。此应用不作系统推送。
+
+![当天体感与未来六小时的分段穿衣建议](Media/clothing.png)
+
 ## 天气预报
 
 - 按 `Ctrl + F` 或点「切换城市」。用中文、区县名或拼音查询，按上下键选中，回车确认。点击「联网搜索」或按 `Ctrl + Enter` 可以查找更多地区。
 - 点小时栏的箭头、在小时栏滚动，或按左右键看另外 12 小时。点击日期可看气温曲线、降水、最大风速、最高紫外线和日出日落。点「返回实况」或按 `Esc` 返回。
 - 按 `F5` 刷新。按 `Ctrl + 1`、`Ctrl + 2`、`Ctrl + 3` 切换组件尺寸。`Esc` 依次退出选择器、日期详情或预报窗口。
-- 所有时刻按所选城市的当地时间显示。空气质量采用欧洲 AQI，PM2.5 与 PM10 采用微克每立方米。数值为模型数据，可能与附近监测站或国内 AQI 不同。
+- 日常预报按所选城市的当地时间显示。空气质量采用欧洲 AQI，PM2.5 与 PM10 采用微克每立方米。数值为模型数据，可能与附近监测站或国内 AQI 不同。
 
 ![双击组件后打开的原生预报窗口](Media/forecast.png)
 
-两张截图来自隔离的 Wine 10 测试环境，使用公开城市的实际预报。三种尺寸由测试程序调用和应用相同的绘制代码并排展示。已验证实际程序的拖动、双击、切换尺寸、换城、网络恢复和重复启动。Windows 真机的系统定位、屏幕缩放和资源占用仍需在真机确认。
+截图来自隔离的 Wine 10 测试环境，使用公开城市的实际预报。三种尺寸由测试程序调用和应用相同的绘制代码并排展示。已验证实际程序的拖动、双击、切换尺寸、换城、网络恢复和重复启动。Windows 真机的系统定位、屏幕缩放和资源占用仍需在真机确认。
 
 ## 联网与隐私
 
 天气由设备直接向 Open-Meteo 通过 HTTPS 请求，正常情况下约 15 分钟刷新一次。打开预报时再请求空气质量。组件隐藏且预报关闭或最小化时，定时刷新暂停。用户主动刷新和正在进行的请求可能产生额外流量。网络失败会明确提示，之前成功获取的预报最多在内存中保留约两小时，退出即清除。应用没有内置账号、个人密钥、广告或统计服务。
 
+- 全国通报目录由设备直接下载并在本机匹配。设备仅请求最多 8 份相关原文，目录和原文请求不附加搜索词或设备坐标。服务方能看到网络地址和通报编号。美国预警查询会向 NWS 提交所选城市的代表点。预警查询结果最多保留 10 分钟。
 - 默认城市和手动选择的地点按城市或区县代表点查询。本地目录含 3,272 条记录，输入时在本机匹配。只有显式选择联网搜索才把搜索词提交到 Open-Meteo 地名服务。
 - 点「使用当前位置」才向 Windows 请求一次位置。设备经纬度按照两位小数取整后查询天气和空气质量。位置在运行期间使用，不会写入设置文件，不会持续跟踪，也不会通过 IP 猜测地点。下次启动恢复手动城市。
 - `%LOCALAPPDATA%\RAYN\weather.json` 保存上次手动选中的地点及其代表点、尺寸、屏幕位置、温标和置顶偏好。退出后可删除该文件重置设置。应用不会注册开机启动。
@@ -51,21 +63,21 @@
 - [Open-Meteo 天气预报](https://open-meteo.com/en/docs) 与 [使用条款](https://open-meteo.com/en/terms)。预报根据模型网格整理，显示时取整、翻译天气状况并计算时段与温差。公共接口面向符合条件的非商业使用，仍受服务商的访问限制约束。
 - [空气质量](https://open-meteo.com/en/docs/air-quality-api) 由 Copernicus Atmosphere Monitoring Service（CAMS）通过 Open-Meteo 提供。
 - 联网搜索使用 [Open-Meteo Geocoding](https://open-meteo.com/en/docs/geocoding-api) 与 [GeoNames](https://www.geonames.org/)，本地地名取自项目共用的 Wikidata 目录（CC0）。
-- 天气数据采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，GeoNames 采用 [CC BY 4.0](https://www.geonames.org/about.html)。本项目和第三方代码的许可见随附文件。
+- 天气数据采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，GeoNames 采用 [CC BY 4.0](https://www.geonames.org/about.html)。本项目和第三方代码的许可见[内嵌声明](res/notices.txt)，数据来源和使用限制见[项目声明](../NOTICE.md)。
 - 版式参考 Apple 的 [WidgetKit 演示](https://developer.apple.com/videos/play/wwdc2020/10028/?time=610) 与 [桌面组件示例](https://www.apple.com/newsroom/2023/09/macos-sonoma-is-available-today/)。图标和组件由本项目的代码绘制，应用图标沿用 RAYN 自有资源。
 
 ## 从源码构建
 
-在 Linux 上安装 GNU Make、MinGW-w64 的 x86-64 POSIX C++ 编译器、原生 g++ 和 Node.js 20 或更新版本。使用 nlohmann/json 3.11.3 头文件。源码压缩包随附了该依赖，直接在 `Windows` 目录运行 `make -j2` 和 `make test`。从 Git 仓库构建时，也可从系统安装的 `nlohmann-json3-dev` 复制头文件。
+在 Linux 上安装 GNU Make、MinGW-w64 x86-64 Win32 线程模型的 GCC 14、原生 g++、Node.js 20 或更新版本及 nlohmann/json 3.11.3。请保留同级的 Web 目录，构建会从共用地名库生成只读索引。
 
 ```sh
 cd Windows
 mkdir -p out/include
 cp -R /usr/include/nlohmann out/include/
-make -j2 WINCXX=x86_64-w64-mingw32-g++-posix
+make -j2
 make test
 ```
 
-构建产物为 `out/RAYN.exe`。可通过 `JSON_INCLUDE` 指定只含 nlohmann 目录的头文件路径。`make test` 只执行本机数据和目录测试。`make out/network-test.exe` 会生成一个独立 Windows 测试程序，手动运行时通过 WinHTTP 查询公开的城市例子，检查天气、空气质量和地名服务。测试程序不读取设备位置。
+构建产物为 `out/RAYN.exe`。可通过 `JSON_INCLUDE` 指定只含 nlohmann 目录的头文件路径。发布构建使用 LLVM LLD 19。系统能找到对应的 MinGW 链接器时，可在干净目录中使用 `make WINLINK=-fuse-ld=lld`。GNU ld 也可构建，文件大小可能不同。`make test` 校验数据模型、索引、穿衣、风险和 NWS。运行 `make out/paint-test.exe out/cma-test.exe` 可生成两个不联网的 Windows 测试，分别核对六种尺寸的重绘和 CAP 解析。`make out/network-test.exe` 会生成一个独立 Windows 测试程序，手动运行时通过 WinHTTP 查询公开的城市例子，检查天气、空气质量、地名、国内通报和美国预警服务。测试程序不读取设备位置。
 
 `src/model.cpp` 和 `src/json.cpp` 处理天气数据、地名和偏好。`src/services.cpp` 与 `src/location.cpp` 使用 Windows 线程池、WinHTTP 和 WinRT。`src/app.cpp` 管理窗口、消息、托盘和刷新时机。`src/paint.cpp` 使用 GDI+ 和分层窗口。鼠标悬停只重画受影响的区域，关闭或最小化预报窗口会释放其画面缓存。

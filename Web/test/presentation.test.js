@@ -99,6 +99,7 @@ test('provider-controlled place names and alert text stay text', () => {
     const d = {
         location: { name: text },
         current: { weatherCode: 0, isDay: true },
+        alertsCheckedAt: now,
         alerts: [{ title: text, detail: text, instruction: text, startDate: now - 10, endDate: now + 10 }]
     };
     const ctx = { d, f, now, alertState: 'ready', hours: [], days: [], daylight: true };
@@ -148,4 +149,16 @@ test('24-hour chart announces each repeated hour on the autumn day', () => {
     assert.match(page, /01:00 GMT-4/);
     assert.match(page, /01:00 GMT-5/);
     assert.doesNotMatch(page, /02:00 GMT/);
+});
+
+test('hourly apparent temperature trace restarts after a gap and does not draw zero', () => {
+    const f = makeFormat('Asia/Shanghai');
+    const hours = [10, 11, null, 12, 13].map((apparentTemperature, index) => ({
+        time: Date.UTC(2026, 5, 1, index) / 1000, temperature: 12, apparentTemperature,
+        weatherCode: 0, precipitationProbability: 0, windSpeed: 8
+    }));
+    const page = hourly({ hours, index: 2, f });
+    const dashed = page.match(/<path d="([^"]+)" stroke="#ffdc99"/)[1];
+    assert.equal(dashed.replace(/[^ML]/g, ''), 'MLML');
+    assert.match(page, /体感 —/);
 });

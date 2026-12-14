@@ -1,10 +1,10 @@
 #include <windows.h>
 101 ICON "rayn.ico"
-102 RCDATA "places.tsv"
+102 RCDATA "notices.txt"
 1 RT_MANIFEST "rayn.manifest"
 1 VERSIONINFO
-FILEVERSION 1,0,0,0
-PRODUCTVERSION 1,0,0,0
+FILEVERSION 1,0,1,0
+PRODUCTVERSION 1,0,1,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -16,8 +16,8 @@ BEGIN
    VALUE "ProductName", "RAYN"
    VALUE "InternalName", "RAYN"
    VALUE "OriginalFilename", "RAYN.exe"
-   VALUE "FileVersion", "1.0.0"
-   VALUE "ProductVersion", "1.0.0"
+   VALUE "FileVersion", "1.0.1"
+   VALUE "ProductVersion", "1.0.1"
   END
  END
  BLOCK "VarFileInfo"

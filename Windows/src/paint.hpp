@@ -1,5 +1,6 @@
 #pragma once
 #include "services.hpp"
+#include "advice.hpp"
 #include <string>
 #include <vector>
 
@@ -14,6 +15,18 @@ struct Box {
 constexpr Box cityButton{20, 12, 340, 44};
 constexpr Box reloadButton{788, 22, 44, 40};
 constexpr Box changeButton{838, 22, 100, 40};
+constexpr Box wearButton{501, 67, 209, 55};
+constexpr Box warningButton{721, 67, 217, 55};
+constexpr Box closeAdvice{795, 149, 123, 36};
+constexpr Box moreRisks{635, 149, 144, 36};
+constexpr Box noticeLeft{813, 355, 42, 36};
+constexpr Box noticeRight{866, 355, 42, 36};
+constexpr Box recheck{605, 355, 92, 36};
+constexpr Box noticeText{55, 472, 850, 134};
+constexpr Box wearTop{22, 137, 916, 277};
+constexpr Box wearBottom{22, 428, 916, 240};
+constexpr Box riskTop{22, 137, 916, 194};
+constexpr Box riskBottom{22, 345, 916, 323};
 constexpr Box previousButton{848, 137, 38, 36};
 constexpr Box nextButton{892, 137, 38, 36};
 constexpr Box closePicker{686, 48, 48, 44};
@@ -34,11 +47,22 @@ struct Layout {
     int pixelsH(float dpi) const { return int(std::lround((height + 2 * shadow) * dpi)); }
 };
 
+enum class Guide { none, clothing, warnings };
 struct View {
     Settings settings;
     Place place;
     Weather weather;
     Air air;
+    Guide guide = Guide::none;
+    Advice advice;
+    Official official;
+    bool checking = false;
+    std::string officialIssue;
+    int64_t checked = 0;
+    size_t bulletin = 0, risk = 0;
+    const Bulletin* currentNotice() const {
+        return official.valid && bulletin < official.items.size() ? &official.items[bulletin] : nullptr;
+    }
     std::string problem, airIssue;
     bool updating = false, airUpdating = false;
     bool picker = false, searching = false, positioning = false;
@@ -58,6 +82,13 @@ enum Action {
     SearchWorld,
     UseDevice,
     BackToNow,
+    Clothing,
+    Warnings,
+    BackToForecast,
+    CycleRisk,
+    PrevNotice,
+    NextNotice,
+    CheckWarnings,
     RowBase = 100,
     DayBase = 200
 };
@@ -72,18 +103,22 @@ struct PageScale {
 int hitTest(const View&, float x, float y);
 COLORREF headerColor(const View&);
 bool drawWidget(HWND, const View&, float dpi, POINT origin);
+enum class PagePart { clean, all, hours, days, air, results };
 // A single cached background exists only while the detail window is open.
 // Pointer movement repaints the two affected controls, never the weather grid.
 class PageCache {
     struct Image;
     std::unique_ptr<Image> image;
-    bool dirty = true;
+    PagePart dirty = PagePart::all;
 
 public:
     PageCache();
     ~PageCache();
     void reset();
-    void invalidate() { dirty = true; }
+    void invalidate(PagePart part = PagePart::all) {
+        // A coalesced paint covering two independent changes must include both.
+        dirty = dirty == PagePart::clean || dirty == part ? part : PagePart::all;
+    }
     void hover(HWND window, int& current, int next);
     void draw(HDC target, int width, int height, const View& view, bool sizing = false);
 };

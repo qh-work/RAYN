@@ -150,3 +150,11 @@ test('US metadata survives translated labels and rejects a conflicting country n
         assert.deepEqual((await fetchAlerts({ ...newYork, country }, serves([]))).alerts, []);
     }
 });
+
+test('NWS retains the public issuing office without substituting the sender address', async () => {
+    const [item] = (await fetchAlerts(newYork, serves([
+        feature('nws:1', { senderName: 'NWS New York NY', sender: 'unused@example.invalid' })
+    ]))).alerts;
+    assert.equal(item.issuer, 'NWS New York NY');
+    assert.equal(item.sender, undefined);
+});

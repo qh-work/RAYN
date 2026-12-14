@@ -4,13 +4,19 @@ English · [简体中文](README.zh-CN.md) · [Apple TV installation](docs/INSTA
 
 RAYN brings the local forecast to Apple TV, Windows, Android and the browser. Check the temperature and daily range at a glance. Pick an hour, a day or a reading for the detail behind it.
 
-[Open the web app](https://qh-work.github.io/RAYN/) · [Single HTML file in a ZIP](https://qh-work.github.io/RAYN/downloads/android-v1.0.1/RAYN-HTML.zip) · [Android 1.0.1](https://qh-work.github.io/RAYN/downloads/android-v1.0.1/RAYN-Android.apk) · [Checksums](https://qh-work.github.io/RAYN/downloads/android-v1.0.1/SHA256SUMS)
+[Open the web app](https://qh-work.github.io/RAYN/) · [Alternate site](https://rayn-weather.majesticshortbread16.chatgpt.site) · [Single HTML file](https://qh-work.github.io/RAYN/downloads/android-v1.0.2/RAYN.html) · [Android 1.0.2](https://qh-work.github.io/RAYN/downloads/android-v1.0.2/RAYN-Android.apk) · [Windows x64](https://qh-work.github.io/RAYN/downloads/windows-v1.0.1/RAYN.exe)
 
-**Apple TV 1.3.0 build 11 is a source preview.** [Xcode 27.1 built the app and all 100 unit tests passed](https://github.com/qh-work/RAYN/actions/runs/49194822355) on the tvOS 27 simulator. Remote navigation and a signed installation on a physical TV still need verification. There is no App Store or TestFlight release.
+**Apple TV 1.3.0 build 12 is a source preview.** [Xcode 27.1 built the app and all 119 unit tests passed](https://github.com/qh-work/RAYN/actions/runs/49236993015) on the tvOS 27 simulator. Remote navigation and a signed installation on a physical TV still need verification. There is no App Store or TestFlight release.
 
 ![Shanghai at night in the web client. The hourly forecast sits beside a map, with daily ranges, air quality and four smaller readings below.](docs/media/web/shanghai.jpg)
 
 These are [live web captures](docs/media/README.md). See [New York in daylight](docs/media/web/new-york.jpg), [tablet](docs/media/web/tablet.jpg), [phone](docs/media/web/phone.jpg), [hourly outlook](docs/media/web/hours.jpg), [day inspector](docs/media/web/day.jpg), [air quality](docs/media/web/air.jpg) and [astronomy](docs/media/web/astronomy.jpg). Older tvOS captures are marked separately.
+
+## What to wear and weather alerts
+
+Open the two controls below the hourly strip on the web and Android, or at the top of the native Windows forecast. On Apple TV, open the current reading for outfit details or use the alerts control for official reports and risk times.
+
+RAYN uses the apparent temperature when available and considers wind, precipitation, UV and the daily temperature range. The six-hour outlook identifies weather risks locally. Open the alerts view for a named mainland Chinese city or district to consult a limited selection of recent official bulletins. A listed message may already have been superseded. A missing one cannot establish that the area is safe. Recognized US locations can receive active NWS alerts. These are in-app views. Follow local authorities for urgent decisions.
 
 ## Windows desktop
 
@@ -34,7 +40,7 @@ For a regular first launch, open [RAYN.xcodeproj](RAYN.xcodeproj), select the RA
 
 ### Browser
 
-For a portable copy, [download the single-file edition](https://qh-work.github.io/RAYN/downloads/android-v1.0.1/RAYN-HTML.zip), unzip it and open `RAYN.html` in a browser. It requests weather directly without a personal domain, server or account. Some phone preview apps restrict local HTML.
+Open the [single-file edition](https://qh-work.github.io/RAYN/downloads/android-v1.0.2/RAYN.html) or choose **Save link as** to keep `RAYN.html` on your device. Live data needs an internet connection. Some phone preview apps restrict local HTML.
 
 For source development, install Node.js 20 or newer, run the following and open [the local page](http://127.0.0.1:4173/).
 

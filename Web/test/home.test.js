@@ -99,9 +99,10 @@ test('the current scene prioritizes weather, alerts and AQ over astronomy', () =
         current: clear,
         location: { name: '测试城市' },
         airQuality: { europeanAQI: 40 },
+        alertsCheckedAt: now,
         alerts: [{ title: '重要预警', startDate: now - 1, endDate: now + 1 }]
     };
-    const view = home({ now, d, f, days, hours });
+    const view = home({ now, d, f, days, hours, alertState: 'ready' });
     assert.equal((view.match(/class="outlook-row"/g) || []).length, 10);
     assert.match(view, /重要预警/);
     const stale = home({ now, d, f, days, hours, alertState: 'failed' });

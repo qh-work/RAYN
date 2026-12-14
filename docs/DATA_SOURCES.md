@@ -1,6 +1,6 @@
 # Data sources and coverage
 
-RAYN Weather on Apple TV and the live web app contact providers directly. The two clients use the same default services. The optional [WeatherKit build](#weatherkit-on-apple-tv) changes the tvOS forecast provider. The [offline web preview](#demos-and-test-data) shows a timestamped snapshot.
+Apple TV, Windows, Android and web clients request weather directly. The browser uses a shared index for mainland China bulletin lookups. The dedicated [Windows guide](../Windows/README.md) describes the desktop feature set. The optional [WeatherKit build](#weatherkit-on-apple-tv) changes the tvOS forecast provider. The [offline web preview](#demos-and-test-data) shows a timestamped snapshot.
 
 See [Notices and attribution](../NOTICE.md) for usage rights, [Privacy](../PRIVACY.md) for the data sent with requests and [Project provenance](../PROVENANCE.md) for the bundled assets.
 
@@ -13,7 +13,10 @@ See [Notices and attribution](../NOTICE.md) for usage rights, [Privacy](../PRIVA
 | Current conditions, hourly and ten-day forecasts | [Open-Meteo Forecast](https://open-meteo.com/en/docs) | These are weather model estimates for a grid near the selected point. Conditions at a particular station or address can differ. |
 | Air quality | [Open-Meteo Air Quality](https://open-meteo.com/en/docs/air-quality-api) using [Copernicus Atmosphere Monitoring Service](https://atmosphere.copernicus.eu/) data | The six bands use the **European AQI** even for cities in China and the US. Local authorities may use other scales. The index is unitless. The six pollutant concentrations are model estimates in µg/m³. |
 | Marine conditions | [Open-Meteo Marine](https://open-meteo.com/en/docs/marine-weather-api) | Wave height, direction and period, wind waves, swell, surface temperature, currents and sea level depend on the available sea grid. Coverage varies even along the coast. |
-| Official alerts | [US National Weather Service API](https://www.weather.gov/documentation/services-web-api) | The default service checks active alerts for recognized US locations. A failed check, an unsupported location and a successful check with no active alerts are distinct states. |
+| Clothing | Local estimates from the forecast | Apparent temperature is preferred, then actual temperature. Four thresholds at 8, 16, 24 and 29 °C define five clothing bands. Wind, rain, snow, UV and large temperature swings can affect advice. |
+| Weather risks | Local evaluation of the current conditions and next six hours | The model can suggest risks even if official reports are unavailable. An absence of triggers does not rule out hazards. |
+| Mainland China bulletins | [CMA via the public international CAP feed](https://alert-feed-worldweather-org.s3.amazonaws.com/cn-cma-xx/rss.xml) | On demand for a known administrative area. A limited recent list is independent of current warning status. |
+| US alerts | [US National Weather Service API](https://www.weather.gov/documentation/services-web-api) | The default service checks active alerts for recognized US locations. A failed check, an unsupported location and a successful check with no active alerts are distinct states. |
 | Home map | [Natural Earth](https://www.naturalearthdata.com/) geography and the selected city's forecast | Only the central marker shows a temperature. Nearby place names are landmarks. Without a radar timestamp, the map shows no precipitation data. |
 | Precipitation radar | [NOAA OpenGeo](https://opengeo.ncep.noaa.gov/geoserver/www/index.html) or [RainViewer](https://www.rainviewer.com/api/weather-maps-api.html) | Each frame represents a past radar product. Reflectivity in dBZ cannot by itself tell you the rainfall rate at the ground. A blank area can mean missing coverage. |
 
@@ -21,7 +24,11 @@ See [Notices and attribution](../NOTICE.md) for usage rights, [Privacy](../PRIVA
 
 **Air and sea.** Each client requests extra hours so the visible window can move forward between refreshes. The 24-hour air chart aligns the index and PM₂.₅, PM₁₀, O₃, NO₂, SO₂ and CO by timestamp. Missing concentrations leave gaps. Air quality guidance is general and cannot account for individual health conditions. For marine data, both clients request a sea grid cell at the selected coordinates. If the current wave height is missing, they can use the latest hourly wave value from the previous 60 minutes, keeping its original time. Without either value the marine view has no reading.
 
-**Alerts.** Both clients request `/alerts/active` with a point and `status=actual`. They retain the agency's wording and check the effective and expiry times. Tests, cancellations and duplicates are excluded. Browser geolocation supplies coordinates without country metadata. Select a US city by name to enable NWS checks on the web. Forecast summaries and clothing tips are app-generated guidance. For urgent decisions, follow official local warning channels.
+**Short-term risk thresholds.** These include WMO codes 95/96/99 for thunderstorms or hail, 56/57/66/67 for freezing precipitation, 65/82 for heavy rain and 75/86 for heavy snow. Additional triggers include gusts at 60 km/h, wind at 50 km/h, temperatures of at least 35 °C or at most −10 °C, and available visibility readings below 1 km. These are app thresholds. Local authorities choose their own criteria.
+
+**Mainland China.** Opening details checks a nationwide RSS directory, generally limited to the latest 1,000 entries. The browser uses a [fixed public metadata endpoint](https://rayn-weather.majesticshortbread16.chatgpt.site/cma/index.xml) because the original RSS lacks browser CORS permission. The [handler](../Web/tools/bulletin-index.mjs) returns identifiers, timestamps and trusted CAP URLs only. Native apps read the feed directly. Each client matches the selected administrative code locally, including applicable parent areas, then checks the CAP geography and status of up to eight candidates. Public messages are limited to the past 24 hours. Updates and withdrawals can supersede earlier messages. Some reports have no expiry. Feeds may lag, omit an area or use older administrative codes. Please verify the latest issue with the [local meteorological authority](https://www.nmc.cn/publish/alarm.html).
+
+**US alerts.** Clients request `/alerts/active` with a point and `status=actual`. They retain the agency's wording and check the effective and expiry times. Tests, cancellations and duplicates are excluded. Browser geolocation supplies coordinates without country metadata. Select a US city by name to enable NWS checks on the web. Forecast summaries and clothing tips are app-generated guidance. For urgent decisions, follow official local warning channels.
 
 ## When the clients refresh
 
@@ -32,6 +39,7 @@ Selecting a place starts the forecast. Apple TV waits for the initial forecast b
 | Forecast | 15 minutes | 15 minutes |
 | Air quality and marine conditions | 45 minutes | 30 minutes |
 | NWS alerts | 5 minutes | 10 minutes |
+| Mainland bulletins | Open details, up to 10 minutes of reuse | Open details, up to 10 minutes of reuse |
 | Radar catalogue | 10 minutes | 5 minutes for NOAA, 10 minutes for RainViewer |
 
 The refresh intervals are defined in [RefreshCoordinator.swift](../RAYN/Services/RefreshCoordinator.swift), [AppConfiguration.swift](../RAYN/App/AppConfiguration.swift), [session.js](../Web/src/session.js) and [radar.js](../Web/src/radar.js). Polling cannot deliver emergency push notifications.

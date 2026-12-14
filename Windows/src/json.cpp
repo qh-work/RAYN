@@ -53,12 +53,21 @@ Hour parseHour(const json& row, size_t i = scalar) {
     h.temp = read(row, "temperature_2m", -110, 80, i);
     h.code = integer(row, "weather_code", 0, 99, i);
     h.rain = integer(row, "precipitation_probability", 0, 100, i);
+    h.wind = read(row, "wind_speed_10m", 0, 600, i);
+    h.gust = read(row, "wind_gusts_10m", 0, 600, i);
+    h.apparent = read(row, "apparent_temperature", -160, 140, i);
+    h.visibility = read(row, "visibility", 0, 1000000, i);
+    h.uv = read(row, "uv_index", 0, 40, i);
     h.day = integer(row, "is_day", 0, 1, i) != 0;
     return h;
 }
 Place readPlace(const json& row, std::string id, std::string area) {
-    return {std::move(id), text(row, "name"), std::move(area), read(row, "latitude", -90, 90),
-            read(row, "longitude", -180, 180)};
+    return {std::move(id),
+            text(row, "name"),
+            std::move(area),
+            read(row, "latitude", -90, 90),
+            read(row, "longitude", -180, 180),
+            text(row, "country_code")};
 }
 } // namespace
 
@@ -72,12 +81,14 @@ Weather parseWeather(const std::string& body) {
     if (!validTime(w.now.time) || w.now.temp == missing)
         return {};
     w.offset = integer(root, "utc_offset_seconds", -50400, 50400);
-    w.feels = read(current, "apparent_temperature", -160, 140);
+    w.feels = w.now.apparent;
     w.humidity = integer(current, "relative_humidity_2m", 0, 100);
     w.wind = integer(current, "wind_speed_10m", 0, 600);
     w.direction = integer(current, "wind_direction_10m", 0, 360);
     w.pressure = integer(current, "surface_pressure", 200, 1200);
     w.visibility = integer(current, "visibility", 0, 1000000);
+    w.days.reserve(10);
+    w.hours.reserve(25);
     const auto today = w.now.time.substr(0, 10);
     for (size_t i = 0; i < std::min<size_t>(16, field(daily, "time").size()) && w.days.size() < 10; ++i) {
         Day d;
@@ -101,6 +112,7 @@ Weather parseWeather(const std::string& body) {
             d.sunrise.clear();
         if (!validTime(d.sunset))
             d.sunset.clear();
+        d.trend.reserve(25);
         w.days.push_back(std::move(d));
     }
     if (w.days.empty() || w.days.front().date != today)
@@ -112,21 +124,25 @@ Weather parseWeather(const std::string& body) {
         auto h = parseHour(hourly, i);
         if (!validTime(h.time))
             continue;
-        for (auto& d : w.days) {
-            if (!h.time.compare(0, 10, d.date) && d.trend.size() < 25) {
-                d.trend.push_back(h);
-                break;
+        const int order = h.time.compare(0, 13, currentHour);
+        if (w.hours.size() < 25 && order >= 0) {
+            if (w.hours.empty()) {
+                if (order == 0) {
+                    w.now.rain = h.rain;
+                    w.now.uv = h.uv;
+                }
+                w.hours.push_back(w.now);
+                if (order > 0)
+                    w.hours.push_back(h);
+            } else {
+                w.hours.push_back(h);
             }
         }
-        if (w.hours.size() >= 25 || h.time.substr(0, 13) < currentHour)
-            continue;
-        if (w.hours.empty() && h.time.substr(0, 13) == currentHour) {
-            w.now.rain = h.rain;
-            w.hours.push_back(w.now);
-        } else {
-            if (w.hours.empty())
-                w.hours.push_back(w.now);
-            w.hours.push_back(std::move(h));
+        for (auto& d : w.days) {
+            if (!h.time.compare(0, 10, d.date) && d.trend.size() < 25) {
+                d.trend.push_back(std::move(h));
+                break;
+            }
         }
     }
     return w;
@@ -197,6 +213,8 @@ std::string serializeSettings(const Settings& s) {
                      {"area", p.area},
                      {"latitude", p.latitude},
                      {"longitude", p.longitude}};
+        if (!p.countryCode.empty())
+            j["city"]["country_code"] = p.countryCode;
     }
     return j.dump();
 }

@@ -210,14 +210,17 @@ test('bad optional chart hours leave gaps and missing channels never shift anoth
     assert.equal(hourly[2].pressure, null);
     assert.equal(daily[0].hours[2].time, start + 4 * HOUR);
     const day = daily[3].hours;
-    assert.equal(day.length, 19);
+    assert.equal(day.length, 20);
     assert.equal(day[0].time, start + 72 * HOUR);
     assert.equal(day[0].relativeHumidity, null);
-    assert.equal(day[1].time, start + 78 * HOUR);
-    assert.equal(day[1].relativeHumidity, 78);
-    assert.equal(day[1].pressure, null);
-    assert.equal(day[2].pressure, 1012);
-    assert.equal(day[2].dewPoint, null);
+    assert.equal(day[1].time, start + 73 * HOUR);
+    assert.equal(day[1].apparentTemperature, null);
+    assert.equal(day[1].temperature, table.temperature_2m[73]);
+    assert.equal(day[2].time, start + 78 * HOUR);
+    assert.equal(day[2].relativeHumidity, 78);
+    assert.equal(day[2].pressure, null);
+    assert.equal(day[3].pressure, 1012);
+    assert.equal(day[3].dewPoint, null);
     assert.equal(daily[4].hours.length, 24);
 });
 
@@ -631,4 +634,16 @@ test('timeout aborts stalled body reads even if the fetcher ignores abort', asyn
     });
     await assert.rejects(pending, { name: 'TimeoutError' });
     assert.equal(networkSignal.aborted, true);
+});
+
+test('missing apparent temperatures keep real current and hourly temperatures available for clothing advice', async () => {
+    const data = forecast();
+    data.current.apparent_temperature = null;
+    data.hourly.apparent_temperature[2] = null;
+    const report = await fetchForecast(place, serves(data));
+    assert.equal(report.current.feelsLike, null);
+    assert.equal(report.hourly[1].apparentTemperature, null);
+    assert.equal(report.hourly[1].temperature, data.hourly.temperature_2m[2]);
+    assert.equal(report.current.temperature, data.current.temperature_2m);
+    assert.doesNotMatch(report.summary.detail, /体感|NaN|null/);
 });

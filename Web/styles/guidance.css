@@ -1,0 +1,269 @@
+/* A single row for decisions before going out. The hourly forecast and
+   the map retain their original entry points and column widths. */
+.guidance-bar {
+    grid-area: 2 / 1 / 3 / 5;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.guidance-bar::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 18%;
+    bottom: 18%;
+    border-left: 1px solid var(--divider);
+}
+.guidance-bar button {
+    min-width: 0;
+    min-height: 4em;
+    flex-direction: column;
+    align-items: stretch;
+    text-align: left;
+    padding: 0.62em var(--pad) 0.73em;
+    gap: 0.29em;
+    line-height: 1.25;
+}
+.guidance-bar button:is(:hover, :focus-visible) {
+    background-color: #e6f3ff14;
+}
+.weather-home .guidance-bar button:focus-visible {
+    outline-offset: -4px;
+    border-radius: var(--radius);
+}
+.guide-title {
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+    color: var(--caption);
+    font-size: 0.815em;
+    font-weight: 510;
+}
+.guide-title .icon {
+    font-size: 1.2em;
+}
+.guide-title .chevron {
+    margin-left: auto;
+    font-size: 0.95em;
+}
+.guidance-bar strong {
+    font-size: 1.07em;
+    font-weight: 535;
+}
+.guidance-bar small {
+    margin-left: 0.85em;
+    font-size: 0.78em;
+    font-weight: 445;
+    color: var(--caption);
+}
+.report-jump {
+    display: none;
+}
+.guidance-bar .attention strong,
+.guidance-bar .attention .guide-title {
+    color: #ffedb7;
+}
+@media (max-width: 679px) {
+    .guidance-bar {
+        grid-area: 2 / 1 / 3 / 3;
+    }
+    .guidance-bar small {
+        display: none;
+    }
+    .guidance-bar strong {
+        font-size: clamp(14px, 4vw, 18px);
+    }
+}
+.weather-home main > .alerts-link {
+    align-self: center;
+    min-height: 44px;
+    margin-bottom: 1em;
+    font-size: 1em;
+}
+.tips button {
+    gap: 0.5em;
+    min-height: 44px;
+}
+.tips .chevron {
+    font-size: 0.69em;
+}
+.guidance-detail {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 2.8em;
+    padding: 0.8em 0.4em;
+    min-height: 0;
+    overflow-y: auto;
+    font-size: 28px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+.guidance-detail:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 4px;
+}
+.guidance-detail section {
+    min-width: 0;
+}
+.guidance-detail section + section {
+    border-left: 1px solid var(--line);
+    padding-left: 2em;
+}
+.guidance-detail h2,
+.guidance-detail h3,
+.official-site {
+    display: flex;
+    align-items: center;
+    gap: 0.45em;
+}
+.guidance-detail h2 {
+    font-size: 1.09em;
+    font-weight: 530;
+    color: #deefff;
+}
+.guidance-detail h2 .icon {
+    font-size: 1.18em;
+}
+.guidance-detail h3 {
+    font-size: 1.23em;
+    font-weight: 550;
+    line-height: 1.3;
+    flex-wrap: wrap;
+    gap: 0.25em 0.55em;
+}
+.clothing-detail h3 {
+    font-size: 1.82em;
+    margin-top: 0.48em;
+    font-weight: 460;
+}
+.guidance-detail p {
+    margin-top: 0.55em;
+    white-space: pre-line;
+}
+.guidance-detail .guide-source,
+.guidance-detail .risk-time,
+.guidance-detail small {
+    font-size: 0.89em;
+    color: #deedff;
+}
+.guidance-detail .action {
+    margin-top: 0.8em;
+    min-height: 44px;
+}
+.guidance-detail small {
+    font-weight: 410;
+    font-size: 0.72em;
+}
+.guidance-detail article {
+    padding-top: 0.92em;
+    margin: 0.95em 0;
+    border-top: 1px solid var(--line);
+}
+.alerts h3,
+.guide-accent {
+    color: #ffe0a1;
+}
+.official-site {
+    width: fit-content;
+    max-width: 100%;
+    margin-top: 0.63em;
+    min-height: 44px;
+    font-weight: 530;
+    color: #bce8ff;
+    text-decoration: underline;
+    text-underline-offset: 0.23em;
+}
+.official-site .chevron {
+    font-size: 0.74em;
+}
+.guidance-detail ul {
+    padding: 0;
+    margin: 1em 0;
+    list-style-type: none;
+}
+.guidance-detail li {
+    padding: 0.58em 0;
+    border-top: 1px solid var(--line);
+}
+.wear-tips li span {
+    display: inline-block;
+    margin-right: 0.65em;
+    color: var(--ice);
+    font-size: 0.92em;
+    font-weight: 540;
+}
+.wear-hour {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(5em, 1fr) 1.6em minmax(5.8em, 1fr) minmax(7.2em, 1.4fr);
+    gap: 0.42em;
+    font-variant-numeric: tabular-nums;
+}
+.wear-hour strong {
+    text-align: right;
+    font-weight: 490;
+}
+.wear-hour .icon {
+    font-size: 1.3em;
+}
+@media (max-width: 960px), (max-aspect-ratio: 6/5) {
+    .compact .report-jump {
+        display: flex;
+        margin-left: auto;
+        color: #c1e9ff;
+        font-size: 15px;
+        min-height: 44px;
+        gap: 5px;
+    }
+    .compact .report-jump .icon {
+        font-size: 14px;
+    }
+    .compact .alerts h2 {
+        scroll-margin-top: 20px;
+    }
+    .compact .guidance-detail {
+        display: flex;
+        flex-direction: column;
+        overflow: visible;
+        font-size: clamp(16px, 2.4vw, 20px);
+        padding: 0;
+        gap: 1.42em;
+    }
+    .guidance-detail section + section {
+        border: 0;
+        border-top: 1px solid var(--line);
+        padding: 1.32em 0 0;
+    }
+    .guidance-detail ul {
+        margin: 0.8em 0;
+    }
+    .guidance-detail .guide-source {
+        font-size: 0.9em;
+    }
+    .clothing-detail h3 {
+        font-size: 1.62em;
+    }
+}
+@media (max-width: 499px) {
+    .wear-hour {
+        font-size: clamp(14px, 3.7vw, 16px);
+        grid-template-columns: 1.35em minmax(0, 1fr) auto;
+        gap: 0.16em 0.55em;
+    }
+    .wear-hour .icon {
+        grid-column: 1;
+        grid-row: 1 / 3;
+    }
+    .wear-hour time {
+        grid-column: 2;
+        font-weight: 520;
+    }
+    .wear-hour span {
+        grid-column: 2;
+        color: #dbeeff;
+    }
+    .wear-hour strong {
+        grid-column: 3;
+        grid-row: 1 / 3;
+    }
+}

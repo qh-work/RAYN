@@ -309,6 +309,7 @@ body:not(.weather-home) .freshness {
     --unit: clamp(9.27em, min(14vw, 19.85svh), 235px);
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-rows: var(--unit) auto;
     grid-auto-rows: var(--unit);
     gap: var(--panel-space);
 }
@@ -316,13 +317,13 @@ body:not(.weather-home) .freshness {
     grid-area: 1 / 1 / 2 / 5;
 }
 .map-link {
-    grid-area: 1 / 5 / 3 / 7;
+    grid-area: 1 / 5 / 4 / 7;
 }
 .next-days {
-    grid-area: 2 / 1 / 5 / 3;
+    grid-area: 3 / 1 / 6 / 3;
 }
 .air-link {
-    grid-area: 2 / 3 / 3 / 5;
+    grid-area: 3 / 3 / 4 / 5;
 }
 .glass {
     display: flex;
@@ -822,22 +823,22 @@ body:not(.weather-home) .freshness {
         grid-area: 1 / 3 / 2 / 5;
     }
     .next-days {
-        grid-area: 2 / 3 / 5 / 5;
+        grid-area: 3 / 3 / 6 / 5;
     }
     .wind-link {
-        grid-area: 2 / 1 / 3 / 2;
+        grid-area: 3 / 1 / 4 / 2;
     }
     .uv-link {
-        grid-area: 2 / 2 / 3 / 3;
+        grid-area: 3 / 2 / 4 / 3;
     }
     .forecast-panels .visibility-link {
-        grid-area: 5/3/6/5;
-    }
-    .forecast-panels .pressure-link {
         grid-area: 6/3/7/5;
     }
+    .forecast-panels .pressure-link {
+        grid-area: 7/3/8/5;
+    }
     .forecast-panels .map-link {
-        grid-area: 5 / 1 / 7 / 3;
+        grid-area: 6 / 1 / 8 / 3;
     }
     .weather-home .hero {
         min-height: 31svh;
@@ -1005,19 +1006,19 @@ body:not(.weather-home) .freshness {
         --unit: clamp(158px, 43.5vw, 216px);
         grid-template-columns: repeat(2, minmax(0, 1fr));
         grid-auto-rows: var(--unit);
-        grid-template-rows: calc(var(--unit) + 10px) auto var(--unit) minmax(258px, calc(2 * var(--unit) - 16px));
+        grid-template-rows: calc(var(--unit) + 10px) auto auto var(--unit) minmax(258px, calc(2 * var(--unit) - 16px));
     }
     .next-hours {
         grid-area: 1/1/2/3;
     }
     .next-days {
-        grid-area: 2/1/3/3;
-    }
-    .air-link {
         grid-area: 3/1/4/3;
     }
-    .map-link {
+    .air-link {
         grid-area: 4/1/5/3;
+    }
+    .map-link {
+        grid-area: 5/1/6/3;
     }
     .outlook {
         grid-template-rows: repeat(var(--days), clamp(49px, 13.6vw, 63px));

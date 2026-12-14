@@ -2,6 +2,7 @@
 #include <objidl.h>
 #include <gdiplus.h>
 #include <cstdio>
+#include <cstdlib>
 #include <map>
 
 namespace rayn {
@@ -113,13 +114,6 @@ struct Canvas {
         rounded(p, b, r);
         Pen pen(Color(color), thickness);
         g.DrawPath(&pen, &p);
-    }
-    void sky(const Sky& palette, Box b, float r = 0) {
-        GraphicsPath p;
-        rounded(p, b, r);
-        LinearGradientBrush bg(PointF(b.x, b.y - 1), PointF(b.x, b.y + b.h + 1), Color(palette.top),
-                               Color(palette.bottom));
-        g.FillPath(&bg, &p);
     }
     void circle(float x, float y, float radius, unsigned color) {
         SolidBrush brush{Color(color)};
@@ -407,25 +401,112 @@ void hourStrip(Canvas& c, const View& v) {
         c.text("暂无逐小时预报", 16, 118, 324, 14, middle, subtle);
 }
 
+// Interpolate premultiplied colors. Rounding each channel independently
+// avoids color leaking into the transparent edge of a layered window.
+uint32_t blendPixels(uint32_t a, uint32_t b, float t) {
+    const unsigned f = unsigned(std::clamp(t, 0.f, 1.f) * 256 + .5f);
+    const auto pair = [&](unsigned shift) {
+        const unsigned mask = 0x00ff00ff;
+        const auto x = (a >> shift) & mask, y = (b >> shift) & mask;
+        return ((((x * (256 - f) + y * f + 0x00800080) >> 8) & mask) << shift);
+    };
+    return pair(0) | pair(8);
+}
+uint32_t skyRow(const Sky& palette, float t) {
+    return blendPixels(palette.top, palette.bottom, t);
+}
+
+// An opaque horizontal span with subpixel coverage on its two curves.
+// Only the one-pixel boundary needs per-pixel distance calculations.
+template <class ColorAt>
+void roundedLayer(uint32_t* pixels, int stride, int height, Box b, float radius, ColorAt colorAt) {
+    const float left = b.x + radius, right = b.x + b.w - radius;
+    const int first = std::max(0, int(std::floor(b.y)));
+    const int last = std::min(height, int(std::ceil(b.y + b.h)));
+    for (int y = first; y < last; ++y) {
+        auto* row = pixels + size_t(y) * stride;
+        const uint32_t color = colorAt(y, row);
+        const float cy = y + .5f;
+        const float dy = std::max({0.f, b.y + radius - cy, cy - (b.y + b.h - radius)});
+        auto dx = [&](float r) { return std::sqrt(std::max(0.f, r * r - dy * dy)); };
+        const float outer = dx(radius + .5f), inner = dx(radius - .5f);
+        const int begin = std::clamp(int(std::floor(left - outer)), 0, stride);
+        const int end = std::clamp(int(std::ceil(right + outer)), begin, stride);
+        const int lo = dy >= radius - .5f ? end : std::clamp(int(std::ceil(left - inner)), begin, end);
+        const int hi = std::clamp(int(std::floor(right + inner)), lo, end);
+        auto edge = [&](int i) {
+            const float d = std::max({0.f, left - i - .5f, i + .5f - right});
+            row[i] = blendPixels(row[i], color, radius + .5f - std::sqrt(d * d + dy * dy));
+        };
+        for (int i = begin; i < lo; ++i)
+            edge(i);
+        std::fill(row + lo, row + hi, color);
+        for (int i = hi; i < end; ++i)
+            edge(i);
+    }
+}
+
+// The eight shadow contours used to blend over the whole card, most of
+// which was then covered by an opaque sky. Paint only their visible bands.
+void cardBackground(uint32_t* pixels, int stride, int height, float scale, const Layout& size, const Sky& sky) {
+    const float radius = size.width == 168 ? 26 : 24;
+    const float right = (size.width + 2 * shadow) * scale;
+    uint32_t shade[9]{};
+    unsigned opacity = 0;
+    for (int i = 8; i >= 1; --i) {
+        const unsigned a = unsigned(3 + (8 - i) * 1.3f);
+        opacity += a * (255 - opacity) / 255;
+        const auto premul = [&](unsigned c) { return (c * opacity + 127) / 255; };
+        shade[i] = (opacity << 24) | (premul(9) << 16) | (premul(22) << 8) | premul(38);
+    }
+    for (int y = 0; y < height; y++) {
+        auto* row = pixels + size_t(y) * stride;
+        const float cy = (y + .5f) / scale - shadow;
+        int l = stride / 2, r = l;
+        const auto band = [&](float margin, uint32_t color) {
+            const float x = (shadow + margin) * scale;
+            const int begin = std::clamp(int(x + .5f), 0, l);
+            const int end = std::clamp(int(right - x + .5f), r, stride);
+            std::fill(row + begin, row + l, color);
+            std::fill(row + r, row + end, color);
+            l = begin;
+            r = end;
+        };
+        const auto inset = [](float dy, float radius) {
+            return dy <= 0 ? 0.f : radius - std::sqrt(std::max(0.f, radius * radius - dy * dy));
+        };
+        for (int i = 1; i <= 8; ++i) {
+            const float n = i * .93f;
+            const float distance = std::min(cy - 2 + n * .7f, size.height + 2 + n * .8f - cy);
+            if (distance >= 0)
+                band(inset(radius + n - distance, radius + n) - n, shade[i]);
+        }
+        std::fill(row, row + l, 0);
+        std::fill(row + r, row + stride, 0);
+    }
+    const Box card{shadow * scale, shadow * scale, size.width * scale, size.height * scale};
+    roundedLayer(pixels, stride, height, card, radius * scale, [&](int y, const uint32_t*) {
+        return skyRow(sky, ((y + .5f) / scale - shadow + 1) / (size.height + 2));
+    });
+}
+
+void shirt(Canvas& c, float x, float y, float size, unsigned color);
+void warningMark(Canvas& c, float x, float y, float width, unsigned color);
+
 void renderCard(Canvas& c, const View& v) {
     const Layout dims(v.settings.size);
     const float w = dims.width, h = dims.height;
     const bool small = v.settings.size == Size::small;
     const float radius = small ? 26 : 24;
-    // Soft ambient shadow is part of a single per-pixel alpha bitmap.
-    for (int i = 8; i >= 1; --i) {
-        float n = i * .93f;
-        c.fill({-n, 2 - n * .70f, w + 2 * n, h + 1.5f * n}, radius + n,
-               (unsigned(3 + (8 - i) * 1.3f) << 24) | 0x00091626u);
-    }
-    c.sky(skyFor(v), {0, 0, w, h}, radius);
     c.stroke({.5f, .5f, w - 1, h - 1}, radius - .4f, 0x3bffffff, .9f);
     const bool f = v.settings.fahrenheit;
     const auto& data = v.weather;
     const auto& n = data.now;
     const float lx = small ? 16 : 17;
     const bool failed = !v.problem.empty();
-    const float titleWidth = small ? (failed ? 107 : 136) : (failed ? 145 : 211);
+    const bool official = v.currentNotice() && useNWS(v.place);
+    const bool warn = official || (!failed && data.valid() && !v.advice.risks.empty());
+    const float titleWidth = small ? (failed ? 107 : 136) : (failed ? 145 : 184);
     const size_t placeLen = wide(v.place.name).size();
     float titleSize = small ? (placeLen > 7 ? 14 : 16.5f) : 17.f;
     c.text(v.place.name, lx, 24, titleWidth, titleSize, left, white, strong);
@@ -456,6 +537,20 @@ void renderCard(Canvas& c, const View& v) {
             }
         }
         return;
+    }
+    if (warn || (!failed && !v.advice.outfit.empty())) {
+        const float y = small ? 99 : 24;
+        const float edge = small ? 152 : 301;
+        constexpr const char* outfits[] = {"厚外套", "夹克", "长袖", "短袖", "夏装"};
+        const auto band = clothingLevel(data.feels != missing ? data.feels : n.temp);
+        const string note = official ? "官方预警" : warn ? v.advice.risks.front().title : outfits[band];
+        const float label = 12.5f * wide(note).size() + 3;
+        const auto ink = warn ? 0xffffdf95u : subtle;
+        if (warn)
+            warningMark(c, edge - label - 10, y, 14, ink);
+        else
+            shirt(c, edge - label - 10, y, 16, ink);
+        c.text(note, edge - label, y, label, 12.5f, right, ink, warn ? strong : normal);
     }
     const auto& d = data.days.front();
     const string range = "高 " + temperature(d.high, f) + "  低 " + temperature(d.low, f);
@@ -520,10 +615,10 @@ bool drawWidget(HWND hw, const View& v, float dpi, POINT origin) {
     if (aa > 1)
         sample.resize(size_t(stride) * size.cy * aa);
     {
-        Bitmap img(stride, size.cy * aa, stride * 4, PixelFormat32bppPARGB,
-                   aa == 1 ? static_cast<BYTE*>(s.bits) : reinterpret_cast<BYTE*>(sample.data()));
+        auto* pixels = aa == 1 ? static_cast<uint32_t*>(s.bits) : sample.data();
+        cardBackground(pixels, stride, size.cy * aa, dpi * aa, dim, skyFor(v));
+        Bitmap img(stride, size.cy * aa, stride * 4, PixelFormat32bppPARGB, reinterpret_cast<BYTE*>(pixels));
         Graphics g(&img);
-        g.Clear(Color(0, 0, 0, 0));
         Canvas c(g);
         g.ScaleTransform(dpi * aa, dpi * aa);
         g.TranslateTransform(shadow, shadow);
@@ -575,10 +670,6 @@ void calendarMark(Canvas& c, float x, float y) {
     for (int i = 0; i < 3; i++)
         c.circle(x - 4.f + i * 4, y + 2.5f, 1, subtle);
 }
-void panel(Canvas& c, const View& v, Box box) {
-    c.fill(box, 19, skyFor(v).glass);
-    c.stroke(box, 19, 0x25ffffff, .9f);
-}
 void button(Canvas& c, Box b, const string& label) {
     c.fill(b, b.h / 2, 0x21ffffff);
     if (!label.empty())
@@ -600,6 +691,238 @@ string dateName(const Day& day) {
            number(std::atoi(day.date.substr(8, 2).c_str())) + "日  " + weekday(day.weekday);
 }
 
+void shirt(Canvas& c, float x, float y, float size, unsigned color) {
+    const auto state = c.g.Save();
+    c.g.TranslateTransform(x, y);
+    c.g.ScaleTransform(size / 32, size / 32);
+    PointF shape[] = {{-6, -12}, {-14, -8}, {-11, 0}, {-7, -2}, {-7, 12},
+                      {7, 12},   {7, -2},   {11, 0},  {14, -8}, {6, -12}};
+    GraphicsPath path;
+    path.AddLines(shape, int(std::size(shape)));
+    path.AddBezier(6.f, -12.f, 4.f, -5.f, -4.f, -5.f, -6.f, -12.f);
+    path.CloseFigure();
+    Pen pen(Color(color), size < 35 ? 2.1f : 1.45f);
+    pen.SetLineJoin(LineJoinRound);
+    c.g.DrawPath(&pen, &path);
+    c.g.Restore(state);
+}
+void warningMark(Canvas& c, float x, float y, float w, unsigned color) {
+    const float a = w * .48f, t = w * .074f;
+    c.line(x, y - a, x - a, y + a * .78f, color, t);
+    c.line(x - a, y + a * .78f, x + a, y + a * .78f, color, t);
+    c.line(x + a, y + a * .78f, x, y - a, color, t);
+    c.line(x, y - .13f * w, x, y + .064f * w, color, t);
+    c.circle(x, y + w * .208f, w * .046f, color);
+}
+void adviceButtons(Canvas& c, const View& v) {
+    const bool good = v.problem.empty() && v.weather.valid();
+    const bool risk = good && !v.advice.risks.empty();
+    const bool bulletin = v.currentNotice() != nullptr;
+    const bool nws = useNWS(v.place);
+    const auto alertColor = risk || (bulletin && nws) ? 0xffffda87u : white;
+    const auto item = [&](Box b, bool active, const string& label, const string& note, unsigned color) {
+        c.fill(b, 15, active ? 0x38ffffff : 0x1dffffff);
+        if (active)
+            c.stroke(b, 15, 0x68ffffff, .9f);
+        c.text(label, b.x + 42, b.y + 16, b.w - 62, 13, left, color);
+        c.text(note, b.x + 42, b.y + 37, b.w - 63, 15, left, white, strong);
+        chevron(c, b.x + b.w - 14, b.y + 28, 1, light);
+    };
+    const string outfit = !good ? (v.updating ? "正在更新" : "实况待更新") : v.advice.outfit;
+    item(wearButton, v.guide == Guide::clothing, good ? "穿衣指数  ·  " + v.advice.grade : "穿衣指数", outfit,
+         white);
+    shirt(c, wearButton.x + 21, wearButton.y + 28, 24, white);
+    string shortAlert = "查看风险与来源";
+    if (bulletin && (nws || !risk))
+        shortAlert = number(int(v.official.items.size())) + (nws ? " 条有效预警" : " 份近期通报");
+    else if (risk)
+        shortAlert = v.advice.risks.front().time + "  " + v.advice.risks.front().title;
+    else if (v.checking)
+        shortAlert = "正在核对";
+    else if (!v.officialIssue.empty())
+        shortAlert = "官方信息待核实";
+    else if (v.official.valid && useNWS(v.place))
+        shortAlert = "未查到有效预警";
+    item(warningButton, v.guide == Guide::warnings, "天气预警", shortAlert, alertColor);
+    warningMark(c, warningButton.x + 21, warningButton.y + 28, 20, alertColor);
+}
+
+string stamp(int64_t epoch, bool china) {
+    FILETIME ft{};
+    ULARGE_INTEGER raw{};
+    raw.QuadPart = (epoch + 11644473600LL + (china ? 28800 : 0)) * 10000000ULL;
+    ft.dwLowDateTime = raw.LowPart;
+    ft.dwHighDateTime = raw.HighPart;
+    SYSTEMTIME time{};
+    if (!FileTimeToSystemTime(&ft, &time))
+        return "—";
+    auto pad = [](int n) { return (n < 10 ? "0" : "") + number(n); };
+    return pad(time.wMonth) + "/" + pad(time.wDay) + " " + pad(time.wHour) + ":" + pad(time.wMinute);
+}
+
+void clothingPage(Canvas& c, const View& v) {
+    const auto& w = v.weather;
+    const auto& a = v.advice;
+    const bool f = v.settings.fahrenheit;
+    c.text("今日穿衣指数", 47, 167, 240, 18, left, white, strong);
+    button(c, closeAdvice, "返回预报");
+    if (!w.valid() || !v.problem.empty()) {
+        c.text("等待新的天气实况", 60, 274, 840, 23, middle, white, strong);
+        c.text("获取最新体感温度后再给出穿衣建议。", 60, 540, 840, 17, middle, subtle);
+        return;
+    }
+    const bool measured = w.feels != missing;
+    const double t = measured ? w.feels : w.now.temp;
+    const auto& today = w.days.front();
+    c.circle(116, 252, 52, 0x22ffffff);
+    shirt(c, 116, 252, 65, white);
+    c.text(a.outfit, 197, 230, 456, 33, left, white, strong);
+    c.text(a.layer, 197, 277, 686, 17, left, subtle);
+    c.text(a.grade + "   " + (measured ? "体感 " : "气温 ") + temperature(t, f), 642, 234, 251, 20, right);
+    constexpr unsigned colors[] = {0xff9bcafe, 0xff92e5f0, 0xffa6efc6, 0xffffd88c, 0xffffab84};
+    constexpr const char* names[] = {"寒冷", "偏凉", "舒适", "温暖", "炎热"};
+    const int level = clothingLevel(t);
+    for (int i = 0; i < 5; i++) {
+        const float x = 54 + 172.f * i;
+        c.fill({x, 343, 164, 6}, 3, colors[i]);
+        if (i == level) {
+            c.circle(x + 82, 346, 8.6f, 0xff345a7c);
+            c.circle(x + 82, 346, 5.6f, white);
+        }
+        c.text(names[i], x, 374, 164, 15, middle, i == level ? white : subtle, i == level ? strong : normal);
+    }
+    c.text("未来 6 小时", 47, 461, 168, 18, left, white, strong);
+    c.text("优先用体感温度，缺测时用气温", 196, 461, 351, 14, left, subtle);
+    c.text("最高 " + temperature(today.high, f) + "    最低 " + temperature(today.low, f), 560, 461, 344, 16,
+           right, subtle);
+    if (a.hours.empty())
+        c.text("逐时温度暂不可用，请参考上方的实况建议。", 45, 532, 870, 16, middle, subtle);
+    const auto at = [&](size_t i) {
+        const auto& h = w.hours[a.hours[i]];
+        return h.apparent != missing ? h.apparent : h.temp;
+    };
+    size_t first = 0;
+    for (size_t i = 0; i < a.hours.size(); ++i) {
+        const auto& h = w.hours.at(a.hours[i]);
+        const double reading = at(i);
+        const auto x = 45.f + i * 145.f;
+        if (i)
+            c.line(x, 496, x, 537, 0x38ffffff, .8f);
+        const bool midnight = h.time.compare(0, 10, w.now.time, 0, 10) && (!i || !h.time.compare(11, 2, "00"));
+        c.text((midnight ? "明天 " : "") + clockTime(h.time), x, 500, 145, 14, middle, subtle);
+        c.text(temperature(reading, f), x, 530, 145, 22, middle, white, strong);
+        // A single outfit often spans the entire outlook. Label the span
+        // once instead of repeating the same suggestion six times.
+        const int band = clothingLevel(reading);
+        if (i + 1 == a.hours.size() || band != clothingLevel(at(i + 1))) {
+            const float start = 45.f + first * 145.f;
+            const float width = (i + 1 - first) * 145.f;
+            c.fill({start + 3, 547, width - 6, 25}, 9, 0x19ffffff);
+            if (band >= 0)
+                c.circle(start + width / 2 - 65, 559.5f, 3, colors[band]);
+            c.text(clothingName(reading), start, 559, width, 14.5f, middle);
+            first = i + 1;
+        }
+    }
+    c.line(48, 581, 912, 581, 0x38ffffff, .9f);
+    const string tip = !a.conditions.empty() ? a.conditions
+                       : !a.complete         ? "部分时段缺少天气数据，建议出门前再看一次预报。"
+                       : level <= 1          ? "清晨和入夜后注意保暖，外出可带一条围巾。"
+                       : level >= 3          ? "尽量选透气、易干的面料，户外活动时记得补水。"
+                                             : "活动时可以脱下外套，傍晚转凉再加一层。";
+    c.text("出门前", 52, 607, 120, 15, left, subtle);
+    c.text(tip, 190, 607, 710, 16);
+    const auto range =
+        today.low != missing && today.high != missing
+            ? number(int(std::round((today.high - today.low) * (f ? 1.8 : 1)))) + (f ? "°F" : "°C")
+            : "";
+    c.text("日温差" + (range.empty() ? string() : "  " + range), 52, 639, 133, 15, left, subtle);
+    c.text(!a.extra.empty() ? a.extra
+           : range.empty()  ? "暂缺当天的最高或最低温度。"
+                            : "按活动量和个人习惯调整衣物厚度。",
+           190, 639, 710, 16);
+}
+
+void warningsPage(Canvas& c, const View& v) {
+    const bool china = !mainlandCode(v.place).empty();
+    const bool usa = useNWS(v.place);
+    c.text("天气风险提醒", 47, 167, 203, 18, left, white, strong);
+    c.text("实况与未来 6 小时  ·  Open-Meteo 模型估算", 213, 167, 412, 14, left, subtle);
+    button(c, closeAdvice, "返回预报");
+    const auto& risks = v.advice.risks;
+    if (!v.weather.valid() || !v.problem.empty())
+        c.text("天气实况待更新，暂时无法判断近期风险。", 52, 246, 854, 17, middle, subtle);
+    else if (risks.empty() && usa && v.currentNotice()) {
+        c.text("当地有生效中的官方预警", 52, 229, 854, 21, middle, 0xffffdf95, strong);
+        c.text("预报模型和气象台的覆盖范围、时段与标准可能不同，请先阅读下方的官方预警。", 52, 272, 854, 15,
+               middle, subtle);
+    } else if (risks.empty()) {
+        c.text(v.advice.complete ? "预报中暂未发现明显的短时风险" : "未来 6 小时的预报信息不完整", 52, 229, 854,
+               21, middle, white, strong);
+        c.text("风险提醒由天气数据估算，不能替代当地气象台的预警。", 52, 272, 854, 15, middle, subtle);
+    } else {
+        if (risks.size() > 3)
+            button(c, moreRisks,
+                   "更多风险   " + number(int(v.risk / 3 + 1)) + "/" + number(int((risks.size() + 2) / 3)));
+        for (size_t i = v.risk; i < std::min(v.risk + 3, risks.size()); ++i) {
+            const auto& r = risks[i];
+            const float y = 212 + float(i - v.risk) * 43;
+            warningMark(c, 61, y, 17, 0xffffdb82);
+            c.text(r.time, 88, y, 130, 16, left, subtle);
+            c.text(r.title, 228, y, 169, 17, left, white, strong);
+            c.text(r.action, 402, y, 507, 16);
+        }
+    }
+    c.text(china ? "近期官方通报" : "官方预警", 47, 373, 194, 18, left, white, strong);
+    c.text(china ? "中国气象局  ·  近 24 小时"
+           : usa ? "美国国家气象局  ·  NWS"
+                 : "",
+           212, 373, 372, 14, left, subtle);
+    if (china || usa)
+        button(c, recheck, v.checking ? "查询中" : "重新查询");
+    const auto* current = v.currentNotice();
+    if (current) {
+        const auto n = v.official.items.size();
+        c.text(number(int(v.bulletin + 1)) + " / " + number(int(n)), 710, 373, 94, 15, middle);
+        chevron(c, 833, 373, -1, v.bulletin > 0 ? white : 0x67ffffff);
+        chevron(c, 887, 373, 1, v.bulletin + 1 < n ? white : 0x67ffffff);
+        c.text(current->title, 48, 414, 856, 18, left, white, strong);
+        const auto label = china ? stamp(current->issued, true) + " 发布" +
+                                       (current->cancelled ? "  ·  解除通报"
+                                        : current->end     ? "  ·  截止 " + stamp(current->end, true)
+                                                           : "  ·  未注明截止时间") +
+                                       "    北京时间    " + current->source
+                                 : stamp(current->start, false) + " — " + stamp(current->end, false) +
+                                       "  UTC    " + current->source;
+        c.text(label, 49, 443, 858, 14, left, subtle);
+        c.fill({43, 461, 874, 158}, 13, 0xff1d3752);
+        string footer = china ? "仅收录近 24 小时的部分通报，不表示当前生效。请以当地气象台最新发布为准。"
+                              : "时间采用协调世界时。请按发布机构的最新指引行动。";
+        c.text(footer, 48, 643, 860, 14, left, 0xffffe1a5);
+        if (v.checked)
+            c.text(stamp(v.checked, china).substr(6) + " 查询", 786, 643, 122, 14, right, subtle);
+    } else {
+        string headline = "该地点暂未接入官方预警";
+        string hint = v.place.device() ? "设备定位不推测行政区。选择城市或区县后再查看当地通报。"
+                                       : "当地预报仍可提供风险提醒，请同时关注所在地气象部门。";
+        if (v.checking) {
+            headline = "正在查询官方信息…";
+            hint = china ? "正在本机匹配所选地区，通报可能有延迟。" : "正在核对当前生效的预警。";
+        } else if (!v.officialIssue.empty()) {
+            headline = "暂时无法核实官方预警";
+            hint = v.officialIssue;
+        } else if (v.official.valid) {
+            headline = china ? "近期列表中未找到匹配的通报" : "查询时未发现有效的美国国家气象局预警";
+            hint = china ? "列表收录有限，未查到不代表没有预警。请以当地气象台最新发布为准。"
+                         : "数据随时可能变化，出发前可重新核实。";
+        }
+        c.text(headline, 50, 486, 858, 21, middle, white, strong);
+        c.text(hint, 50, 532, 858, 15.5f, middle, subtle);
+        if (china)
+            c.text("中央气象台   www.nmc.cn/publish/alarm.html", 50, 581, 858, 15, middle, blue);
+    }
+}
+
 void heading(Canvas& c, const View& v) {
     const auto& w = v.weather;
     const bool f = v.settings.fahrenheit;
@@ -615,6 +938,7 @@ void heading(Canvas& c, const View& v) {
     if (status.empty() && w.valid())
         status = dateName(w.days.front()) + "     " + clockTime(w.now.time) + " 当地实况";
     c.text(status, 356, 41, 414, 14, right, v.problem.empty() ? subtle : 0xffffe2a7);
+    adviceButtons(c, v);
     if (!w.valid())
         return;
     const auto& n = w.now;
@@ -626,8 +950,12 @@ void heading(Canvas& c, const View& v) {
     c.text(caption(n.code, n.day), nx + 35, 75, 226, 21, left, white, strong);
     c.text("体感 " + temperature(w.feels, f) + "    高 " + temperature(d.high, f) + "    低 " +
                temperature(d.low, f),
-           nx + 35, 105, 308, 15, left, subtle);
+           nx + 35, 105, 459 - nx, nx >= 217 ? 14 : 15, left, subtle);
+}
 
+void hours(Canvas& c, const View& v) {
+    const auto& w = v.weather;
+    const bool f = v.settings.fahrenheit;
     // Only infer a near-term change that is explicitly present in the next six hours.
     string note;
     for (size_t i = 1; i < w.hours.size() && i <= 6; ++i) {
@@ -642,14 +970,10 @@ void heading(Canvas& c, const View& v) {
         note = clockTime(h.time) + "  " + caption(h.code, h.day) + "  " + temperature(h.temp, f);
     }
     if (!note.empty() && v.problem.empty()) {
-        c.text("未来 6 小时", 578, 80, 350, 13, right, light);
-        c.text(note, 546, 105, 382, 17, right);
+        c.text("未来 6 小时    " + note, 267, 158, 430, 14, middle, subtle);
     }
-}
-
-void hours(Canvas& c, const View& v) {
     const auto& list = v.weather.hours;
-    panel(c, v, allHours);
+
     clockMark(c, 48, 158);
     c.text("24 小时预报", 63, 158, 190, 14.5f, left, subtle, strong);
     for (int i = 0; i < 2; ++i) {
@@ -681,7 +1005,7 @@ void hours(Canvas& c, const View& v) {
 void days(Canvas& c, const View& v) {
     const auto& w = v.weather;
     Range range(w);
-    panel(c, v, daysPanel);
+
     calendarMark(c, 48, 323);
     c.text(number(int(w.days.size())) + " 日天气预报", 63, 323, 200, 14.5f, left, subtle, strong);
     c.text("降水", 180, 323, 52, 12.3f, middle, light);
@@ -708,7 +1032,7 @@ void days(Canvas& c, const View& v) {
 
 void airPanel(Canvas& c, const View& v) {
     const auto& a = v.air;
-    panel(c, v, {515, 300, 423, 110});
+
     c.text("空气质量", 534, 323, 86, 14.5f, left, subtle, strong);
     c.text("欧洲 AQI", 605, 324, 130, 12.5f, left, light);
     if (!a.valid()) {
@@ -741,7 +1065,7 @@ void airPanel(Canvas& c, const View& v) {
 
 void windPanel(Canvas& c, const View& v) {
     const auto& w = v.weather;
-    panel(c, v, {515, 422, 205, 134});
+
     c.text("风速", 534, 445, 70, 14.5f, left, subtle, strong);
     c.text(number(w.wind), 532, 484, 100, 33);
     c.text("km/h", 534, 516, 81, 13.5f, left, subtle);
@@ -771,7 +1095,7 @@ int minutes(const string& s) {
     return 60 * std::atoi(s.substr(11, 2).c_str()) + std::atoi(s.substr(14, 2).c_str());
 }
 void daylight(Canvas& c, const View& v) {
-    panel(c, v, {732, 422, 206, 134});
+
     const auto& w = v.weather;
     const auto& d = w.days.front();
     const bool beforeSunrise = !d.sunrise.empty() && w.now.time < d.sunrise;
@@ -806,7 +1130,7 @@ void daylight(Canvas& c, const View& v) {
 }
 
 void metrics(Canvas& c, const View& v) {
-    panel(c, v, {515, 568, 423, 100});
+
     const auto& w = v.weather;
     const string visibility = w.visibility == missing ? "—"
                               : w.visibility < 1000   ? number(w.visibility) + " m"
@@ -825,7 +1149,7 @@ void metrics(Canvas& c, const View& v) {
 }
 
 void dayDetail(Canvas& c, const View& v) {
-    panel(c, v, largeCard);
+
     const auto& d = v.weather.days[v.dayIndex];
     const bool f = v.settings.fahrenheit;
     c.text(dateName(d), 535, 329, 248, 16, left, white, strong);
@@ -888,8 +1212,6 @@ void dayDetail(Canvas& c, const View& v) {
 }
 
 void picker(Canvas& c, const View& v) {
-    c.fill({222, 32, 516, 642}, 23, 0xff253e59);
-    c.stroke({222, 32, 516, 642}, 23, 0x4cffffff);
     c.text("选择城市", 245, 70, 315, 22, left, white, strong);
     c.line(704, 64, 716, 76, white, 1.8f);
     c.line(704, 76, 716, 64, white, 1.8f);
@@ -899,6 +1221,8 @@ void picker(Canvas& c, const View& v) {
     c.text(v.positioning ? "正在获取位置…" : "使用当前位置", 282, 179, 227, 15, left, white, strong);
     c.text("仅限本次使用", 526, 179, 179, 13, right, subtle);
     c.line(246, 204, 714, 204, 0x35ffffff);
+}
+void results(Canvas& c, const View& v) {
     string guide = v.searchMessage;
     if (guide.empty())
         guide = v.query.empty() ? "常用城市" : "本地匹配";
@@ -920,10 +1244,16 @@ void picker(Canvas& c, const View& v) {
         c.text("选择「联网搜索」可查找更多地点", 250, 401, 460, 14, middle, subtle);
     }
 }
-void body(Canvas& c, const View& v) {
-    heading(c, v);
-    if (v.weather.valid()) {
-        hours(c, v);
+void body(Canvas& c, const View& v, bool full) {
+    if (full)
+        heading(c, v);
+    if (v.guide == Guide::clothing)
+        clothingPage(c, v);
+    else if (v.guide == Guide::warnings)
+        warningsPage(c, v);
+    else if (v.weather.valid()) {
+        if (full)
+            hours(c, v);
         days(c, v);
         if (v.dayIndex >= 0 && v.dayIndex < int(v.weather.days.size()))
             dayDetail(c, v);
@@ -934,15 +1264,17 @@ void body(Canvas& c, const View& v) {
             metrics(c, v);
         }
     } else {
-        panel(c, v, {22, 137, 916, 531});
+
         symbol(c, v.problem.empty() ? 1 : 3, true, 480, 345, 62);
         c.text(v.problem.empty() ? "正在获取天气预报" : "暂时无法更新天气", 90, 418, 780, 23, middle, white,
                strong);
         c.text(v.problem.empty() ? "" : "按 F5 重试，或在右上角切换城市", 90, 464, 780, 15, middle, subtle);
     }
     c.text("Open-Meteo  ·  CAMS  ·  GeoNames  ·  Wikidata", 28, 686, 505, 12.4f, left, subtle);
-    c.text(v.dayIndex >= 0 ? "Esc  返回实况" : "选择日期查看详情     Ctrl + F  城市     F5  刷新", 477, 686,
-           452, 12.4f, right, subtle);
+    c.text(v.guide != Guide::none ? "Esc  返回预报    Ctrl + W  穿衣    Ctrl + J  预警"
+           : v.dayIndex >= 0      ? "Esc  返回实况"
+                                  : "选择日期查看详情     Ctrl + F  城市     F5  刷新",
+           477, 686, 452, 12.4f, right, subtle);
 }
 } // namespace
 
@@ -967,6 +1299,27 @@ int hitTest(const View& v, float x, float y) {
         return Refresh;
     if (changeButton.contains(x, y))
         return FindCities;
+    if (wearButton.contains(x, y))
+        return Clothing;
+    if (warningButton.contains(x, y))
+        return Warnings;
+    if (v.guide != Guide::none) {
+        if (closeAdvice.contains(x, y))
+            return BackToForecast;
+        if (v.guide == Guide::warnings) {
+            if (recheck.contains(x, y) && !v.checking && (useNWS(v.place) || !mainlandCode(v.place).empty()))
+                return CheckWarnings;
+            if (v.advice.risks.size() > 3 && moreRisks.contains(x, y))
+                return CycleRisk;
+            if (v.currentNotice()) {
+                if (v.bulletin > 0 && noticeLeft.contains(x, y))
+                    return PrevNotice;
+                if (v.bulletin + 1 < v.official.items.size() && noticeRight.contains(x, y))
+                    return NextNotice;
+            }
+        }
+        return None;
+    }
     if (v.dayIndex >= 0 && returnButton.contains(x, y))
         return BackToNow;
     if (previousButton.contains(x, y) && v.hourPage)
@@ -988,6 +1341,20 @@ struct FocusBox {
 };
 FocusBox highlight(int hover) {
     switch (hover) {
+    case Clothing:
+        return {wearButton, 15};
+    case Warnings:
+        return {warningButton, 15};
+    case BackToForecast:
+        return {closeAdvice, 18};
+    case CheckWarnings:
+        return {recheck, 18};
+    case CycleRisk:
+        return {moreRisks, 18};
+    case PrevNotice:
+        return {noticeLeft, 18};
+    case NextNotice:
+        return {noticeRight, 18};
     case ChooseCity:
         return {cityButton, 13};
     case Refresh:
@@ -1013,20 +1380,107 @@ FocusBox highlight(int hover) {
         return {{listRows.x, listRows.y + (hover - RowBase) * 41.f + 1.5f, listRows.w, 38}, 10};
     return {{0, 0, 0, 0}, 0};
 }
-void renderBase(Surface& s, int width, int height, const View& v) {
+// These panels do not overlap. The sky and the translucent fill of each
+// panel are constant along a scanline. The stroke and content stay in GDI+.
+constexpr Box airCard{515, 300, 423, 110};
+constexpr Box pickerCard{222, 32, 516, 642};
+constexpr unsigned pickerColor = 0xff253e59;
+
+template <class Paint> void panels(const View& v, PagePart part, Paint paint) {
+    if (v.picker) {
+        paint(pickerCard);
+    } else if (v.guide == Guide::clothing) {
+        paint(wearTop);
+        paint(wearBottom);
+    } else if (v.guide == Guide::warnings) {
+        paint(riskTop);
+        paint(riskBottom);
+    } else if (!v.weather.valid()) {
+        paint(Box{22, 137, 916, 531});
+    } else if (part == PagePart::air) {
+        paint(airCard);
+    } else {
+        if (part != PagePart::days)
+            paint(allHours);
+        if (part == PagePart::hours)
+            return;
+        paint(daysPanel);
+        if (v.dayIndex >= 0 && v.dayIndex < int(v.weather.days.size())) {
+            paint(largeCard);
+        } else {
+            paint(airCard);
+            paint(Box{515, 422, 205, 134});
+            paint(Box{732, 422, 206, 134});
+            paint(Box{515, 568, 423, 100});
+        }
+    }
+}
+
+void renderBase(Surface& s, int width, int height, const View& v, PagePart part = PagePart::all) {
+    // A partial update is valid only on the matching page. Resize and
+    // transitions between pages always request a complete new frame.
+    if (part != PagePart::all &&
+        (v.guide != Guide::none || v.picker != (part == PagePart::results) ||
+         (!v.picker && !v.weather.valid()) || (part == PagePart::air && v.dayIndex >= 0)))
+        part = PagePart::all;
+    const auto palette = skyFor(v);
+    const PageScale p(width, height);
+    const auto rect = [&](Box b) {
+        return Box{p.x + b.x * p.scale, p.y + b.y * p.scale, b.w * p.scale, b.h * p.scale};
+    };
+    auto* pixels = static_cast<uint32_t*>(s.bits);
+    const auto sky = [&](int y) { return skyRow(palette, (y + 2.5f) / (height + 4)); };
+    if (part == PagePart::results) {
+        // Erase the previous list without touching the native edit control.
+        const Box box = rect({234, 209, 496, 451});
+        for (int y = std::max(0, int(box.y)); y < std::min(height, int(box.y + box.h)); ++y) {
+            auto* row = pixels + size_t(y) * width;
+            std::fill(row + std::clamp(int(box.x), 0, width), row + std::clamp(int(box.x + box.w), 0, width),
+                      pickerColor);
+        }
+    } else {
+        Box clear{0, 0, float(width), float(height)};
+        if (part == PagePart::hours)
+            clear = rect({0, 131, pageW, 161});
+        else if (part == PagePart::days)
+            clear = rect({0, 294, pageW, pageH - 294});
+        else if (part == PagePart::air)
+            clear = rect({509, 294, 435, 122});
+        for (int y = std::max(0, int(clear.y)); y < std::min(height, int(std::ceil(clear.y + clear.h))); ++y) {
+            auto* row = pixels + size_t(y) * width;
+            std::fill(row + std::clamp(int(clear.x), 0, width),
+                      row + std::clamp(int(std::ceil(clear.x + clear.w)), 0, width), sky(y));
+        }
+        const float opacity = float(palette.glass >> 24) / 255;
+        panels(v, part, [&](Box b) {
+            roundedLayer(
+                pixels, width, height, rect(b), (v.picker ? 23 : 19) * p.scale, [&](int y, const uint32_t*) {
+                    return v.picker ? pickerColor : blendPixels(sky(y), palette.glass | 0xff000000u, opacity);
+                });
+        });
+    }
+
     Bitmap b(width, height, width * 4, PixelFormat32bppPARGB, static_cast<BYTE*>(s.bits));
     Graphics g(&b);
     Canvas c(g);
-    const auto palette = skyFor(v);
-    c.sky(palette, {-1, -1, float(width) + 2, float(height) + 2});
-    PageScale position(width, height);
-    c.iconScale = position.scale;
-    g.TranslateTransform(position.x, position.y);
-    g.ScaleTransform(position.scale, position.scale);
-    if (!v.picker)
-        body(c, v);
-    else
+    c.iconScale = p.scale;
+    g.TranslateTransform(p.x, p.y);
+    g.ScaleTransform(p.scale, p.scale);
+    if (part == PagePart::results) {
+        results(c, v);
+        return;
+    }
+    panels(v, part, [&](Box box) { c.stroke(box, v.picker ? 23 : 19, v.picker ? 0x4cffffff : 0x25ffffff); });
+    if (v.picker) {
         picker(c, v);
+        results(c, v);
+    } else if (part == PagePart::air) {
+        airPanel(c, v);
+    } else if (part == PagePart::hours) {
+        hours(c, v);
+    } else {
+        body(c, v, part == PagePart::all);
+    }
 }
 } // namespace
 
@@ -1038,7 +1492,7 @@ PageCache::PageCache() = default;
 PageCache::~PageCache() = default;
 void PageCache::reset() {
     image.reset();
-    dirty = true;
+    dirty = PagePart::all;
 }
 void PageCache::hover(HWND window, int& current, int next) {
     if (current == next)
@@ -1073,9 +1527,9 @@ void PageCache::draw(HDC target, int width, int height, const View& v, bool sizi
             return;
         }
     }
-    if (dirty) {
-        renderBase(*image, width, height, v);
-        dirty = false;
+    if (dirty != PagePart::clean) {
+        renderBase(*image, width, height, v, dirty);
+        dirty = PagePart::clean;
     }
     RECT patch{};
     if (GetClipBox(target, &patch) == NULLREGION)

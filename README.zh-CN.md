@@ -4,13 +4,23 @@
 
 RAYN 提供 Apple TV 原生天气应用、Windows 桌面组件、安卓安装包和适配桌面及手机的简体中文网页。一眼就能看到当前气温、接下来几小时的变化和近日温差。需要细节时，可以直接选中一小时、一天或一项读数。
 
-[打开网页版](https://qh-work.github.io/RAYN/) · [单文件 HTML 压缩包](https://qh-work.github.io/RAYN/downloads/android-v1.0.1/RAYN-HTML.zip) · [安卓 1.0.1](https://qh-work.github.io/RAYN/downloads/android-v1.0.1/RAYN-Android.apk) · [核对文件](https://qh-work.github.io/RAYN/downloads/android-v1.0.1/SHA256SUMS)
+[打开网页版](https://qh-work.github.io/RAYN/) · [备用网页](https://rayn-weather.majesticshortbread16.chatgpt.site) · [单文件 HTML](https://qh-work.github.io/RAYN/downloads/android-v1.0.2/RAYN.html) · [安卓 1.0.2](https://qh-work.github.io/RAYN/downloads/android-v1.0.2/RAYN-Android.apk) · [Windows x64](https://qh-work.github.io/RAYN/downloads/windows-v1.0.1/RAYN.exe)
 
-**Apple TV 1.3.0 第 11 次构建为源码候选版。** [Xcode 27.1 已完成 tvOS 27 模拟器构建并通过全部 100 项单元测试](https://github.com/qh-work/RAYN/actions/runs/49194822355)。遥控器交互、签名与实体电视仍待验收。暂未通过 App Store 或 TestFlight 分发。
+**Apple TV 1.3.0 第 12 次构建为源码候选版。** [Xcode 27.1 已完成 tvOS 27 模拟器构建并通过全部 119 项单元测试](https://github.com/qh-work/RAYN/actions/runs/49236993015)。遥控器交互、签名与实体电视仍待验收。暂未通过 App Store 或 TestFlight 分发。
 
 ![网页版上海夜雨实况。逐小时预报与地图并排，下方是十天温差、空气质量和四项读数](docs/media/web/shanghai.jpg)
 
 上图为网页版读取真实天气服务后的截图。另有[纽约白天](docs/media/web/new-york.jpg)、[平板首页](docs/media/web/tablet.jpg)、[手机首页](docs/media/web/phone.jpg)、[逐小时曲线](docs/media/web/hours.jpg)、[单日详情](docs/media/web/day.jpg)、[空气质量](docs/media/web/air.jpg)和[天文页](docs/media/web/astronomy.jpg)。[历史 tvOS 图库](docs/media/README.md)保留了较早版本的模拟器和硬件记录。
+
+## 穿衣指数与天气预警
+
+| 设备 | 打开方式 |
+| --- | --- |
+| 网页、单文件 HTML 和安卓 | 点逐小时预报下方的「穿衣指数」或「天气预警」 |
+| Windows | 在三种尺寸的组件上看穿衣简报或优先提醒。双击后点顶部两张卡片 |
+| Apple TV | 选中首页实况查看详细穿衣建议。选中预警入口查看通报和风险时段 |
+
+穿衣建议优先看体感温度，同时参考温差、风雨和紫外线。天气风险来自实况和未来 6 小时的预报。**中国大陆的近期官方通报只覆盖过去 24 小时的部分记录**，请按城市或区县选择地点并打开预警页。查不到记录或列表里有历史通报，都不能用来断定当前是否有预警。紧急情况请查看当地气象台最新发布。以上提醒在应用内展示。
 
 ## Windows 桌面组件
 
@@ -34,7 +44,7 @@ bash Scripts/verify-mac.command --run --city shanghai --scene current
 
 ### 网页
 
-[下载单文件压缩包](https://qh-work.github.io/RAYN/downloads/android-v1.0.1/RAYN-HTML.zip)，解压后双击 `RAYN.html`。它在浏览器里直接联网查询天气，无需账号、域名或服务器。分享时只发这一个文件即可。
+用浏览器打开[单文件版](https://qh-work.github.io/RAYN/downloads/android-v1.0.2/RAYN.html)，可通过“链接另存为”保存 `RAYN.html`。文件包含整个界面，实时数据需要联网。分享时只发这一个文件即可。
 
 如需修改源码，请安装 Node.js 20 或更新版本。在项目根目录执行以下命令。
 

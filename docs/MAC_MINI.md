@@ -1,10 +1,10 @@
 # 在 Mac mini 上验证 RAYN Weather
 
-[Xcode 27.1 已完成 tvOS 27 模拟器构建，100 项单元测试全部通过](https://github.com/qh-work/RAYN/actions/runs/49194822355)。本地仍需检查遥控器交互、签名与实体 Apple TV。先用模拟器检查界面和遥控器焦点，再把同一份工程装到电视上。模拟器无需签名，脚本不会上传日志、截图或代码。
+[Xcode 27.1 已完成 tvOS 27 模拟器构建，119 项单元测试全部通过](https://github.com/qh-work/RAYN/actions/runs/49236993015)。本地仍需检查遥控器交互、签名与实体 Apple TV。先用模拟器检查界面和遥控器焦点，再把同一份工程装到电视上。模拟器无需签名，脚本不会上传日志、截图或代码。
 
 ## 准备
 
-1. 将完整仓库或源码包解压到 Mac 本地，保留同一级的 `RAYN.xcodeproj`、`RAYN`、`Scripts`、`RAYNTests`、`RAYNUITests` 和 `Web`。
+1. 将[Apple TV 源码分支](https://github.com/qh-work/RAYN/tree/release/1.3-session-refactor)下载到 Mac 本地，保留同一级的 `RAYN.xcodeproj`、`RAYN`、`Scripts`、`RAYNTests`、`RAYNUITests` 和 `Web`。
 2. 安装并打开完整版 Xcode 27 或更高版本，完成首次初始化。在 Xcode 的 **Settings → Components** 确认已安装 tvOS SDK 和 tvOS 27 模拟器运行时。在 **Settings → Locations** 选择这套 Xcode 的命令行工具。可参考 [Apple 的组件安装说明](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components)。
 3. Mac 的系统版本需要支持所用 Xcode。核心检查以 macOS 26 为最低运行目标，另需命令行 Ruby 2.6 或更高版本及其标准 JSON 库。
 

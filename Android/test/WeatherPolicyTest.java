@@ -26,6 +26,35 @@ public final class WeatherPolicyTest {
         String noaa = "https://opengeo.ncep.noaa.gov/geoserver/conus/conus_bref_qcd/ows";
         String hash = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
         String policy = WeatherPolicy.contentPolicy(hash);
+        String bulletin = "https://www.nmc.cn/publish/alarm.html";
+        expect(WeatherPolicy.externalCredit(bulletin), "public alert bulletin");
+        expect(!WeatherPolicy.localPage(bulletin), "bulletin cannot replace the signed app");
+        expect(!WeatherPolicy.localOrigin("https://www.nmc.cn"), "no bulletin location permission");
+        expect(!WeatherPolicy.subresource(bulletin), "bulletin is not an app data service");
+        expect(!policy.contains("nmc.cn"), "no bulletin origin in the document CSP");
+        for (String other : new String[] {
+                bulletin + "?city=example", bulletin + "#detail", bulletin + "/",
+                "http://www.nmc.cn/publish/alarm.html", "https://www.nmc.cn/publish/",
+                "https://nmc.cn/publish/alarm.html"
+        }) expect(!WeatherPolicy.externalCredit(other), "exact bulletin address only");
+        expect(WeatherPolicy.provider("https://api.weather.gov/alerts/active?point=40.71%2C-74.01&status=actual"),
+            "active warning lookup");
+        expect(WeatherPolicy.provider("https://api.open-meteo.com/v1/forecast?hourly=apparent_temperature%2Cwind_speed_10m"),
+            "existing forecast fields used by clothing advice");
+        String index = "https://alert-feed-worldweather-org.s3.amazonaws.com/cn-cma-xx/rss.xml";
+        String reports = "https://alert-hub-hko.s3.amazonaws.com/cn-cma-xx/";
+        String cap = reports + "2026/05/03/04/05/2026-05-03-04-05-12-123-abcde.xml";
+        expect(index.equals(WeatherPolicy.CMA_INDEX), "single native index URL");
+        expect(!WeatherPolicy.subresource(index), "never fall back to a direct WebView index fetch");
+        expect(WeatherPolicy.subresource(cap), "public CAP document");
+        expect(policy.contains(index) && policy.contains(reports), "CSP connects to both restricted endpoints");
+        expect(!WeatherPolicy.externalCredit(index) && !WeatherPolicy.externalCredit(cap), "data only");
+        for (String other : new String[]{
+                index + "?search=demo", index + "#section", index + ".js", index.replace("https:", "http:"),
+                cap + "?point=1,2", cap + "#area", cap + ".js", cap.replace("https:", "http:"),
+                cap.replace("/04/05/", "/04/06/"), cap.replace("/cn-cma-xx/", "/other/"),
+                cap.replace("abcde", "zzzzz"), cap.replace("123-abcde", "123-abcdef"), reports
+        }) expect(!WeatherPolicy.subresource(other) && !other.equals(WeatherPolicy.CMA_INDEX), "restricted feed URL");
         for (String resource : new String[]{
                 "https://api.open-meteo.com/v1/forecast",
                 "https://air-quality-api.open-meteo.com/v1/air-quality",
@@ -35,11 +64,11 @@ public final class WeatherPolicyTest {
                 "https://api.rainviewer.com/public/weather-maps.json",
                 noaa
         }) {
-            expect(WeatherPolicy.subresource(resource + "?latitude=34.59057&longitude=119.1801"), resource);
+            expect(WeatherPolicy.subresource(resource + "?latitude=1&longitude=2"), resource);
             expect(policy.contains(resource), "CSP includes " + resource);
         }
         for (String resource : new String[]{
-                "https://tilecache.rainviewer.com/v2/radar/1946884200/512/5/34.590570/119.180100/2/1_0.png",
+                "https://tilecache.rainviewer.com/v2/radar/1946884200/512/5/1.000000/2.000000/2/1_0.png",
                 "https://tile.openstreetmap.org/7/112/56.png", "data:font/woff2;base64,AA==",
                 "data:image/jpeg;base64,AA==", "blob:" + WeatherPolicy.ORIGIN + "/abc"
         }) expect(WeatherPolicy.subresource(resource), "expected asset " + resource);

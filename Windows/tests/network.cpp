@@ -11,12 +11,14 @@ int main() {
     if (!sink)
         return 2;
     const Place p{"shanghai", "上海", "中国", 31.2304, 121.4737};
-    std::array<Token, 3> active{submit(sink, Request::forecast, p), submit(sink, Request::air, p),
-                                submit(sink, Request::lookup, {}, "Vienna")};
+    std::array<Token, 5> active{
+        submit(sink, Request::forecast, p), submit(sink, Request::air, p),
+        submit(sink, Request::lookup, {}, "Vienna"), submit(sink, Request::bulletins, p),
+        submit(sink, Request::bulletins, {"newyork", "纽约", "美国", 40.7128, -74.006})};
     SetTimer(sink, 1, 38000, nullptr);
     int done = 0, verified = 0;
     MSG message{};
-    while (done < 3 && GetMessageW(&message, nullptr, 0, 0) > 0) {
+    while (done < 5 && GetMessageW(&message, nullptr, 0, 0) > 0) {
         if (message.message == WM_TIMER)
             break;
         if (message.message == completeMessage) {
@@ -32,6 +34,10 @@ int main() {
                 } else if (task->kind == Request::air) {
                     valid = valid && task->air.valid();
                     std::cout << "Air " << task->air.time;
+                } else if (task->kind == Request::bulletins) {
+                    valid = valid && task->official.valid;
+                    std::cout << task->place.id << " bulletins " << task->official.items.size()
+                              << (task->official.partial ? " (partial)" : "");
                 } else {
                     valid = valid && !task->cities.empty();
                     std::cout << "Search " << task->cities.size() << " results";
@@ -48,5 +54,5 @@ int main() {
     for (auto& pending : active)
         cancel(pending);
     DestroyWindow(sink);
-    return verified == 3 ? 0 : 1;
+    return verified == 5 ? 0 : 1;
 }

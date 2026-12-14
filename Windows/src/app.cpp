@@ -5,6 +5,7 @@
 #include <dwmapi.h>
 #include <objidl.h>
 #include <gdiplus.h>
+#include <ctime>
 #include <memory>
 
 namespace rayn {
@@ -69,23 +70,28 @@ const wchar_t* editTypeface(HDC dc) {
 
 struct Application {
     HINSTANCE instance = GetModuleHandleW(nullptr);
-    HWND widget = nullptr, viewer = nullptr, edit = nullptr;
-    HFONT editFont = nullptr;
+    HWND widget = nullptr, viewer = nullptr, edit = nullptr, notice = nullptr;
+    HFONT editFont = nullptr, noticeFont = nullptr;
     HBRUSH inputBrush = CreateSolidBrush(RGB(244, 248, 252));
+    HBRUSH noticeBrush = CreateSolidBrush(RGB(29, 55, 82));
     HICON trayIcon = icon(GetSystemMetrics(SM_CXSMICON));
     UINT taskbarRestart = RegisterWindowMessageW(L"TaskbarCreated");
     bool visible = true, trayPresent = false, repositioning = false, pressed = false, moving = false,
          ime = false;
     bool shuttingDown = false, polling = false;
-    int pressedAction = 0, editHeight = 0;
+    int pressedAction = 0, editHeight = 0, noticeHeight = 0;
     POINT down{}, original{};
     View view;
     PageCache cache;
     bool sizing = false, minimized = false;
-    std::unique_ptr<Directory> directory;
-    Token weatherRequest, airRequest, actionRequest;
+    Token weatherRequest, airRequest, actionRequest, bulletinRequest;
+    ULONGLONG lastCheck = 0;
     ULONGLONG lastAttempt = 0, lastAir = 0, weatherReceived = 0, airReceived = 0;
     ~Application() {
+        if (noticeFont)
+            DeleteObject(noticeFont);
+        if (noticeBrush)
+            DeleteObject(noticeBrush);
         if (editFont)
             DeleteObject(editFont);
         if (inputBrush)
@@ -129,16 +135,17 @@ struct Application {
         type.lpszClassName = forecastClass;
         if (!RegisterClassW(&type))
             return;
-        const auto p = placeWidget(view.settings.left == missing || view.settings.top == missing, 1.f);
+        const bool initial = view.settings.left == missing || view.settings.top == missing;
+        const auto p = placeWidget(initial, 1.f);
         if (!CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, widgetClass, L"RAYN 桌面天气",
                              popupStyle, p.x, p.y, 1, 1, nullptr, nullptr, instance, this))
             return;
-        const bool initial = view.settings.left == missing || view.settings.top == missing;
-        tray(NIM_ADD);
-        renderWidget(initial);
+        // Submit the first request before drawing. The initial refresh paints
+        // the loading state once and positions the card at its actual DPI.
+        refresh(true, initial);
         ShowWindow(widget, SW_SHOWNOACTIVATE);
         zOrder();
-        refresh(true);
+        tray(NIM_ADD);
     }
 
     POINT placeWidget(bool reset, float scale) const {
@@ -209,8 +216,10 @@ struct Application {
             refresh(false);
         } else {
             ShowWindow(widget, SW_HIDE);
-            if (!viewer)
+            if (!viewer || minimized) {
+                stopCheck();
                 stopPolling();
+            }
         }
     }
     void tray(DWORD action) {
@@ -227,6 +236,13 @@ struct Application {
                      caption(view.weather.now.code, view.weather.now.day);
         if (!view.problem.empty())
             label += "  ·  更新失败";
+        else if (view.weather.valid()) {
+            label += "\n" + view.advice.outfit;
+            if (view.currentNotice() && useNWS(view.place))
+                label += "  ·  官方预警";
+            else if (!view.advice.risks.empty())
+                label += "  ·  " + view.advice.risks.front().time + " " + view.advice.risks.front().title;
+        }
         label += "\n双击查看预报，右键设置组件";
         lstrcpynW(data.szTip, wide(label).c_str(), ARRAYSIZE(data.szTip));
         const BOOL ok = Shell_NotifyIconW(action, &data);
@@ -244,8 +260,8 @@ struct Application {
         DwmSetWindowAttribute(viewer, 35, &background, sizeof(background));
         DwmSetWindowAttribute(viewer, 36, &foreground, sizeof(foreground));
     }
-    void repaint() {
-        cache.invalidate();
+    void repaint(PagePart part = PagePart::all) {
+        cache.invalidate(part);
         if (viewer && !IsIconic(viewer))
             InvalidateRect(viewer, nullptr, FALSE);
     }
@@ -254,6 +270,84 @@ struct Application {
             KillTimer(widget, refreshTimer);
             polling = false;
         }
+    }
+    bool wantsBulletins() const {
+        if (view.picker)
+            return false;
+        if (useNWS(view.place))
+            return visible || (viewer && !minimized);
+        return viewer && !minimized && view.guide == Guide::warnings && !mainlandCode(view.place).empty();
+    }
+    void updateWarningBadge() {
+        if (visible && !shuttingDown && useNWS(view.place)) {
+            renderWidget();
+            tray(NIM_MODIFY);
+        }
+    }
+    ULONGLONG checkInterval() const { return view.officialIssue.empty() ? 600000 : 180000; }
+    int64_t deadline(const Bulletin& item) const {
+        const auto limit = std::min(item.issued, item.start) + 86400;
+        return useNWS(view.place) ? item.end
+                                  : (item.end && !item.cancelled ? std::min(limit, item.end) : limit);
+    }
+    void clearBulletins() {
+        const bool hadNotice = view.currentNotice();
+        view.official = {};
+        view.checked = 0;
+        view.bulletin = 0;
+        syncNotice();
+        if (hadNotice)
+            updateWarningBadge();
+    }
+    bool expireBulletins() {
+        if (!view.official.valid)
+            return false;
+        const int64_t now = std::time(nullptr);
+        if (view.checked > now || now - view.checked >= 600) {
+            clearBulletins();
+            lastCheck = 0;
+            return true;
+        }
+        auto& items = view.official.items;
+        auto end = std::remove_if(items.begin(), items.end(),
+                                  [&](const Bulletin& b) { return deadline(b) <= now || b.start > now; });
+        if (end == items.end())
+            return false;
+        items.erase(end, items.end());
+        view.bulletin = 0;
+        // A previously active alert expiring does not constitute a new
+        // successful all-clear. Recheck the point when it is visible.
+        if (useNWS(view.place)) {
+            lastCheck = 0;
+            if (items.empty()) {
+                view.official.valid = false;
+                view.checked = 0;
+            }
+        }
+        syncNotice();
+        if (items.empty())
+            updateWarningBadge();
+        return true;
+    }
+    void stopCheck() {
+        if (bulletinRequest) {
+            cancel(bulletinRequest);
+            view.checking = false;
+            lastCheck = 0;
+        }
+    }
+    bool checkWarnings(bool force) {
+        const bool expired = expireBulletins();
+        const auto now = GetTickCount64();
+        if (!wantsBulletins() || bulletinRequest ||
+            (lastCheck && now - lastCheck < (force ? 2000 : checkInterval())))
+            return expired;
+        lastCheck = now;
+        view.officialIssue.clear();
+        view.checking = true;
+        clearBulletins();
+        bulletinRequest = submit(widget, Request::bulletins, view.place);
+        return true;
     }
     // Refresh deadlines are independent: closing a forecast window must
     // neither force a new air request nor postpone the next widget update.
@@ -267,31 +361,47 @@ struct Application {
             due = std::min(due, lastAttempt + (view.problem.empty() ? fifteenMinutes : 180000));
         if (viewer && !minimized && !airRequest)
             due = std::min(due, lastAir + (view.air.valid() ? fifteenMinutes : 180000));
+        if (wantsBulletins() && !bulletinRequest)
+            due = std::min(due, lastCheck + checkInterval());
+        if (view.official.valid) {
+            const int64_t utc = std::time(nullptr);
+            auto cutoff = view.checked + 600;
+            for (const auto& b : view.official.items)
+                cutoff = std::min(cutoff, deadline(b));
+            due = std::min(due, now + 1000ULL * std::max<int64_t>(1, cutoff - utc));
+        }
         polling = SetTimer(widget, refreshTimer, UINT(due > now ? due - now : 1000), nullptr) != 0;
     }
     void expire(ULONGLONG now) {
-        if (view.weather.valid() && !recent(weatherReceived, now)) {
+        if (view.weather.valid() &&
+            (!recent(weatherReceived, now) || !freshObservation(view.weather, std::time(nullptr)))) {
             view.weather = {};
+            view.advice = {};
             view.dayIndex = -1;
             view.hourPage = 0;
+            lastAttempt = 0;
+            tray(NIM_MODIFY);
+            renderWidget();
+            repaint();
         }
         if (view.air.valid() && !recent(airReceived, now))
             view.air = {};
     }
-    void refresh(bool force) {
+    void refresh(bool force, bool resetPosition = false) {
         if (!visible && (!viewer || minimized))
             return;
         const auto now = GetTickCount64();
         expire(now);
         const auto interval = view.problem.empty() ? fifteenMinutes : 180000;
-        bool changed = false;
+        bool changed = checkWarnings(force);
         if (!weatherRequest && (!lastAttempt || now - lastAttempt >= (force ? 2000 : interval))) {
             lastAttempt = now;
             weatherRequest = submit(widget, Request::forecast, view.place);
             view.updating = true;
-            view.problem.clear();
-            if (!view.weather.valid())
-                renderWidget();
+            if (!view.weather.valid()) {
+                view.problem.clear();
+                renderWidget(resetPosition);
+            }
             changed = true;
         }
         const auto airInterval = view.air.valid() ? fifteenMinutes : 180000;
@@ -317,6 +427,12 @@ struct Application {
         }
         cancel(weatherRequest);
         cancel(airRequest);
+        stopCheck();
+        clearBulletins();
+        lastCheck = 0;
+        view.officialIssue.clear();
+        view.risk = 0;
+        view.advice = {};
         view.place = std::move(city);
         view.weather = {};
         view.air = {};
@@ -343,6 +459,8 @@ struct Application {
                 if (view.weather.days.empty() || view.weather.days.front().date != r->weather.days.front().date)
                     view.dayIndex = -1;
                 view.weather = std::move(r->weather);
+                view.advice = adviceFor(view.weather);
+                view.risk = 0;
                 if (view.dayIndex >= int(view.weather.days.size()))
                     view.dayIndex = -1;
                 if (view.weather.hours.size() <= columns)
@@ -367,6 +485,20 @@ struct Application {
             expire(GetTickCount64());
             view.airIssue = r->error;
             break;
+        case Request::bulletins:
+            if (bulletinRequest != r)
+                return;
+            bulletinRequest.reset();
+            view.checking = false;
+            view.official = std::move(r->official);
+            view.officialIssue = r->error;
+            view.checked = view.official.valid ? std::time(nullptr) : 0;
+            view.bulletin = 0;
+            if (!expireBulletins())
+                syncNotice();
+            if (view.currentNotice())
+                updateWarningBadge();
+            break;
         case Request::lookup:
         case Request::position:
             if (actionRequest != r || !view.picker)
@@ -386,7 +518,12 @@ struct Application {
             break;
         }
         schedule();
-        repaint();
+        if (r->kind == Request::air && view.weather.valid()) {
+            if (!view.picker && view.guide == Guide::none && view.dayIndex < 0)
+                repaint(PagePart::air);
+        } else {
+            repaint();
+        }
     }
 
     void open(bool cities = false) {
@@ -422,6 +559,88 @@ struct Application {
             SetFocus(viewer);
     }
 
+    void placeNotice() {
+        if (!notice || !viewer)
+            return;
+        const auto p = geometry(viewer);
+        const int h = std::max(12, int(16 * p.scale + .5f));
+        if (noticeHeight != h) {
+            auto dc = GetDC(notice);
+            auto name = editTypeface(dc);
+            ReleaseDC(notice, dc);
+            auto font = CreateFontW(-h, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS,
+                                    CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, name);
+            SendMessageW(notice, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
+            SendMessageW(notice, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(3, 8));
+            if (noticeFont)
+                DeleteObject(noticeFont);
+            noticeFont = font;
+            noticeHeight = h;
+        }
+        MoveWindow(notice, int(p.x + noticeText.x * p.scale), int(p.y + noticeText.y * p.scale),
+                   int(noticeText.w * p.scale), int(noticeText.h * p.scale), TRUE);
+    }
+
+    // Keep complete issuer text in a native, scrollable, selectable control.
+    // Resizing only reflows it. A new notice always starts on its first line.
+    void syncNotice() {
+        const auto* item = view.currentNotice();
+        if (!viewer || view.guide != Guide::warnings || view.picker || !item) {
+            if (notice) {
+                if (viewer && GetFocus() == notice)
+                    SetFocus(viewer);
+                DestroyWindow(notice);
+                notice = nullptr;
+            }
+            if (noticeFont) {
+                DeleteObject(noticeFont);
+                noticeFont = nullptr;
+                noticeHeight = 0;
+            }
+            return;
+        }
+        if (!notice)
+            notice = CreateWindowExW(0, L"EDIT", L"",
+                                     WS_CHILD | ES_MULTILINE | ES_READONLY | WS_VSCROLL | ES_AUTOVSCROLL |
+                                         WS_TABSTOP,
+                                     0, 0, 1, 1, viewer, nullptr, instance, nullptr);
+        if (!notice) {
+            view.official = {};
+            view.officialIssue = "通报原文暂时无法显示，请查看当地气象台最新消息。";
+            return;
+        }
+        // The panel already displays the short title and area. Long titles
+        // and multi-area records also belong in the scrolling text so they
+        // remain available when the panel heading is ellipsized.
+        std::string body;
+        if (!item->headline.empty() && item->headline != item->title)
+            body = item->headline + "\n\n";
+        else if (item->detail.empty() || wide(item->title).size() > 39)
+            body = item->title + "\n\n";
+        if (wide(item->source).size() > 24)
+            body += item->source + "\n\n";
+        body += item->detail;
+        if (!item->instruction.empty())
+            body += "\n\n" + item->instruction;
+        std::string lines;
+        lines.reserve(body.size());
+        for (size_t i = 0; i < body.size(); ++i) {
+            if (body[i] == '\r') {
+                if (i + 1 < body.size() && body[i + 1] == '\n')
+                    ++i;
+                lines += "\r\n";
+            } else if (body[i] == '\n')
+                lines += "\r\n";
+            else
+                lines += body[i];
+        }
+        SetWindowTextW(notice, wide(lines).c_str());
+        SendMessageW(notice, EM_SETSEL, 0, 0);
+        SendMessageW(notice, EM_SCROLLCARET, 0, 0);
+        placeNotice();
+        ShowWindow(notice, SW_SHOWNA);
+    }
+
     void placeEdit() {
         if (!edit || !viewer)
             return;
@@ -443,20 +662,21 @@ struct Application {
                    int(p.y + (searchBox.y + searchBox.h / 2) * p.scale - h / 2.f),
                    int((searchBox.w - 26) * p.scale), h, TRUE);
     }
-    void lookupLocal() {
-        if (!view.picker || !edit || !directory)
+    void lookupLocal(bool opening = false) {
+        if (!view.picker || !edit)
             return;
+        const bool full = opening || view.positioning || view.searching;
         cancel(actionRequest);
         view.positioning = view.searching = false;
         wchar_t text[97]{};
         GetWindowTextW(edit, text, ARRAYSIZE(text));
         view.query = utf8(text);
-        view.choices = directory->search(view.query);
+        view.choices = Directory::search(view.query);
         view.selected = 0;
         view.searchMessage.clear();
         if (view.choices.empty())
             view.searchMessage = "本地没有匹配的城市";
-        repaint();
+        repaint(full ? PagePart::all : PagePart::results);
     }
     // IME messages can be sent directly to the edit control, bypassing
     // GetMessage. While composing, Enter and the arrow keys belong to the IME.
@@ -477,9 +697,12 @@ struct Application {
             return;
         }
         view.picker = true;
+        view.guide = Guide::none;
+        syncNotice();
+        stopCheck();
+        schedule();
         view.hover = 0;
         view.query.clear();
-        directory = std::make_unique<Directory>(directoryResource());
         edit = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL, 0, 0, 1, 1, viewer,
                                reinterpret_cast<HMENU>(INT_PTR(editID)), instance, nullptr);
         if (!edit) {
@@ -492,7 +715,7 @@ struct Application {
         placeEdit();
         ShowWindow(edit, SW_SHOW);
         SetFocus(edit);
-        lookupLocal();
+        lookupLocal(true);
     }
     void closePickerView() {
         cancel(actionRequest);
@@ -501,7 +724,6 @@ struct Application {
         view.query.clear();
         view.searchMessage.clear();
         view.hover = 0;
-        directory.reset();
         if (edit) {
             auto old = edit;
             edit = nullptr;
@@ -541,15 +763,59 @@ struct Application {
         case Refresh:
             refresh(true);
             break;
+        case Clothing:
+        case Warnings:
+        case BackToForecast: {
+            const Guide next = command == Warnings   ? Guide::warnings
+                               : command == Clothing ? Guide::clothing
+                                                     : Guide::none;
+            if (next == view.guide)
+                break;
+            view.guide = next;
+            view.hover = 0;
+            view.risk = view.bulletin = 0;
+            if (!wantsBulletins())
+                stopCheck();
+            checkWarnings(false);
+            syncNotice();
+            schedule();
+            repaint();
+            break;
+        }
+        case CycleRisk:
+            view.risk = view.risk + 3 >= view.advice.risks.size() ? 0 : view.risk + 3;
+            repaint();
+            break;
+        case PrevNotice:
+        case NextNotice:
+            if (view.currentNotice() &&
+                (command == PrevNotice ? view.bulletin > 0 : view.bulletin + 1 < view.official.items.size())) {
+                if (command == PrevNotice)
+                    --view.bulletin;
+                else
+                    ++view.bulletin;
+                view.hover = 0;
+                syncNotice();
+                repaint();
+            }
+            break;
+        case CheckWarnings:
+            if (checkWarnings(true))
+                repaint();
+            schedule();
+            break;
         case Previous:
-            view.hourPage = 0;
+        case Next: {
+            const int page = command == Next && view.weather.hours.size() > columns ? 1 : 0;
+            if (view.hourPage != page) {
+                view.hourPage = page;
+                repaint(PagePart::hours);
+            }
             break;
-        case Next:
-            if (view.weather.hours.size() > columns)
-                view.hourPage = 1;
-            break;
+        }
         case CloseSearch:
             closePickerView();
+            refresh(false);
             break;
         case SearchWorld:
             cityAction(false);
@@ -559,16 +825,17 @@ struct Application {
             break;
         case BackToNow:
             view.dayIndex = -1;
+            repaint(PagePart::days);
             break;
         default:
             if (command >= DayBase && command < DayBase + int(view.weather.days.size())) {
                 int i = command - DayBase;
                 view.dayIndex = view.dayIndex == i ? -1 : i;
+                repaint(PagePart::days);
             } else if (command >= RowBase && command < RowBase + int(view.choices.size())) {
                 select(view.choices[command - RowBase]);
             }
         }
-        repaint();
     }
 
     void menu(POINT p) {
@@ -724,7 +991,7 @@ struct Application {
             open();
             return 0;
         case completeMessage:
-            for (const auto& task : {weatherRequest, airRequest, actionRequest}) {
+            for (const auto& task : {weatherRequest, airRequest, actionRequest, bulletinRequest}) {
                 if (task && task->ready.load(std::memory_order_acquire))
                     finish(task);
             }
@@ -763,6 +1030,7 @@ struct Application {
             cancel(weatherRequest);
             cancel(airRequest);
             cancel(actionRequest);
+            stopCheck();
             stopPolling();
             if (viewer)
                 DestroyWindow(viewer);
@@ -779,7 +1047,7 @@ struct Application {
         return hitTest(view, p.virtualX(GET_X_LPARAM(lp)), p.virtualY(GET_Y_LPARAM(lp)));
     }
     bool keyboard(MSG& m) {
-        if (!viewer || (m.hwnd != viewer && m.hwnd != edit))
+        if (!viewer || (m.hwnd != viewer && m.hwnd != edit && m.hwnd != notice))
             return false;
         if (m.message != WM_KEYDOWN || ime)
             return false;
@@ -787,7 +1055,9 @@ struct Application {
         const bool ctrl = GetKeyState(VK_CONTROL) < 0;
         if (key == VK_ESCAPE) {
             if (view.picker)
-                closePickerView();
+                act(CloseSearch);
+            else if (view.guide != Guide::none)
+                act(BackToForecast);
             else if (view.dayIndex >= 0)
                 act(BackToNow);
             else
@@ -806,7 +1076,7 @@ struct Application {
             if (key == VK_UP || key == VK_DOWN) {
                 view.selected = std::clamp(view.selected + (key == VK_UP ? -1 : 1), 0,
                                            std::max(0, int(view.choices.size()) - 1));
-                repaint();
+                repaint(PagePart::results);
                 return true;
             }
             if (key == VK_RETURN) {
@@ -818,7 +1088,38 @@ struct Application {
             }
             return false;
         }
-        if (key == VK_LEFT || key == VK_RIGHT) {
+        if (ctrl && (key == 'W' || key == 'J')) {
+            act(key == 'W' ? Clothing : Warnings);
+            return true;
+        }
+        if (view.guide != Guide::none) {
+            if (view.guide == Guide::warnings && (key == VK_LEFT || key == VK_RIGHT) &&
+                !(GetKeyState(VK_SHIFT) < 0)) {
+                act(key == VK_LEFT ? PrevNotice : NextNotice);
+                return true;
+            }
+            if (key == VK_TAB && notice) {
+                SetFocus(m.hwnd == notice ? viewer : notice);
+                return true;
+            }
+            if (ctrl && key == 'A' && notice) {
+                SetFocus(notice);
+                SendMessageW(notice, EM_SETSEL, 0, -1);
+                return true;
+            }
+            if (key == VK_UP || key == VK_DOWN || key == VK_PRIOR || key == VK_NEXT) {
+                if (notice && m.hwnd != notice) {
+                    SendMessageW(notice, WM_VSCROLL,
+                                 key == VK_UP      ? SB_LINEUP
+                                 : key == VK_DOWN  ? SB_LINEDOWN
+                                 : key == VK_PRIOR ? SB_PAGEUP
+                                                   : SB_PAGEDOWN,
+                                 0);
+                    return true;
+                }
+                return false;
+            }
+        } else if (key == VK_LEFT || key == VK_RIGHT) {
             act(key == VK_LEFT ? Previous : Next);
             return true;
         }
@@ -826,7 +1127,7 @@ struct Application {
             if (!view.weather.days.empty()) {
                 view.dayIndex =
                     std::clamp(view.dayIndex + (key == VK_UP ? -1 : 1), -1, int(view.weather.days.size()) - 1);
-                repaint();
+                repaint(PagePart::days);
             }
             return true;
         }
@@ -860,16 +1161,20 @@ struct Application {
         case WM_EXITSIZEMOVE:
             sizing = false;
             placeEdit();
+            placeNotice();
             repaint();
             return 0;
         case WM_SIZE: {
             bool wasMinimized = minimized;
             minimized = wp == SIZE_MINIMIZED;
             if (minimized) {
+                if (!wantsBulletins())
+                    stopCheck();
                 cache.reset();
                 schedule();
             } else {
                 placeEdit();
+                placeNotice();
                 if (wasMinimized)
                     refresh(false);
                 repaint();
@@ -886,6 +1191,7 @@ struct Application {
             SetWindowPos(win, nullptr, p->left, p->top, p->right - p->left, p->bottom - p->top,
                          SWP_NOZORDER | SWP_NOACTIVATE);
             placeEdit();
+            placeNotice();
             repaint();
             return 0;
         }
@@ -932,7 +1238,12 @@ struct Application {
             return 0;
         case WM_MOUSEWHEEL:
         case WM_MOUSEHWHEEL: {
-            if (view.picker)
+            if (notice && msg == WM_MOUSEWHEEL) {
+                const auto amount = GET_WHEEL_DELTA_WPARAM(wp);
+                SendMessageW(notice, EM_LINESCROLL, 0, amount > 0 ? -3 : 3);
+                return 0;
+            }
+            if (view.picker || view.guide != Guide::none)
                 break;
             POINT pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
             ScreenToClient(win, &pt);
@@ -947,6 +1258,12 @@ struct Application {
             if (LOWORD(wp) == editID && HIWORD(wp) == EN_CHANGE && view.picker)
                 lookupLocal();
             return 0;
+        case WM_CTLCOLORSTATIC:
+            if (reinterpret_cast<HWND>(lp) != notice)
+                break;
+            SetTextColor(reinterpret_cast<HDC>(wp), RGB(244, 248, 252));
+            SetBkColor(reinterpret_cast<HDC>(wp), RGB(29, 55, 82));
+            return reinterpret_cast<LRESULT>(noticeBrush);
         case WM_CTLCOLOREDIT:
             SetTextColor(reinterpret_cast<HDC>(wp), RGB(21, 49, 78));
             SetBkColor(reinterpret_cast<HDC>(wp), RGB(244, 248, 252));
@@ -956,6 +1273,10 @@ struct Application {
             return 0;
         case WM_DESTROY:
             viewer = nullptr;
+            view.guide = Guide::none;
+            if (!wantsBulletins())
+                stopCheck();
+            syncNotice();
             cache.reset();
             sizing = minimized = false;
             if (view.picker)

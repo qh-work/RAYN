@@ -9,11 +9,17 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 const destination = process.argv[2];
 const { places } = await import('../../Web/src/china-data.js');
 if (!destination) throw new Error('Specify the Android build asset directory.');
-const html = (await readFile(join(root, 'Web/dist/RAYN.html'), 'utf8')).replace(/\r\n?/g, '\n');
+// Android reads the fixed RSS endpoint natively. Remove only the web
+// relay's exact quoted literal, before hashing the script for WebView.
+const webIndex = '"https://rayn-weather.majesticshortbread16.chatgpt.site/cma/index.xml"';
+const nativeIndex = '"https://alert-feed-worldweather-org.s3.amazonaws.com/cn-cma-xx/rss.xml"';
+const source = (await readFile(join(root, 'Web/dist/RAYN.html'), 'utf8')).replace(/\r\n?/g, '\n');
+const html = source.replace(webIndex, nativeIndex);
 const scripts = [...html.matchAll(/<script>(.*?)<\/script>/gs)];
 if (
     scripts.length !== 1 ||
     /<script[^>]+src=|<link[^>]+stylesheet|<script>window\.__RAYN_REVIEW__=|\.chatgpt\.site\b/i.test(html) ||
+    !html.includes(nativeIndex) ||
     !places.trim().split('\n').every((line) => html.includes(line.split('\t', 1)[0])) ||
     !html.includes('https://api.open-meteo.com/v1/forecast')
 ) {

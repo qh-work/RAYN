@@ -2,7 +2,7 @@
 
 Copyright (c) 2026 QHWORK. RAYN Weather's original code and assets are distributed under the [MIT License](LICENSE) unless a file states otherwise. Keep the copyright and permission notice with copies or substantial portions of the software.
 
-Third-party data, images, fonts, maps, names and marks retain their own terms. This applies to Apple TV, Android, the website, standalone HTML files and any recordings you redistribute. Check the providers' current terms before publishing a build. See [Data sources and coverage](docs/DATA_SOURCES.md) for how the apps use each source.
+Third-party data, images, fonts, maps, names and marks retain their own terms. This applies to Apple TV, Windows, Android, the website, standalone HTML files and any recordings you redistribute. Check the providers' current terms before publishing a build. See [Data sources and coverage](docs/DATA_SOURCES.md) for how the apps use each source.
 
 ## Weather, air quality, marine data and places
 
@@ -16,7 +16,13 @@ Third-party data, images, fonts, maps, names and marks retain their own terms. T
 
 The [free Open-Meteo API terms](https://open-meteo.com/en/terms) restrict access to non-commercial use below 10,000 calls per day, 5,000 per hour and 600 per minute. These service limits are separate from the data licence. Commercial deployments, including ad-supported or subscription products, need an appropriate service plan or another authorized provider.
 
+## Windows distribution
+
+The native Windows binary embeds [notices and attribution](Windows/res/notices.txt) for RAYN, nlohmann/json, MinGW-w64 and the GCC runtime exception. The build uses system drawing, networking and XML libraries.
+
 ## Radar, warnings and maps
+
+- **China Meteorological Administration.** The [WMO authority record](https://alertingauthority.wmo.int/authorities.php?recId=30) identifies the provider. RAYN uses the [public CAP directory](https://alert-feed-worldweather-org.s3.amazonaws.com/cn-cma-xx/rss.xml) for on-demand consultation of the original messages. The feed marks its directory as public domain. Preserve the original agency text, identity, timestamps, updates and cancellation notices. Review [CMA rules on weather forecasts and warnings](https://www.cma.gov.cn/gzk/202005/t20200528_1694399.html), including sourcing and timeliness requirements, before offering a redistribution service. This project has no official endorsement or guaranteed alert coverage.
 
 - **NOAA / National Weather Service.** RAYN displays NWS alert text, radar reflectivity images and legends. These US government materials are in the public domain unless otherwise marked and are excluded from the project's copyright claim. Preserve agency identification and timestamps. RAYN's maps, overlays and summaries are independent presentations. Follow the [NWS use and attribution guidance](https://www.weather.gov/disclaimer).
 - **[Weather data by RainViewer](https://www.rainviewer.com/).** RainViewer requires a visible credit with a link to its site in the app or website. The [public API](https://www.rainviewer.com/api.html) targets personal, educational and small community projects and offers no service-level guarantee. Check with RainViewer before commercial integration or high-volume use.
