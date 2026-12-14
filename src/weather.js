@@ -1,4 +1,5 @@
 import { chinaSearch } from './china-places.js';
+import { isSchool, needsSuggestions, relatedCities } from './related-places.js';
 
 // Open-Meteo adapters. All public times are Unix seconds. Temperatures are °C,
 // speeds km/h, visibility km, precipitation mm, snowfall cm, humidity % and
@@ -441,7 +442,7 @@ for (const [name, countryCode, spellings] of [
     ['Shenzhen', 'CN', '深圳'],
     ['New York City', 'US', '纽约|紐約|new york|nyc'],
     ['London', 'GB', '伦敦|倫敦'],
-    ['Vancouver', 'CA', '温哥华|溫哥華'],
+    ['Vancouver', null, '温哥华|溫哥華'],
     ['Tokyo', 'JP', '东京|東京'],
     ['Osaka', 'JP', '大阪'],
     ['Sapporo', 'JP', '札幌'],
@@ -484,7 +485,7 @@ function searchPlan(query) {
         countryCode: region || district || compact.startsWith('中国') ? 'CN' : null
     };
     if (alias) return { ...plan, ...alias };
-    if (chinese && name.length >= 2 && !/[省区县镇乡旗村]$/.test(name)) {
+    if (chinese && name.length >= 2 && !/[省州区县镇乡旗村]$/.test(name)) {
         plan.alternate = name.endsWith('市') ? cityName(name) : name + '市';
     }
     return plan;
@@ -525,23 +526,29 @@ export async function searchRemoteCities(query, options = {}) {
     if (term.length < 2) return [];
     const plan = searchPlan(term);
     if (plan.name.length < 2) return [];
+    let primary = [];
     return requestJSON(options, async (get) => {
         async function lookup(name) {
             const params = { name, count: 8, language: 'zh', format: 'json' };
             if (plan.countryCode) params.countryCode = plan.countryCode;
-            const data = await get(geocodingURL, params);
+            const data = await get(geocodingURL, params, {
+                credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error'
+            });
             // A successful no-match response omits "results".
             if (data.results === undefined && Number.isFinite(data.generationtime_ms)) return [];
             validate(Array.isArray(data.results));
             const places = data.results.filter(validPlace);
             validate(!data.results.length || places.length);
+            // Airports, hospitals, countries and whole states are not towns.
             return places.filter(
                 (row) =>
+                    (!row.feature_code || /^(?:PPL[A-Z0-9]*|ADM[2-5])$/.test(row.feature_code)) &&
                     (!plan.countryCode || !row.country_code || row.country_code === plan.countryCode) &&
                     (!plan.province || text(row.admin1).startsWith(plan.province)) &&
                     (!plan.city || cityName(row.admin2) === plan.city)
             );
         }
+        if (isSchool(term) && needsSuggestions(term)) return relatedCities(term, get, placeFor, validPlace);
         let results = await lookup(plan.name);
         // 杭州 is indexed without 市. 长沙, by contrast, finds small towns
         // and its provincial capital is indexed under 长沙市. Respect both.
@@ -551,7 +558,7 @@ export async function searchRemoteCities(query, options = {}) {
                 !row.feature_code ||
                 /^PPL(C|A2?)$/.test(row.feature_code) ||
                 cityName(row.admin2) === cityName(plan.name);
-            if (!results.some((row) => match(row) && city(row))) {
+            if ((results.length || plan.province || plan.name.endsWith('市')) && !results.some((row) => match(row) && city(row))) {
                 results = [...(await lookup(plan.alternate)), ...results];
             }
             if (results.some(match)) results = results.filter(match);
@@ -562,6 +569,13 @@ export async function searchRemoteCities(query, options = {}) {
             const exact = places.filter((place) => cityName(place.name) === plan.label);
             if (exact.length) places = exact;
         }
-        return [...new Map(places.map((place) => [place.id, place])).values()].slice(0, 8);
+        primary = [...new Map(places.map((place) => [place.id, place])).values()].slice(0, 8);
+        if (plan.countryCode || !needsSuggestions(term, results[0])) return primary;
+        const suggested = await relatedCities(term, get, placeFor, validPlace);
+        const seen = new Set(suggested.map((p) => p.id));
+        return [...suggested, ...primary.filter((p) => !seen.has(p.id))].slice(0, 8);
+    }).catch((error) => {
+        if (primary.length && error.name !== 'AbortError') return primary;
+        throw error;
     });
 }
