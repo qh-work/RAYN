@@ -76,7 +76,7 @@ struct OpenMeteoForecastProvider: ForecastProvider {
       summary: .empty, updatedAt: observed, fetchedAt: fetchedAt, source: "Open-Meteo", isOffline: false,
       theme: WeatherTheme.from(weatherCode: conditions.weatherCode, isDay: conditions.isDay,
                                precipitation: conditions.precipitation, windSpeed: conditions.windSpeed,
-                               visibility: conditions.visibility)
+                               visibility: conditions.visibility ?? 100)
     )
     snapshot.summary = WeatherSummaryBuilder.make(from: snapshot, at: fetchedAt)
     return snapshot
@@ -93,18 +93,19 @@ private func validatedUVIndex(_ value: Double?) throws -> Double? {
 
 private extension OpenMeteoForecastPayload.CurrentPayload {
   func conditions(today: DailyForecastPoint, probability: Double) throws -> CurrentConditions {
-    guard let temperature, let apparentTemperature, let dewPoint,
+    guard let temperature, temperature.isFinite, let dewPoint,
           let relativeHumidity, (0...100).contains(relativeHumidity),
-          let pressure, pressure > 0, let visibility, visibility >= 0,
+          let pressure, pressure > 0, visibility.map({ $0.isFinite && $0 >= 0 }) ?? true,
           let cloudCover, (0...100).contains(cloudCover),
           let windSpeed, windSpeed >= 0, let windDirection, (0...360).contains(windDirection),
-          let windGust, windGust >= 0,
+          windGust.map({ $0.isFinite && $0 >= 0 }) ?? true,
           let precipitation, precipitation >= 0, let weatherCode, let isDay, isDay == 0 || isDay == 1 else {
       throw WeatherProviderError.invalidResponse
     }
+    let apparent = apparentTemperature.flatMap { $0.isFinite ? $0 : nil }
     return CurrentConditions(
-      temperature: temperature, feelsLike: apparentTemperature, high: today.high, low: today.low,
-      relativeHumidity: relativeHumidity, dewPoint: dewPoint, pressure: pressure, visibility: visibility / 1000,
+      temperature: temperature, feelsLike: apparent, high: today.high, low: today.low,
+      relativeHumidity: relativeHumidity, dewPoint: dewPoint, pressure: pressure, visibility: visibility.map { $0 / 1000 },
       cloudCover: cloudCover, windSpeed: windSpeed, windDirection: windDirection, windGust: windGust,
       uvIndex: try validatedUVIndex(uvIndex), precipitationProbability: probability, precipitation: precipitation,
       weatherCode: weatherCode, isDay: isDay == 1, sunrise: today.sunrise, sunset: today.sunset,
@@ -120,12 +121,12 @@ private extension OpenMeteoForecastPayload.HourlyPayload {
   /// enhancement to the day chart. Never let a missing value late in the
   /// forecast erase a valid current observation and two-day outlook.
   func forecast(from date: Date) throws -> (rolling: [HourlyForecastPoint], timeline: [HourlyForecastPoint]) {
-    guard let time, let temperature, let apparentTemperature, let precipitationProbability,
+    guard let time, let temperature, let precipitationProbability,
           let precipitation, let snowfall, let windSpeed, let windDirection, let weatherCode, let isDay else {
       throw WeatherProviderError.invalidResponse
     }
     let lengths: [Int] = [
-      temperature.count, apparentTemperature.count, precipitationProbability.count,
+      temperature.count, precipitationProbability.count,
       precipitation.count, snowfall.count, windSpeed.count, windDirection.count, weatherCode.count, isDay.count
     ]
     let observed = date.timeIntervalSince1970
@@ -146,7 +147,7 @@ private extension OpenMeteoForecastPayload.HourlyPayload {
       guard offset.isFinite, offset.truncatingRemainder(dividingBy: 3600) == 0,
             (-26 * 3600.0 ... 241 * 3600.0).contains(offset),
             !required.contains(index) || offset == Double(index - start) * 3600,
-            let temp = temperature[index], let feels = apparentTemperature[index],
+            let temp = temperature[index], temp.isFinite,
             let probability = precipitationProbability[index], (0...100).contains(probability),
             let amount = precipitation[index], amount >= 0,
             let snow = snowfall[index], snow >= 0,
@@ -156,11 +157,13 @@ private extension OpenMeteoForecastPayload.HourlyPayload {
         if required.contains(index) { throw WeatherProviderError.invalidResponse }
         continue
       }
+      let feels: Double? = apparentTemperature?[safe: index] ?? nil
       let visibilityMeters: Double? = visibility?[safe: index] ?? nil
       let uv: Double? = uvIndex?[safe: index] ?? nil
       let gust: Double? = windGust?[safe: index] ?? nil
       let point = HourlyForecastPoint(
-        time: Date(timeIntervalSince1970: time[index]), temperature: temp, apparentTemperature: feels,
+        time: Date(timeIntervalSince1970: time[index]), temperature: temp,
+        apparentTemperature: feels.flatMap { $0.isFinite ? $0 : nil },
         precipitationProbability: probability, precipitation: amount, snowfall: snow, windSpeed: speed,
         windDirection: direction, weatherCode: code, isDay: daylight == 1,
         windGust: gust.flatMap { $0 >= 0 ? $0 : nil },

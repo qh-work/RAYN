@@ -50,12 +50,13 @@ final class WeatherSession {
 
     func selectIfNeeded(_ place: SavedLocation) {
         guard let current = location, current.matchesSelection(place) else { return select(place) }
-        guard current.countryCode != place.countryCode else { return }
+        guard current.countryCode != place.countryCode || current.administrativeCode != place.administrativeCode else { return }
         // A newly supplied code can change the regional radar and alert
         // sources. Never publish an old coverage result in that case.
         guard USWeatherCoverage.includes(current) == USWeatherCoverage.includes(place) else { return select(place) }
         location = place
         snapshot?.location.countryCode = place.countryCode
+        snapshot?.location.administrativeCode = place.administrativeCode
     }
 
     /// A short interruption keeps the current frame. A long suspension must
@@ -162,6 +163,7 @@ final class WeatherSession {
             case .alerts:
                 next?.alertAvailability = .unavailable
                 next?.alertsCheckedAt = date
+                next?.alertSource = coordinator.alertSource
             }
             publish(next, at: date)
         }
@@ -173,6 +175,7 @@ final class WeatherSession {
         case .forecast(var forecast):
             // A same-city request may have started before the code was added.
             forecast.location.countryCode = location?.countryCode ?? forecast.location.countryCode
+            forecast.location.administrativeCode = location?.administrativeCode ?? forecast.location.administrativeCode
             if let previous = snapshot {
                 forecast.airQuality = previous.airQuality
                 forecast.marine = previous.marine
@@ -184,6 +187,8 @@ final class WeatherSession {
                     forecast.alerts = previous.alerts
                     forecast.alertAvailability = previous.alertAvailability
                     forecast.alertsCheckedAt = previous.alertsCheckedAt
+                    forecast.alertSource = previous.alertSource
+                    forecast.lastAlertEndedAt = previous.lastAlertEndedAt
                 }
             }
             next = forecast
@@ -198,6 +203,8 @@ final class WeatherSession {
                 if value.availability == .available || !value.alerts.isEmpty { next?.alerts = value.alerts }
                 next?.alertAvailability = value.availability
                 next?.alertsCheckedAt = value.checkedAt
+                next?.alertSource = value.source
+                next?.lastAlertEndedAt = value.lastAlertEndedAt
             }
         }
         publish(next, at: date)
@@ -235,6 +242,10 @@ final class WeatherSession {
         guard var next else {
             if snapshot != nil { snapshot = nil }
             return
+        }
+        // An expired warning by itself is not a fresh all-clear.
+        if let ended = next.alerts.map(\.endDate).max(), ended <= date {
+            next.lastAlertEndedAt = ended
         }
         next.alerts.removeAll { $0.endDate <= date }
         next.summary = WeatherSummaryBuilder.make(from: next, at: date)

@@ -48,20 +48,39 @@ struct HomeHours: View {
     }
 
     @ViewBuilder private var heading: some View {
+        let status = OfficialAlertStatus(snapshot: snapshot, at: now, refreshing: appState.weather.isRefreshing(.alerts))
         if let alert = snapshot.activeAlerts(at: now).first {
             HomeLink(identifier: "official-alerts", action: openAlerts) {
-                HomeHeading(symbol: "exclamationmark.triangle.fill", title: alert.title, warning: true)
+                HomeHeading(symbol: "exclamationmark.triangle.fill", title: alert.title,
+                            detail: status.canRetry ? status.title : String(localized: "Official Alerts"), warning: true)
                     .accessibilityLabel(Text(String(localized: "Official Alerts") + ", " + alert.title))
             }
-        } else if snapshot.alertAvailability == .unavailable {
-            HomeLink(identifier: "official-alerts", action: openAlerts) {
-                HomeHeading(symbol: "exclamationmark.shield", title: String(localized: "Alert updates unavailable"), warning: true)
+        } else {
+            GeometryReader { size in
+                HStack(spacing: 6) {
+                    forecastHeading
+                    Rule(vertical: true).padding(.vertical, 11)
+                    HomeLink(identifier: "home-alert-status", action: openAlerts) {
+                        HomeHeading(symbol: "exclamationmark.shield", title: String(localized: "Official Alerts"),
+                                    warning: status.canRetry, inset: 7)
+                            .accessibilityValue(Text(ChinaBulletinArea.includes(snapshot.location) && status == .unsupported
+                                                      ? String(localized: "Recent official bulletins") : status.title))
+                    }
+                    .frame(width: size.size.width * 0.215)
+                }
             }
-        } else if let warning = WeatherAdvisoryBuilder.make(from: snapshot, at: now, system: appState.settings.measurementSystem)
-            .first(where: { $0.level == .warning }) {
+        }
+    }
+
+    @ViewBuilder private var forecastHeading: some View {
+        let risks = WeatherAdvisoryBuilder.risks(from: snapshot, at: now,
+                                                 system: appState.settings.measurementSystem,
+                                                 unit: appState.settings.temperatureUnit)
+        if let risk = risks.first {
             HomeLink(identifier: "weather-advisory", action: openConditions) {
-                HomeHeading(symbol: warning.symbolName, title: warning.detail, warning: true)
-                    .accessibilityHint("Press Select to view detailed weather")
+                HomeHeading(symbol: risk.symbolName, title: String(localized: "Weather risks") + " · " + risk.title,
+                            detail: risk.timeLabel(at: now, clock: clock), warning: true)
+                    .accessibilityHint(Text(risk.detail))
             }
         } else {
             HomeLink(identifier: "hourly-summary", action: canOpen ? { openHour(nil) } : nil) {

@@ -102,7 +102,7 @@ struct HomeForecast {
                 self = .chance(chance.time, chance.precipitationProbability)
                 return
             }
-            guard hours.allSatisfy(dry), current.visibility >= 5,
+            guard hours.allSatisfy(dry), let visibility = current.visibility, visibility >= 5,
                   !hours.contains(where: { ($0.visibility ?? 5) < 5 }) else { return }
             if let index = hours.indices.dropLast().first(where: {
                 let pair = hours[$0...($0 + 1)]

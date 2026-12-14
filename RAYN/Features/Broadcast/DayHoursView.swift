@@ -15,7 +15,7 @@ struct DayHourSeries {
         var seen = Set<Date>()
         let samples = (hours ?? []).filter { point in
             point.time >= interval.start && point.time < interval.end && point.temperature.isFinite
-                && point.apparentTemperature.isFinite && (0...100).contains(point.precipitationProbability)
+                && point.apparentTemperature?.isFinite != false && (0...100).contains(point.precipitationProbability)
                 && point.precipitation.isFinite && point.windSpeed.isFinite && seen.insert(point.time).inserted
         }.sorted { $0.time < $1.time }
         points = samples

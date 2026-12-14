@@ -10,7 +10,7 @@ struct CurrentWeatherScene: View {
     var body: some View {
         GeometryReader { geometry in
             TimelineView(.everyMinute) { timeline in
-                home(at: timeline.date, layout: HomeLayout(size: geometry.size))
+                home(at: max(timeline.date, Date()), layout: HomeLayout(size: geometry.size))
             }
         }
         .fullScreenCover(isPresented: $showsConditions) {
@@ -34,7 +34,7 @@ struct CurrentWeatherScene: View {
 
         return VStack(spacing: 0) {
             HomeTemperature(snapshot: snapshot, today: today, unit: settings.temperatureUnit,
-                            far: far, openConditions: openDetails)
+                            far: far, advice: snapshot.clothingAdvice(at: now), openConditions: openDetails)
                 .frame(width: layout.size.width, height: layout.sky)
 
             HStack(spacing: layout.gap) {
@@ -116,6 +116,7 @@ private struct HomeTemperature: View {
     let today: DailyForecastPoint?
     let unit: TemperatureUnit
     let far: Bool
+    let advice: ClothingAdvice
     let openConditions: () -> Void
     @Environment(\.raynLayoutScale) private var scale
     @Environment(\.colorSchemeContrast) private var contrast
@@ -144,16 +145,22 @@ private struct HomeTemperature: View {
                             .frame(height: height * 0.46)
                         Text(condition).tvType(26, .medium).singleLine()
                             .frame(height: height * 0.115)
-                        if let range {
-                            Text(range).tvType(25, .medium).singleLine()
-                                .frame(height: height * 0.11)
+                        HStack(spacing: 14) {
+                            if let range {
+                                Text(range).singleLine(0.78).layoutPriority(1)
+                                Text(verbatim: "·").accessibilityHidden(true)
+                            }
+                            Label(advice.outfit, systemImage: "tshirt.fill").singleLine(0.66)
                         }
+                        .tvType(far ? 22 : 24, .medium)
+                        .frame(height: height * 0.11)
                     }
                     .frame(width: width)
                 }
                 .buttonStyle(FocusButtonStyle(radius: 26, inset: -6))
                 .accessibilityLabel(Text(condition))
-                .accessibilityValue(Text([current.temperature.degrees(unit), range].compactMap { $0 }.joined(separator: ", ")))
+                .accessibilityValue(Text([current.temperature.degrees(unit), range,
+                                          String(localized: "Clothing Index"), advice.outfit].compactMap { $0 }.joined(separator: ", ")))
                 .accessibilityHint("Press Select to view detailed weather")
                 .accessibilityIdentifier("current-details")
                 // From either wing of the toolbar a downward swipe can

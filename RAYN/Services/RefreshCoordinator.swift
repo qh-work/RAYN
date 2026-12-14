@@ -101,6 +101,7 @@ enum ObservationWindow {
 struct RefreshCoordinator: Sendable {
     private let providers: WeatherProviderSuite
     var dataAttributions: [DataAttribution] { providers.dataAttributions }
+    var alertSource: String? { providers.alerts.dataAttributions.first?.title }
 
     init(providers: WeatherProviderSuite = RAYNProviderConfiguration.makeWeatherProviderSuite()) {
         self.providers = providers

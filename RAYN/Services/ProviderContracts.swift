@@ -55,6 +55,12 @@ struct DataAttribution: Identifiable, Hashable, Codable {
     urlString: "https://www.weather.gov/"
   )
 
+  static let cma = DataAttribution(
+    id: "cma-wmo", title: String(localized: "China Meteorological Administration") + " · WMO",
+    detail: String(localized: "Recent official bulletins"),
+    urlString: "https://severeweather.wmo.int/"
+  )
+
   static func unique(_ items: [DataAttribution]) -> [DataAttribution] {
     var seen = Set<String>()
     return items.filter { seen.insert($0.id).inserted }

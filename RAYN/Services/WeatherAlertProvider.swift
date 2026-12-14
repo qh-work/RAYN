@@ -14,6 +14,8 @@ struct AlertSnapshot: Equatable {
     var alerts: [WeatherAlertItem]
     var availability: AlertAvailability
     var checkedAt: Date
+    var source: String? = nil
+    var lastAlertEndedAt: Date? = nil
 }
 
 protocol WeatherAlertProvider: DataAttributionProviding {
@@ -82,6 +84,7 @@ struct NWSAlertProvider: WeatherAlertProvider {
     static func parse(_ data: Data, at now: Date) throws -> AlertSnapshot {
         let payload = try JSONDecoder().decode(Collection.self, from: data)
         var seen = Set<String>()
+        var lastExpired: Date?
         let items = try payload.features.compactMap { feature -> WeatherAlertItem? in
             let value = feature.properties
             // Only recognized non-public CAP records can be ignored. A new
@@ -105,7 +108,11 @@ struct NWSAlertProvider: WeatherAlertProvider {
                 // A malformed official message must not become an all-clear.
                 throw WeatherProviderError.invalidResponse
             }
-            guard expiry > now, start <= now, seen.insert(feature.id).inserted else { return nil }
+            guard expiry > now else {
+                lastExpired = max(lastExpired ?? .distantPast, expiry)
+                return nil
+            }
+            guard start <= now, seen.insert(feature.id).inserted else { return nil }
             // Stable UUIDs keep focus and SwiftUI identities stable on refresh.
             var bytes = Array(SHA256.hash(data: Data(feature.id.utf8)).prefix(16))
             bytes[6] = (bytes[6] & 0x0f) | 0x50
@@ -124,7 +131,10 @@ struct NWSAlertProvider: WeatherAlertProvider {
             let lhs = severityRank($0.severity), rhs = severityRank($1.severity)
             return lhs == rhs ? $0.startDate > $1.startDate : lhs > rhs
         }
-        return AlertSnapshot(alerts: items, availability: .available, checkedAt: now)
+        // A feed containing only expired warnings may be an old response.
+        // Only an explicitly current empty collection is an all-clear.
+        return AlertSnapshot(alerts: items, availability: .available, checkedAt: now, source: DataAttribution.nws.title,
+                             lastAlertEndedAt: items.isEmpty ? lastExpired : nil)
     }
 
     private static func severityRank(_ value: String?) -> Int {

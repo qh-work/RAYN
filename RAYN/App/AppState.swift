@@ -120,7 +120,7 @@ final class AppState {
 
     var dataAttributions: [DataAttribution] {
         DataAttribution.unique((snapshot?.sourceAttributions ?? []) + weather.dataAttributions
-                               + search.dataAttributions + [.naturalEarth, .lunar])
+                               + search.dataAttributions + [.cma, .naturalEarth, .lunar])
     }
 
     func start() {

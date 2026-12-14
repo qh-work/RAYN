@@ -180,7 +180,15 @@ struct ChinaPlaceSearch: Sendable {
         return SavedLocation(id: place.id, name: place.name, administrativeArea: area == place.name ? "" : area,
                              country: String(localized: "China"), countryCode: "CN",
                              latitude: place.latitude, longitude: place.longitude,
-                             timezoneIdentifier: "Asia/Shanghai", isFavorite: false)
+                             timezoneIdentifier: "Asia/Shanghai", isFavorite: false, administrativeCode: place.code)
+    }
+
+    /// Only a precise match can recover an older saved place. A nearby
+    /// district may have a different issuing office and different hazards.
+    func legacyCode(for location: SavedLocation) -> String? {
+        places.first {
+            $0.name == location.name && $0.latitude == location.latitude && $0.longitude == location.longitude
+        }?.code
     }
 
     private static func simplified(_ text: String) -> String {

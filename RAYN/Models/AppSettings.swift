@@ -226,6 +226,7 @@ struct SavedLocation: Codable, Identifiable, Equatable, Hashable {
     var country: String
     // Older favorites contain only the translated country name.
     var countryCode: String?
+    var administrativeCode: String?
     var latitude: Double
     var longitude: Double
     var timezoneIdentifier: String
@@ -240,13 +241,15 @@ struct SavedLocation: Codable, Identifiable, Equatable, Hashable {
         latitude: Double,
         longitude: Double,
         timezoneIdentifier: String,
-        isFavorite: Bool = true
+        isFavorite: Bool = true,
+        administrativeCode: String? = nil
     ) {
         self.id = id
         self.name = name
         self.administrativeArea = administrativeArea
         self.country = country
         self.countryCode = Self.normalizedCountryCode(countryCode)
+        self.administrativeCode = administrativeCode
         self.latitude = latitude
         self.longitude = longitude
         self.timezoneIdentifier = timezoneIdentifier

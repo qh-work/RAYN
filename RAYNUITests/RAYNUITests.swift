@@ -76,7 +76,7 @@ final class RAYNUITests: XCTestCase {
             tv.press(.select)
             tv.expect("privacy-content")
             tv.expectFocus("detail-close")
-            for section in ["location", "search", "weather", "radar", "logs", "storage", "contact"] {
+            for section in ["location", "search", "weather", "radar", "bulletins", "logs", "storage", "contact"] {
                 let id = "privacy-" + section
                 tv.move(.down, to: id)
                 tv.expectOnScreen(id)
@@ -193,6 +193,20 @@ final class RAYNUITests: XCTestCase {
     }
 
     @MainActor
+    func testOfficialAlertsRemainReachableOnAQuietDay() throws {
+        try withApp(scene: "current") { tv in
+            XCTAssertEqual(tv.focusHomeHeading(), "hourly-summary")
+            tv.move(.right, to: "home-alert-status")
+            tv.press(.select)
+            tv.expect("official-alert-list")
+            tv.expectFocus("detail-close")
+            tv.press(.menu)
+            tv.expectGone("official-alert-list")
+            tv.expectFocus("home-alert-status")
+        }
+    }
+
+    @MainActor
     func testWeatherAdvisoryReplacesTheHourlyHeading() throws {
         try withApp(scene: "current", scenario: "storm") { tv in
             XCTAssertEqual(tv.focusHomeHeading(), "weather-advisory")
@@ -200,8 +214,9 @@ final class RAYNUITests: XCTestCase {
             tv.press(.select)
             tv.expect("official-alerts")
             tv.expectFocus("detail-close")
-            let rows = ["conditions-moisture", "conditions-wind", "conditions-sky",
-                        "conditions-precipitation", "conditions-advisory"]
+            tv.expectOnScreen("clothing-index")
+            let rows = ["conditions-advisory", "conditions-moisture", "conditions-wind",
+                        "conditions-sky", "conditions-precipitation"]
             for row in rows {
                 tv.move(.down, to: row)
                 tv.expectOnScreen(row)
@@ -1047,6 +1062,7 @@ private struct TV {
         let cityTitle = control("home-city-name")
         let current = control("current-details")
         let heading = control(expectOne(hourlyHeadings, timeout: 4))
+        if element("home-alert-status").exists { _ = control("home-alert-status") }
         let map = control("weather-map")
         let daily = control("daily-summary")
         let air = control("air-summary")
@@ -1128,7 +1144,9 @@ private struct TV {
     @discardableResult
     func focusHomeHeading() -> String {
         focusConditions()
-        return move(.down, within: hourlyHeadings)
+        let first = move(.down, within: hourlyHeadings + ["home-alert-status"])
+        if first == "home-alert-status" { return move(.left, within: hourlyHeadings) }
+        return first
     }
 
     func openSettings() {

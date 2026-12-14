@@ -8,18 +8,31 @@ struct ConditionsDetail: View {
         DetailPage(title: String(localized: "Current Conditions"), subtitle: appState.snapshot?.location.name) {
             if let snapshot = appState.snapshot {
                 HStack(alignment: .top, spacing: 72) {
-                    VStack(alignment: .leading, spacing: 28) {
+                    VStack(alignment: .leading, spacing: 22) {
                         HStack(spacing: 25) {
                             WeatherSymbol(code: snapshot.current.weatherCode, isDay: snapshot.current.isDay, size: 76, visibility: snapshot.current.visibility)
                             TemperatureText(value: snapshot.current.temperature, unit: appState.settings.temperatureUnit, fontSize: 118)
                         }
                         Rule()
                         TimelineView(.everyMinute) { time in
-                            let advice = ClothingAdviceBuilder.make(from: snapshot.currentConditions(at: time.date))
-                            Label(advice.outfit, systemImage: advice.index.symbolName)
-                                .tvType(34, .medium).foregroundStyle(Color.raynGold)
-                            Text(advice.detail).tvType(26).foregroundStyle(.white.opacity(0.8))
-                                .fixedSize(horizontal: false, vertical: true)
+                            let current = snapshot.current
+                            let advice = snapshot.clothingAdvice(at: time.date)
+                            let air = current.feelsLike?.isFinite != true
+                            let basis = air ? String(localized: "Temperature") : String(localized: "Feels Like")
+                            let value = current.clothingTemperature.degrees(appState.settings.temperatureUnit)
+                            VStack(alignment: .leading, spacing: 13) {
+                                Text(String(localized: "Clothing Index") + "  ·  " + advice.index.title)
+                                    .tvType(27, .semibold)
+                                    .singleLine()
+                                    .accessibilityAddTraits(.isHeader)
+                                    .accessibilityIdentifier("clothing-index")
+                                Text(basis + " " + value).tvType(24, .medium).foregroundStyle(.white.opacity(0.76))
+                                Label(advice.outfit, systemImage: advice.index.symbolName)
+                                    .tvType(34, .medium).foregroundStyle(Color.raynGold)
+                                    .lineLimit(2).minimumScaleFactor(0.78)
+                                Text(advice.detail).tvType(25).foregroundStyle(.white.opacity(0.84))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
                         Spacer(minLength: 12)
                         Button { showsAlerts = true } label: {
@@ -34,18 +47,8 @@ struct ConditionsDetail: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 12) {
                             TimelineView(.everyMinute) { time in
+                                ForecastRisks(snapshot: snapshot, now: time.date)
                                 metricRows(snapshot, at: time.date)
-                                let notices = WeatherAdvisoryBuilder.make(from: snapshot, at: time.date, system: appState.settings.measurementSystem)
-                                ForEach(notices) { advisory in
-                                    DetailReading {
-                                        VStack(alignment: .leading, spacing: 10) {
-                                            Label(advisory.title, systemImage: advisory.symbolName)
-                                                .tvType(27, .semibold).foregroundStyle(Color.raynGold)
-                                            Text(advisory.detail).tvType(25).foregroundStyle(.white.opacity(0.82))
-                                        }
-                                    }
-                                    .accessibilityIdentifier("conditions-advisory")
-                                }
                             }
                         }
                         .padding(12)
@@ -70,14 +73,14 @@ struct ConditionsDetail: View {
         let pressure = units == .metric
             ? c.pressure.formattedNumber() + " hPa"
             : (c.pressure * 0.02953).formattedNumber(decimals: 2) + " inHg"
-        // One focus stop per row lets a viewer scroll from the last
-        // advisory back up to the measurements without leaving this page.
+        // One focus stop per row lets a viewer scroll between risks and
+        // measurements in both directions without leaving this page.
         return VStack(spacing: 12) {
             DetailReading {
                 HStack {
                     MetricTile(symbol: "humidity", title: "Humidity", value: c.relativeHumidity.percent, accent: .raynIce)
                     MetricTile(symbol: "thermometer.low", title: "Dew Point", value: c.dewPoint.degrees(settings.temperatureUnit))
-                    MetricTile(symbol: "eye", title: "Visibility", value: c.visibility.formattedDistance(system: units))
+                    MetricTile(symbol: "eye", title: "Visibility", value: c.visibility?.formattedDistance(system: units) ?? "—")
                 }
             }
             .accessibilityIdentifier("conditions-moisture")
@@ -87,7 +90,7 @@ struct ConditionsDetail: View {
                     MetricTile(symbol: "wind", title: "Wind Speed", value: c.windSpeed.formattedSpeed(system: units))
                     MetricTile(symbol: "location.north", title: "Wind Direction",
                                value: c.windDirection.compassDirection + "  " + c.windDirection.formattedNumber() + "°")
-                    MetricTile(symbol: "wind", title: "Wind Gusts", value: c.windGust.formattedSpeed(system: units))
+                    MetricTile(symbol: "wind", title: "Wind Gusts", value: c.windGust?.formattedSpeed(system: units) ?? "—")
                 }
             }
             .accessibilityIdentifier("conditions-wind")
@@ -114,6 +117,44 @@ struct ConditionsDetail: View {
     }
 }
 
+private struct ForecastRisks: View {
+    let snapshot: WeatherSnapshot
+    let now: Date
+    @Environment(AppState.self) private var appState
+
+    var body: some View {
+        let settings = appState.settings
+        let clock = settings.clock(for: snapshot)
+        let items = WeatherAdvisoryBuilder.risks(from: snapshot, at: now, system: settings.measurementSystem,
+                                                 unit: settings.temperatureUnit)
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(String(localized: "Weather risks") + "  ·  " + String(localized: "Next 6 hours"))
+                    .tvType(29, .semibold).accessibilityAddTraits(.isHeader)
+                Text(String(localized: "RAYN forecast estimate") + "  ·  " + snapshot.source +
+                     "  ·  " + clock.spokenTime(snapshot.updatedAt))
+                    .tvType(22).foregroundStyle(.white.opacity(0.78))
+            }
+            .padding(.horizontal, 19)
+            ForEach(items) { risk in
+                DetailReading {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 18) {
+                            Label(risk.title, systemImage: risk.symbolName)
+                                .tvType(27, .semibold).foregroundStyle(Color.raynGold)
+                            Text(risk.timeLabel(at: now, clock: clock)).tvType(24, .medium).monospacedDigit()
+                        }
+                        Text(risk.detail).tvType(25).foregroundStyle(.white.opacity(0.86))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier("conditions-advisory")
+            }
+            Rule()
+        }
+    }
+}
+
 struct OfficialAlertsView: View {
     @Environment(AppState.self) private var appState
 
@@ -121,11 +162,12 @@ struct OfficialAlertsView: View {
         DetailPage(title: String(localized: "Official Alerts"), subtitle: appState.snapshot?.location.name) {
             if let snapshot = appState.snapshot {
                 TimelineView(.everyMinute) { timeline in
-                    let active = snapshot.activeAlerts(at: timeline.date)
+                    let now = max(timeline.date, Date())
+                    let active = snapshot.activeAlerts(at: now)
                     let clock = appState.settings.clock(for: snapshot)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 26) {
-                            status(snapshot, isEmpty: active.isEmpty)
+                            status(snapshot, at: now, clock: clock)
                             ForEach(active) { alert in
                                 DetailReading {
                                     VStack(alignment: .leading, spacing: 15) {
@@ -153,6 +195,11 @@ struct OfficialAlertsView: View {
                                 }
                                 Rule()
                             }
+                            if ChinaBulletinArea.includes(snapshot.location) {
+                                ChinaBulletinSection(location: snapshot.location, clock: clock, now: now)
+                                    .id(snapshot.location)
+                            }
+                            ForecastRisks(snapshot: snapshot, now: now)
                         }
                         .tvType(27)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -166,31 +213,128 @@ struct OfficialAlertsView: View {
         }
     }
 
-    @ViewBuilder private func status(_ snapshot: WeatherSnapshot, isEmpty: Bool) -> some View {
-        switch snapshot.alertAvailability {
-        case .unavailable:
-            Label("Alert updates unavailable", systemImage: "exclamationmark.shield").foregroundStyle(Color.raynGold)
-            Button {
-                appState.weather.refresh([.alerts], force: true)
-            } label: {
-                ActionLabel(title: String(localized: "Retry"), symbol: "arrow.clockwise")
+    @ViewBuilder private func status(_ snapshot: WeatherSnapshot, at now: Date, clock: WeatherClock) -> some View {
+        let refreshing = appState.weather.isRefreshing(.alerts)
+        let status = OfficialAlertStatus(snapshot: snapshot, at: now, refreshing: refreshing)
+        if status != .unsupported || !ChinaBulletinArea.includes(snapshot.location) {
+            if status != .active {
+                Label(status.title, systemImage: "exclamationmark.shield")
+                    .foregroundStyle(status.canRetry ? Color.raynGold : Color.white)
             }
-            .buttonStyle(FocusButtonStyle(inset: 0, filled: true))
-            .disabled(appState.weather.isRefreshing(.alerts))
-        case .unsupported:
-            Text("Official alerts are not supported for this location.")
-        case .available:
-            if isEmpty {
-                if appState.weather.isRefreshing(.alerts) { Text("Updating…") }
-                else { Text("No active official alerts.") }
+            if let source = snapshot.alertSource, let checked = snapshot.alertsCheckedAt {
+                Text(source + "  ·  " + L10n.format("Checked %@", eventTime(checked, clock)))
+                    .tvType(23).foregroundStyle(.white.opacity(0.77))
             }
-        case nil:
-            Text("Updating…")
+            if status.canRetry {
+                Button {
+                    appState.weather.refresh([.alerts], force: true)
+                } label: {
+                    ActionLabel(title: String(localized: "Retry"), symbol: "arrow.clockwise")
+                }
+                .buttonStyle(FocusButtonStyle(inset: 0, filled: true))
+                .disabled(refreshing)
+            }
         }
     }
 
     private func eventTime(_ date: Date, _ clock: WeatherClock) -> String {
         date.formatted(.monthDay, timezoneIdentifier: clock.timezoneIdentifier) + " " + clock.time(date)
+    }
+}
+
+/// This view is mounted only inside the official-alerts detail sheet.
+/// Retry is explicit, so minute ticks cannot trigger background requests.
+private struct ChinaBulletinSection: View {
+    let location: SavedLocation
+    let clock: WeatherClock
+    let now: Date
+    @State private var attempt = 0
+    @State private var phase: Phase = .loading
+
+    private enum Phase {
+        case loading, noArea, failed
+        case loaded(ChinaBulletinReport)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 15) {
+            Text("Recent official bulletins").tvType(32, .semibold).accessibilityAddTraits(.isHeader)
+            Text(DataAttribution.cma.title).tvType(23, .medium).foregroundStyle(Color.raynIce)
+            Text("Selected notices from the past 24 hours. Each applies to the named area and may have ended.")
+                .tvType(25).foregroundStyle(.white.opacity(0.81))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .task(id: attempt) { await load() }
+
+        switch phase {
+        case .loading:
+            Text("Updating…")
+        case .noArea:
+            Text("Check the China Meteorological Administration for local warnings.")
+        case .failed:
+            Text("Bulletin updates unavailable").foregroundStyle(Color.raynGold)
+            Text("Check the China Meteorological Administration for local warnings.")
+            retry
+        case .loaded(let report):
+            // A request can finish between minute ticks. Never compare
+            // a freshly received result to the prior minute's timestamp.
+            let date = max(now, Date())
+            let items = report.items.filter { $0.canShow(at: date) }
+            Text(L10n.format("Checked %@", timestamp(report.checkedAt))).tvType(23).foregroundStyle(.white.opacity(0.78))
+            if !report.fresh(at: date) {
+                Text("Alert information is out of date.").foregroundStyle(Color.raynGold)
+                retry
+            } else if report.partial {
+                Text("Only some recent notices could be checked.").foregroundStyle(Color.raynGold)
+            } else if items.isEmpty {
+                Text("No matching notices in the recent feed.")
+            }
+            if items.isEmpty || report.partial {
+                Text("Check the China Meteorological Administration for local warnings.")
+            }
+            ForEach(items) { item in
+                DetailReading {
+                    VStack(alignment: .leading, spacing: 11) {
+                        Text(verbatim: item.issueArea).tvType(26, .medium).foregroundStyle(Color.raynIce)
+                        if item.cancelled { Text("Cancellation").tvType(25, .semibold) }
+                        Text(verbatim: item.headline).tvType(32, .semibold).fixedSize(horizontal: false, vertical: true)
+                        Text(L10n.format("Issued %@", timestamp(item.sent))).tvType(24).monospacedDigit()
+                        if let expiry = item.expires, !item.cancelled {
+                            Text(L10n.format("Expires %@", timestamp(expiry))).tvType(24).monospacedDigit()
+                        }
+                    }
+                }
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("bulletin-heading")
+                AlertParagraphs(text: item.body).equatable()
+                Rule()
+            }
+        }
+    }
+
+    private var retry: some View {
+        Button { attempt += 1 } label: {
+            ActionLabel(title: String(localized: "Retry"), symbol: "arrow.clockwise")
+        }
+        .buttonStyle(FocusButtonStyle(inset: 0, filled: true))
+    }
+
+    private func timestamp(_ date: Date) -> String {
+        date.formatted(.monthDay, timezoneIdentifier: clock.timezoneIdentifier) + " " + clock.spokenTime(date)
+    }
+
+    @MainActor private func load() async {
+        #if DEBUG
+        if UITestWeather.isEnabled { phase = .noArea; return }
+        #endif
+        phase = .loading
+        do {
+            let report = try await ChinaBulletinProvider.shared.load(for: location)
+            try Task.checkCancellation()
+            phase = report.map(Phase.loaded) ?? .noArea
+        } catch {
+            if !Task.isCancelled { phase = .failed }
+        }
     }
 }
 

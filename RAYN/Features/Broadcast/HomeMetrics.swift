@@ -199,7 +199,7 @@ struct HomeWind: View {
 
     var body: some View {
         let speed = current.windSpeed.formattedSpeed(system: system)
-        let gusts = String(localized: "Wind Gusts") + " " + current.windGust.formattedSpeed(system: system)
+        let gusts = current.windGust.map { String(localized: "Wind Gusts") + " " + $0.formattedSpeed(system: system) }
         let bearing = current.windDirection
         let direction = String(localized: "Wind Direction") + " " + bearing.compassDirection
         let blowing = current.windSpeed > 0 && bearing.isFinite

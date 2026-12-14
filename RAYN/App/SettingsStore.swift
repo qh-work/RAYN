@@ -91,6 +91,9 @@ struct SavedPlaces {
             if locations[index].hasSameCoordinates(as: location),
                let code = SavedLocation.normalizedCountryCode(location.countryCode) {
                 locations[index].countryCode = code
+                if let administrativeCode = location.administrativeCode {
+                    locations[index].administrativeCode = administrativeCode
+                }
             }
             return locations[index]
         }

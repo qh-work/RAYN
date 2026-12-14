@@ -436,6 +436,8 @@ private struct PrivacyPolicyPage: View {
                             "Open-Meteo uses coordinates for weather and air quality. Opening Astronomy also requests marine conditions. Some versions use Apple WeatherKit for forecasts.")
                     section("radar", "Alerts and radar",
                             "The US National Weather Service checks coordinates for US alerts. Opening radar sends the map area to Apple Maps and to NOAA or RainViewer.")
+                    section("bulletins", "Recent official bulletins",
+                            "Opening alerts for a supported location in mainland China requests a public WMO feed and selected local notices. Matching happens on this TV. These requests contain no coordinates.")
                     section("logs", "Provider logs",
                             "Providers can see your IP address. Open-Meteo may keep logs containing coordinates for up to 90 days for troubleshooting. Contact each provider to request deletion of its records.")
                     section("storage", "Saved Locations",

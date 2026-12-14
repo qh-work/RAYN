@@ -95,8 +95,10 @@ struct HourReadout: View {
                     Text(WeatherCodeMapper.description(for: point.weatherCode, isDay: point.isDay, visibility: point.visibility))
                         .tvType(34, .medium).lineLimit(2).minimumScaleFactor(0.64)
                         .multilineTextAlignment(.leading)
-                    Text(String(localized: "Feels Like") + " " + point.apparentTemperature.degrees(settings.temperatureUnit))
-                        .tvType(25).foregroundStyle(.white.opacity(0.75))
+                    if let feelsLike = point.apparentTemperature {
+                        Text(String(localized: "Feels Like") + " " + feelsLike.degrees(settings.temperatureUnit))
+                            .tvType(25).foregroundStyle(.white.opacity(0.75))
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -181,7 +183,7 @@ struct HourlyPlot: View {
     var body: some View {
         let points = columns.compactMap(\.point)
         let windScale = PlotScale(points.map(\.windSpeed), minimumSpan: 20, includeZero: true)
-        let tempScale = PlotScale(points.flatMap { [$0.temperature, $0.apparentTemperature] }, minimumSpan: 5)
+        let tempScale = PlotScale(points.map(\.temperature) + points.compactMap(\.apparentTemperature), minimumSpan: 5)
         GeometryReader { geo in
             let width = geo.size.width / CGFloat(max(1, columns.count))
             let height = geo.size.height
@@ -271,11 +273,11 @@ struct HourlyPlot: View {
     private func accessibleValues(_ point: HourlyForecastPoint) -> String {
         [
             point.temperature.degrees(settings.temperatureUnit),
-            String(localized: "Feels Like") + " " + point.apparentTemperature.degrees(settings.temperatureUnit),
+            point.apparentTemperature.map { String(localized: "Feels Like") + " " + $0.degrees(settings.temperatureUnit) },
             String(localized: "Precipitation Chance") + " " + point.precipitationProbability.percent,
             String(localized: "Precipitation") + " " + point.precipitation.formattedPrecipitation(system: settings.measurementSystem),
             point.windDirection.compassDirection + " " + point.windSpeed.formattedSpeed(system: settings.measurementSystem)
-        ].joined(separator: ", ")
+        ].compactMap { $0 }.joined(separator: ", ")
     }
 }
 
@@ -291,17 +293,17 @@ private struct TemperatureCurves: View {
                 CGPoint(x: width * (CGFloat(index) + 0.5), y: size.height * (0.9 - 0.8 * scale.fraction(value)))
             }
             var area = Path()
-            func curve(_ key: KeyPath<HourlyForecastPoint, Double>, shade: Bool = false) -> Path {
+            func curve(_ value: (HourlyForecastPoint) -> Double?, shade: Bool = false) -> Path {
                 var path = Path()
                 for (i, column) in columns.enumerated() {
-                    guard let point = column.point else { continue }
-                    let end = position(i, point[keyPath: key])
-                    guard i > 0, let prior = columns[i - 1].point,
+                    guard let point = column.point, let current = value(point) else { continue }
+                    let end = position(i, current)
+                    guard i > 0, let prior = columns[i - 1].point, let previous = value(prior),
                           point.time.timeIntervalSince(prior.time) == 3_600 else {
                         path.move(to: end)
                         continue
                     }
-                    let start = position(i - 1, prior[keyPath: key])
+                    let start = position(i - 1, previous)
                     let mid = (start.x + end.x) / 2
                     let first = CGPoint(x: mid, y: start.y)
                     let second = CGPoint(x: mid, y: end.y)
@@ -319,12 +321,12 @@ private struct TemperatureCurves: View {
                 return path
             }
 
-            let line = curve(\.temperature, shade: true)
+            let line = curve({ $0.temperature }, shade: true)
             context.fill(area, with: .linearGradient(
                 Gradient(colors: [Color.raynIce.opacity(0.22), .clear]), startPoint: .zero,
                 endPoint: CGPoint(x: 0, y: size.height)
             ))
-            context.stroke(curve(\.apparentTemperature), with: .color(.raynGold),
+            context.stroke(curve({ $0.apparentTemperature }), with: .color(.raynGold),
                            style: StrokeStyle(lineWidth: 2.8, lineCap: .round, dash: [5, 8]))
             context.stroke(line, with: .color(.white), lineWidth: 3)
             for (i, column) in columns.enumerated() {

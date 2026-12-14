@@ -10441,64 +10441,6 @@
         }
       }
     },
-    "Haze / Low Visibility" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dunst / Schlechte Sicht"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Haze / Low Visibility"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neblina / Baja visibilidad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Brume / Faible visibilité"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Foschia / Scarsa visibilità"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "かすみ / 視程不良"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "연무 / 낮은 가시거리"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "雾霾/低能见度"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "霧霾/低能見度"
-          }
-        }
-      }
-    },
     "Heavy" : {
       "localizations" : {
         "de" : {
@@ -12402,13 +12344,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "长袖或轻便夹克"
+            "value" : "长袖或薄外套"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "長袖或輕便夾克"
+            "value" : "長袖或薄外套"
           }
         }
       }
@@ -18550,13 +18492,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "T恤或轻质长袖"
+            "value" : "短袖或轻薄长袖"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "T卹或輕質長袖"
+            "value" : "短袖或輕薄長袖"
           }
         }
       }
@@ -21791,6 +21733,474 @@
         "ko" : { "stringUnit" : { "state" : "translated", "value" : "공식 경보" } },
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "官方警报" } },
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "官方警報" } }
+      }
+    },
+    "Cold" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Kalt" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Cold" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Frío" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Froid" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Freddo" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "寒い" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "추움" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "寒冷" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "寒冷" } }
+      }
+    },
+    "Breathable summer clothes" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Luftige Sommerkleidung" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Breathable summer clothes" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Ropa de verano transpirable" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Tenue d’été respirante" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Abiti estivi traspiranti" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "通気性のよい夏服" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "통기성 좋은 여름옷" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "透气夏装" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "透氣夏裝" } }
+      }
+    },
+    "Wear waterproof shoes with good grip." : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Tragen Sie wasserdichte Schuhe mit rutschfester Sohle." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Wear waterproof shoes with good grip." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Usa calzado impermeable y antideslizante." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Portez des chaussures imperméables et antidérapantes." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Indossa scarpe impermeabili e antiscivolo." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "防水の滑りにくい靴を履きましょう。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "미끄럼 방지 기능이 있는 방수 신발을 신으세요." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "穿防水防滑的鞋。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "穿防水防滑的鞋。" } }
+      }
+    },
+    "Stay indoors during thunderstorms." : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Bleiben Sie bei Gewitter im Haus." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Stay indoors during thunderstorms." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Quédate bajo techo durante la tormenta." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Restez à l’intérieur pendant les orages." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Durante i temporali resta al chiuso." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "雷雨の間は屋内にいてください。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "뇌우가 치는 동안 실내에 머무세요." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "雷暴期间尽量留在室内。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "雷雨期間儘量留在室內。" } }
+      }
+    },
+    "Wear a windproof outer layer." : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Tragen Sie eine winddichte Jacke." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Wear a windproof outer layer." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Lleva una chaqueta cortavientos." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Prévoyez un coupe-vent." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Indossa una giacca antivento." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "風を通しにくい上着がおすすめです。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "바람을 막아 주는 겉옷을 입으세요." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "外层选防风外套。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "外層選防風外套。" } }
+      }
+    },
+    "Take a waterproof jacket." : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Nehmen Sie eine Regenjacke mit." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Take a waterproof jacket." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Lleva una chaqueta impermeable." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Emportez une veste imperméable." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Porta una giacca impermeabile." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "防水の上着を持ちましょう。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "방수 재킷을 챙기세요." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "带件防水外套。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "帶件防水外套。" } }
+      }
+    },
+    "Temperatures vary today. Dress in layers." : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Große Temperaturunterschiede. Tragen Sie mehrere Schichten." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Temperatures vary today. Dress in layers." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Hoy varía la temperatura. Vístete por capas." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Les températures varient. Superposez les couches." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Oggi la temperatura varia molto. Vestiti a strati." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "寒暖差が大きいため、重ね着がおすすめです。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "일교차가 크니 여러 겹으로 입으세요." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "昼夜温差大，建议分层穿搭。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "日夜溫差大，建議分層穿搭。" } }
+      }
+    },
+    "Wear a hat and sunscreen." : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Tragen Sie einen Hut und verwenden Sie Sonnencreme." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Wear a hat and sunscreen." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Usa sombrero y protector solar." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Portez un chapeau et mettez de la crème solaire." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Usa cappello e crema solare." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "帽子と日焼け止めで紫外線対策を。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "모자를 쓰고 자외선 차단제를 바르세요." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "戴帽子，涂防晒霜。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "戴帽子，擦防曬乳。" } }
+      }
+    },
+    "Weather risks" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Wetterrisiken" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Weather risks" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Riesgos meteorológicos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Risques météo" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Rischi meteo" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "気象リスク" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "날씨 위험 안내" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "天气风险提醒" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "天氣風險提醒" } }
+      }
+    },
+    "Next 6 hours" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Nächste 6 Stunden" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Next 6 hours" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Próximas 6 horas" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "6 prochaines heures" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Prossime 6 ore" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "今後6時間" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "향후 6시간" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "未来 6 小时" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "未來 6 小時" } }
+      }
+    },
+    "RAYN forecast estimate" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "RAYN-Einschätzung" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "RAYN forecast estimate" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Estimación de RAYN" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Estimation de RAYN" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Stima di RAYN" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "RAYNによる予測" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "RAYN 예측" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "RAYN 根据天气数据估算" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "RAYN 依天氣資料推估" } }
+      }
+    },
+    "Shelter indoors away from windows." : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Suchen Sie Schutz in einem Gebäude und meiden Sie Fenster." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Shelter indoors away from windows." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Refúgiate bajo techo y aléjate de las ventanas." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Abritez-vous à l’intérieur, loin des fenêtres." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Riparati al chiuso, lontano dalle finestre." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "屋内に避難し、窓から離れてください。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "실내로 대피하고 창문에서 떨어지세요." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "到室内避险，远离窗户。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "到室內避難，遠離窗戶。" } }
+      }
+    },
+    "Watch for ice on roads and paths. Delay travel if possible." : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Achten Sie auf Glatteis. Verschieben Sie Fahrten nach Möglichkeit." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Watch for ice on roads and paths. Delay travel if possible." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Cuidado con el hielo en calles y caminos. Si puedes, aplaza el viaje." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Attention au verglas. Si possible, reportez vos déplacements." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Attenzione al ghiaccio sulle strade. Se puoi, rimanda gli spostamenti." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "路面凍結に注意し、できれば外出を延期してください。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "도로와 보도 결빙에 주의하고 가급적 이동을 미루세요." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "注意道路和人行道结冰，尽量推迟出行。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "留意道路及人行道結冰，儘量延後出行。" } }
+      }
+    },
+    "Heavy rain" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Starkregen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Heavy rain" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Lluvia intensa" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Fortes pluies" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Pioggia intensa" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "大雨" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "강한 비" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "强降雨" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "強降雨" } }
+      }
+    },
+    "Avoid low ground and flooded roads." : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Meiden Sie Senken und überflutete Straßen." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Avoid low ground and flooded roads." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Evita zonas bajas y carreteras inundadas." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Évitez les zones basses et les routes inondées." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Evita le zone basse e le strade allagate." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "低い土地や冠水した道路を避けてください。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "저지대와 침수된 도로를 피하세요." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "避开低洼地带和积水路段。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "避開低窪地區及積水路段。" } }
+      }
+    },
+    "Heavy snow" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Starker Schneefall" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Heavy snow" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Nieve intensa" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Fortes chutes de neige" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Neve intensa" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "大雪" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "많은 눈" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "强降雪" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "強降雪" } }
+      }
+    },
+    "Allow extra travel time and watch for slippery roads." : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Planen Sie mehr Zeit ein und achten Sie auf glatte Straßen." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Allow extra travel time and watch for slippery roads." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Sal con tiempo y ten cuidado con las vías resbaladizas." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Prévoyez plus de temps et faites attention aux routes glissantes." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Prevedi più tempo per gli spostamenti e fai attenzione alle strade scivolose." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "時間に余裕を持ち、滑りやすい路面に注意してください。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "이동 시간을 넉넉히 잡고 미끄러운 도로에 주의하세요." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "出行预留更多时间，注意路滑。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "出行預留更多時間，留意路滑。" } }
+      }
+    },
+    "Strong wind" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Starker Wind" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Strong wind" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Viento fuerte" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Vent fort" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Vento forte" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "強風" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "강풍" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "大风" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "強風" } }
+      }
+    },
+    "Keep away from trees and signs." : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Halten Sie Abstand zu Bäumen und Schildern." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Keep away from trees and signs." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Aléjate de árboles y carteles." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Éloignez-vous des arbres et des panneaux." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Stai lontano da alberi e cartelli." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "木や看板から離れてください。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "나무와 간판에서 멀리 떨어지세요." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "远离树木和广告牌。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "遠離樹木及招牌。" } }
+      }
+    },
+    "Extreme heat" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Extreme Hitze" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Extreme heat" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Calor extremo" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Chaleur extrême" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Caldo estremo" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "猛暑" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "폭염" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "高温" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "高溫" } }
+      }
+    },
+    "Drink water and avoid strenuous activity in the heat." : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Trinken Sie Wasser und meiden Sie große Anstrengungen bei Hitze." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Drink water and avoid strenuous activity in the heat." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Bebe agua y evita esfuerzos intensos con el calor." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Hydratez-vous et évitez les efforts intenses sous la chaleur." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Bevi acqua ed evita sforzi intensi quando fa caldo." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "こまめに水分をとり、暑い時間の激しい運動を控えてください。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "물을 자주 마시고 더울 때 격한 활동은 피하세요." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "及时补水，高温时段避免剧烈活动。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "適時補充水分，高溫時段避免劇烈活動。" } }
+      }
+    },
+    "Extreme cold" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Extreme Kälte" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Extreme cold" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Frío extremo" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Froid extrême" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Freddo estremo" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "厳しい寒さ" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "한파" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "严寒" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "嚴寒" } }
+      }
+    },
+    "Cover exposed skin and limit time outdoors." : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Schützen Sie unbedeckte Haut und bleiben Sie nur kurz im Freien." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Cover exposed skin and limit time outdoors." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Cubre la piel expuesta y limita el tiempo al aire libre." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Couvrez la peau exposée et limitez les sorties." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Copri la pelle esposta e limita il tempo all’aperto." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "肌の露出を避け、屋外で過ごす時間を短くしてください。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "피부 노출을 줄이고 야외에 오래 머물지 마세요." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "做好皮肤保暖，减少户外停留时间。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "注意皮膚保暖，減少在戶外停留的時間。" } }
+      }
+    },
+    "Low visibility" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Schlechte Sicht" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Low visibility" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Poca visibilidad" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Faible visibilité" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Scarsa visibilità" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "視界不良" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "낮은 가시거리" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "低能见度" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "低能見度" } }
+      }
+    },
+    "Alert information is out of date." : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Die Warnmeldungen sind nicht mehr aktuell." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Alert information is out of date." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "La información de alertas está desactualizada." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Les informations d’alerte ne sont plus à jour." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Le informazioni sulle allerte non sono aggiornate." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "警報の情報が古くなっています。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "경보 정보가 오래되었습니다." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "预警信息已过期，请刷新。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "預警資訊已過期，請重新整理。" } }
+      }
+    },
+    "Recent official bulletins" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Aktuelle amtliche Meldungen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Recent official bulletins" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Avisos oficiales recientes" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Bulletins officiels récents" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Bollettini ufficiali recenti" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "最近の公式発表" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "최근 공식 발표" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "近期官方通报" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "近期官方通報" } }
+      }
+    },
+    "China Meteorological Administration" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Chinesisches Amt für Meteorologie" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "China Meteorological Administration" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Administración Meteorológica de China" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Administration météorologique chinoise" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Amministrazione meteorologica cinese" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "中国気象局" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "중국 기상국" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "中国气象局" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "中國氣象局" } }
+      }
+    },
+    "Selected notices from the past 24 hours. Each applies to the named area and may have ended." : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Auswahl der letzten 24 Stunden. Jede Meldung gilt für das genannte Gebiet und kann bereits abgelaufen sein." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Selected notices from the past 24 hours. Each applies to the named area and may have ended." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Selección de las últimas 24 horas. Cada aviso se refiere a la zona indicada y puede haber finalizado." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Sélection des dernières 24 h. Chaque avis concerne la zone indiquée et peut avoir pris fin." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Selezione delle ultime 24 ore. Ogni avviso riguarda la zona indicata e potrebbe essere già scaduto." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "過去24時間の発表の一部です。対象は記載の地域に限られ、すでに解除されている場合があります。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "지난 24시간의 발표 중 일부입니다. 명시된 지역에 해당하며 이미 종료되었을 수 있습니다." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "仅列出近 24 小时的部分通报。请以所列区域为准，预警可能已解除。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "僅列出近 24 小時的部分通報。請以所列地區為準，預警可能已解除。" } }
+      }
+    },
+    "Check the China Meteorological Administration for local warnings." : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Lokale Warnungen finden Sie beim chinesischen Amt für Meteorologie." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Check the China Meteorological Administration for local warnings." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Consulta los avisos locales de la Administración Meteorológica de China." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Consultez les alertes locales de l’Administration météorologique chinoise." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Consulta gli avvisi locali dell’Amministrazione meteorologica cinese." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "地域の警報は中国気象局でご確認ください。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "지역 경보는 중국 기상국에서 확인하세요." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "可通过中国气象局查询当地预警信号。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "可透過中國氣象局查詢當地預警信號。" } }
+      }
+    },
+    "Bulletin updates unavailable" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Meldungen konnten nicht aktualisiert werden" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bulletin updates unavailable" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "No se pueden actualizar los avisos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Mise à jour des bulletins indisponible" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Aggiornamento bollettini non disponibile" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "発表情報を更新できません" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "공식 발표를 업데이트할 수 없습니다" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "暂时无法更新通报" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "暫時無法更新通報" } }
+      }
+    },
+    "Only some recent notices could be checked." : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Nur ein Teil der neuesten Meldungen konnte geprüft werden." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Only some recent notices could be checked." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Solo se pudieron consultar algunos avisos recientes." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Seule une partie des avis récents a pu être vérifiée." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "È stato possibile controllare solo alcuni avvisi recenti." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "最近の発表のうち一部のみ確認できました。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "최근 발표 중 일부만 확인했습니다." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "仅核对了部分近期通报。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "僅核對了部分近期通報。" } }
+      }
+    },
+    "No matching notices in the recent feed." : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Keine passenden Meldungen in der aktuellen Liste." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No matching notices in the recent feed." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "No hay avisos coincidentes en la lista reciente." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Aucun avis correspondant dans le flux récent." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Nessun avviso corrispondente nell’elenco recente." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "最近の配信に該当する発表はありません。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "최근 목록에서 일치하는 발표를 찾지 못했습니다." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "近期通报列表中未匹配到本地区。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "近期通報清單中未找到本地區的資料。" } }
+      }
+    },
+    "Issued %@" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Veröffentlicht am %1$@" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Issued %1$@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Publicado el %1$@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Publié le %1$@" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Emesso il %1$@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ 発表" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ 발표" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "发布于 %1$@" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "發布於 %1$@" } }
+      }
+    },
+    "Cancellation" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Entwarnung" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Cancellation" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Cancelación" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Levée d’alerte" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Revoca" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "解除" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "해제" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "解除通报" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "解除通報" } }
+      }
+    },
+    "Expires %@" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Gültig bis %1$@" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Expires %1$@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Vence el %1$@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Expire le %1$@" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Scade il %1$@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ 期限" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ 만료" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "截止于 %1$@" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "截止於 %1$@" } }
+      }
+    },
+    "Opening alerts for a supported location in mainland China requests a public WMO feed and selected local notices. Matching happens on this TV. These requests contain no coordinates." : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Beim Öffnen der Warnungen für unterstützte Orte in Festlandchina werden ein öffentlicher WMO-Datenfeed und lokale Meldungen abgerufen. Die Auswahl erfolgt auf dem Apple TV. Es werden keine Koordinaten gesendet." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Opening alerts for a supported location in mainland China requests a public WMO feed and selected local notices. Matching happens on this TV. These requests contain no coordinates." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Al abrir las alertas de una ubicación compatible en China continental se solicitan una lista pública de la OMM y avisos locales. El Apple TV selecciona los avisos sin enviar coordenadas." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pour les lieux pris en charge en Chine continentale, l’ouverture des alertes charge un flux public de l’OMM et des avis locaux. Ce téléviseur les sélectionne sans envoyer de coordonnées." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Aprendo le allerte per una località supportata nella Cina continentale, vengono richiesti un elenco pubblico dell’OMM e alcuni avvisi locali. Apple TV li seleziona senza inviare le coordinate." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "中国本土の対応地域で警報を開くと、WMOの公開情報と現地の発表を取得します。照合はApple TV上で行い、座標は送信しません。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "중국 본토의 지원 지역에서 경보를 열면 WMO 공개 목록과 일부 지역 발표를 요청합니다. 지역 대조는 이 Apple TV에서 처리하며 좌표를 보내지 않습니다." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "打开中国大陆支持地区的预警详情时，会请求世界气象组织的公开目录及相关地区通报。地区匹配在这台 Apple TV 上完成，这些请求不含经纬度。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "開啟中國大陸支援地區的預警詳情時，會請求世界氣象組織的公開目錄及相關地區通報。地區比對在這部 Apple TV 上完成，這些請求不含經緯度。" } }
       }
     }
   },

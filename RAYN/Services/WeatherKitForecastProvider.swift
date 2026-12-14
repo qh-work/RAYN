@@ -69,7 +69,7 @@ struct AppleWeatherKitProvider: ForecastProvider {
             cloudCover: currentWeather.cloudCover * 100,
             windSpeed: Self.speedInKilometersPerHour(currentWeather.wind.speed),
             windDirection: currentWeather.wind.direction.converted(to: .degrees).value,
-            windGust: currentWeather.wind.gust.map(Self.speedInKilometersPerHour) ?? Self.speedInKilometersPerHour(currentWeather.wind.speed),
+            windGust: currentWeather.wind.gust.map(Self.speedInKilometersPerHour),
             uvIndex: Double(currentWeather.uvIndex.value),
             precipitationProbability: currentProbability,
             precipitation: currentPrecipitation,
@@ -153,14 +153,15 @@ struct AppleWeatherKitProvider: ForecastProvider {
                 isDay: current.isDay,
                 precipitation: current.precipitation,
                 windSpeed: current.windSpeed,
-                visibility: current.visibility
+                visibility: current.visibility ?? 100
             )
         )
         switch weather.availability.alertAvailability {
-        case .available: snapshot.alertAvailability = .available
+        case .available: snapshot.alertAvailability = weather.weatherAlerts == nil ? .unavailable : .available
         case .unsupported: snapshot.alertAvailability = .unsupported
         default: snapshot.alertAvailability = .unavailable
         }
+        snapshot.alertSource = "WeatherKit"
         snapshot.alertsCheckedAt = now
         snapshot.summary = WeatherSummaryBuilder.make(from: snapshot)
         return snapshot
