@@ -34,7 +34,7 @@ struct Client {
         WinHttpGetIEProxyConfigForCurrentUser(&proxy);
         bool fixedProxy = proxy.lpszProxy && *proxy.lpszProxy && !proxy.lpszAutoConfigUrl;
         session.h =
-            WinHttpOpen(L"RAYN-Weather/1.0.1 (https://github.com/qh-work/RAYN)",
+            WinHttpOpen(L"RAYN-Weather/1.0.2 (https://github.com/qh-work/RAYN)",
                         fixedProxy ? WINHTTP_ACCESS_TYPE_NAMED_PROXY : WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                         fixedProxy ? proxy.lpszProxy : WINHTTP_NO_PROXY_NAME,
                         fixedProxy ? proxy.lpszProxyBypass : WINHTTP_NO_PROXY_BYPASS, 0);
@@ -42,7 +42,7 @@ struct Client {
         GlobalFree(proxy.lpszProxy);
         GlobalFree(proxy.lpszProxyBypass);
         if (!session && !fixedProxy) {
-            session.h = WinHttpOpen(L"RAYN-Weather/1.0.1 (https://github.com/qh-work/RAYN)",
+            session.h = WinHttpOpen(L"RAYN-Weather/1.0.2 (https://github.com/qh-work/RAYN)",
                                     WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
                                     WINHTTP_NO_PROXY_BYPASS, 0);
         }
@@ -154,12 +154,23 @@ void process(Result& task) {
             task.error = "空气质量暂不可用";
         break;
     case Request::lookup: {
-        const auto body = Client(task).get(L"geocoding-api.open-meteo.com", queryCities(task.term));
-        task.cities = parseCities(body);
-        if (task.cities.empty() && task.error.empty()) {
-            task.error =
-                body.empty() ? "联网搜索失败，仍可使用本地城市列表。" : "未找到地点，试试英文或其他拼写。";
-        }
+        // One cancellable deadline covers geocoding and any suggestions.
+        Client client(task);
+        bool valid = false;
+        task.cities = findCities(
+            task.term,
+            [&](GeoSource service, const std::string& path) {
+                const auto host = service == GeoSource::meteo      ? L"geocoding-api.open-meteo.com"
+                                  : service == GeoSource::wikidata ? L"www.wikidata.org"
+                                                                   : L"api.ror.org";
+                return client.get(host, path, 512 * 1024);
+            },
+            valid);
+        if (!task.cities.empty())
+            task.error.clear();
+        else if (task.error.empty())
+            task.error = valid ? "没有匹配地点，请试试城市名或学校全名。"
+                               : "联网搜索暂不可用，请稍后重试或选择本地城市。";
         break;
     }
     case Request::bulletins:

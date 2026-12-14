@@ -2,7 +2,7 @@
 
 [Open the web app](https://qh-work.github.io/RAYN/), [install the Android app](../Android/README.md) or [build for Apple TV](#check-the-native-app-on-a-mac). You can also [run the web app locally](#run-the-web-app).
 
-The [Xcode 27.1 simulator build and 119 unit tests passed](https://github.com/qh-work/RAYN/actions/runs/49236993015). A signed installation and Siri Remote checks on an Apple TV are still pending. This source package includes no signed IPA, TestFlight invitation or App Store build.
+[Check the simulator build and unit tests](https://github.com/qh-work/RAYN/actions/workflows/ci.yml?query=branch%3Arelease%2F1.3-session-refactor). A signed installation and Siri Remote checks on an Apple TV are still pending. This source package includes no signed IPA, TestFlight invitation or App Store build.
 
 Use the [Apple TV source branch](https://github.com/qh-work/RAYN/tree/release/1.3-session-refactor). Start in the directory containing `RAYN.xcodeproj`, `Scripts` and `Web`.
 

@@ -162,6 +162,7 @@ struct CityChoice: View {
     let city: SavedLocation?
     let selected: Bool
     var time: String?
+    var suggestion: LocationSuggestion?
 
     var body: some View {
         let symbol = city == nil ? "location" : "mappin.and.ellipse"
@@ -172,9 +173,19 @@ struct CityChoice: View {
                 .frame(width: 36)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 5) {
-                Text(city?.name ?? String(localized: "Current Location")).tvType(29, .medium).singleLine(0.7)
-                if let city, !city.regionLabel.isEmpty {
-                    Text(city.regionLabel).tvType(22).singleLine(0.78).foregroundStyle(.white.opacity(0.76))
+                Text(suggestion?.title ?? city?.name ?? String(localized: "Current Location"))
+                    .tvType(29, .medium).singleLine(0.7)
+                if let city {
+                    let region = suggestion == nil ? city.regionLabel : city.subtitle
+                    if !region.isEmpty {
+                        Text(region).tvType(22).singleLine(0.72).foregroundStyle(.white.opacity(0.8))
+                    }
+                }
+                if let schools = suggestion?.schools, !schools.isEmpty {
+                    Label(schools.joined(separator: "  ·  "), systemImage: "graduationcap")
+                        .tvType(23, .medium).foregroundStyle(Color.raynIce)
+                        .lineLimit(3).minimumScaleFactor(0.78)
+                        .multilineTextAlignment(.leading)
                 }
             }
             Spacer(minLength: 0)

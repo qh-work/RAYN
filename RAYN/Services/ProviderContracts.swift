@@ -24,8 +24,15 @@ struct DataAttribution: Identifiable, Hashable, Codable {
   static let wikidata = DataAttribution(
     id: "wikidata",
     title: "Wikidata",
-    detail: String(localized: "Place names and coordinates in China") + "  ·  CC0",
+    detail: String(localized: "Place names, coordinates and university names") + "  ·  CC0",
     urlString: "https://www.wikidata.org/wiki/Wikidata:Licensing"
+  )
+
+  static let ror = DataAttribution(
+    id: "ror",
+    title: "Research Organization Registry (ROR)",
+    detail: String(localized: "Universities and their cities") + "  ·  CC0",
+    urlString: "https://ror.org/"
   )
 
   static let naturalEarth = DataAttribution(
@@ -87,8 +94,28 @@ protocol MarineWeatherProvider: DataAttributionProviding {
   func fetchMarineWeather(for location: SavedLocation) async throws -> MarineSnapshot?
 }
 
+/// Related names are used only while choosing a city. They never enter a
+/// forecast request, a location record or a saved favorite.
+struct LocationSuggestion: Identifiable, Equatable, Sendable {
+  let location: SavedLocation
+  let schools: [String]
+  let title: String
+  var id: UUID { location.id }
+
+  init(_ location: SavedLocation, schools: [String] = [], alternateName: String? = nil) {
+    self.location = location
+    self.schools = schools
+    if let alternateName, alternateName.localizedCaseInsensitiveCompare(location.name) != .orderedSame {
+      title = location.name + "  ·  " + alternateName
+    } else {
+      title = location.name
+    }
+  }
+}
+
 protocol LocationSearchProvider: DataAttributionProviding {
   func search(query: String) async throws -> [SavedLocation]
+  func suggestions(query: String) async throws -> [LocationSuggestion]
 }
 
 // Test doubles and private adapters remain source-compatible. Public adapters
@@ -98,7 +125,13 @@ extension ForecastProvider { var dataAttributions: [DataAttribution] { [] } }
 extension AirQualityProvider { var dataAttributions: [DataAttribution] { [] } }
 extension RadarProvider { var dataAttributions: [DataAttribution] { [] } }
 extension MarineWeatherProvider { var dataAttributions: [DataAttribution] { [] } }
-extension LocationSearchProvider { var dataAttributions: [DataAttribution] { [] } }
+extension LocationSearchProvider {
+  var dataAttributions: [DataAttribution] { [] }
+
+  func suggestions(query: String) async throws -> [LocationSuggestion] {
+    try await search(query: query).map { LocationSuggestion($0) }
+  }
+}
 
 /// The complete external-data boundary used by a refresh operation.
 ///

@@ -13,7 +13,7 @@ namespace {
 constexpr wchar_t widgetClass[] = L"RAYN.Weather.Card.1";
 constexpr wchar_t forecastClass[] = L"RAYN.Weather.Forecast.1";
 constexpr UINT trayCallback = WM_APP + 11, reopenMessage = WM_APP + 12, repairMessage = WM_APP + 13;
-constexpr UINT refreshTimer = 81;
+constexpr UINT refreshTimer = 81, searchTimer = 82;
 constexpr ULONGLONG fifteenMinutes = 15 * 60 * 1000;
 constexpr DWORD popupStyle = WS_POPUP;
 constexpr DWORD windowStyle = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
@@ -76,8 +76,7 @@ struct Application {
     HBRUSH noticeBrush = CreateSolidBrush(RGB(29, 55, 82));
     HICON trayIcon = icon(GetSystemMetrics(SM_CXSMICON));
     UINT taskbarRestart = RegisterWindowMessageW(L"TaskbarCreated");
-    bool visible = true, trayPresent = false, repositioning = false, pressed = false, moving = false,
-         ime = false;
+    bool visible = true, trayPresent = false, repositioning = false, pressed = false, moving = false;
     bool shuttingDown = false, polling = false;
     int pressedAction = 0, editHeight = 0, noticeHeight = 0;
     POINT down{}, original{};
@@ -420,6 +419,7 @@ struct Application {
         Place city = p; // May alias view.choices, which is cleared by closePickerView.
         if (!city.valid())
             return;
+        city.school.clear();
         closePickerView();
         if (!city.device()) {
             view.settings.manual = city;
@@ -513,7 +513,10 @@ struct Application {
             if (r->kind == Request::lookup && r->error.empty()) {
                 view.choices = std::move(r->cities);
                 view.selected = 0;
-                view.searchMessage = "联网结果 · GeoNames";
+                view.searchMessage = std::any_of(view.choices.begin(), view.choices.end(),
+                                                 [](const Place& p) { return !p.school.empty(); })
+                                         ? "联网结果 · 选择学校将查看所在城市的天气"
+                                         : "联网结果 · GeoNames";
             }
             break;
         }
@@ -662,20 +665,38 @@ struct Application {
                    int(p.y + (searchBox.y + searchBox.h / 2) * p.scale - h / 2.f),
                    int((searchBox.w - 26) * p.scale), h, TRUE);
     }
+    void stopSuggestions() {
+        if (view.searchDue && viewer)
+            KillTimer(viewer, searchTimer);
+        view.searchDue = 0;
+    }
     void lookupLocal(bool opening = false) {
-        if (!view.picker || !edit)
+        if (!view.picker || !edit || view.composing)
             return;
+        stopSuggestions();
         const bool full = opening || view.positioning || view.searching;
         cancel(actionRequest);
         view.positioning = view.searching = false;
         wchar_t text[97]{};
         GetWindowTextW(edit, text, ARRAYSIZE(text));
         view.query = utf8(text);
-        view.choices = Directory::search(view.query);
+        bool exact = false;
+        view.choices = Directory::search(view.query, 10, &exact);
         view.selected = 0;
         view.searchMessage.clear();
-        if (view.choices.empty())
-            view.searchMessage = "本地没有匹配的城市";
+        if (!exact && !opening && !minimized) {
+            int han = 0, letters = 0;
+            for (auto c : text) {
+                if (!c)
+                    break;
+                if (c >= 0x3400 && c <= 0x9fff)
+                    ++han;
+                else if (IsCharAlphaW(c))
+                    ++letters;
+            }
+            if ((han >= 2 || letters >= 3) && SetTimer(viewer, searchTimer, 500, nullptr))
+                view.searchDue = GetTickCount64() + 500;
+        }
         repaint(full ? PagePart::all : PagePart::results);
     }
     // IME messages can be sent directly to the edit control, bypassing
@@ -683,10 +704,25 @@ struct Application {
     static LRESULT CALLBACK editProc(HWND control, UINT message, WPARAM wp, LPARAM lp, UINT_PTR id,
                                      DWORD_PTR context) {
         auto* self = reinterpret_cast<Application*>(context);
-        if (message == WM_IME_STARTCOMPOSITION)
-            self->ime = true;
-        if (message == WM_IME_ENDCOMPOSITION || message == WM_KILLFOCUS)
-            self->ime = false;
+        auto& v = self->view;
+        if (message == WM_IME_STARTCOMPOSITION && v.picker) {
+            const bool full = v.positioning || v.searching;
+            self->stopSuggestions();
+            cancel(self->actionRequest);
+            v.composing = true;
+            v.positioning = v.searching = false;
+            v.choices.clear();
+            v.searchMessage.clear();
+            self->repaint(full ? PagePart::all : PagePart::results);
+        }
+        if (v.composing && (message == WM_IME_ENDCOMPOSITION || message == WM_KILLFOCUS)) {
+            // EN_CHANGE can fire inside the native editor's commit. Read
+            // the completed text once, after the candidate has been applied.
+            const auto result = DefSubclassProc(control, message, wp, lp);
+            v.composing = false;
+            self->lookupLocal();
+            return result;
+        }
         if (message == WM_NCDESTROY)
             RemoveWindowSubclass(control, editProc, id);
         return DefSubclassProc(control, message, wp, lp);
@@ -711,15 +747,16 @@ struct Application {
         }
         SetWindowSubclass(edit, editProc, 1, reinterpret_cast<DWORD_PTR>(this));
         SendMessageW(edit, EM_SETLIMITTEXT, 96, 0);
-        SendMessageW(edit, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(L"搜索城市、区县或拼音"));
+        SendMessageW(edit, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(L"搜索城市、区县、州或学校"));
         placeEdit();
         ShowWindow(edit, SW_SHOW);
         SetFocus(edit);
         lookupLocal(true);
     }
     void closePickerView() {
+        stopSuggestions();
         cancel(actionRequest);
-        view.picker = view.searching = view.positioning = ime = false;
+        view.picker = view.searching = view.positioning = view.composing = false;
         view.choices.clear();
         view.query.clear();
         view.searchMessage.clear();
@@ -739,8 +776,9 @@ struct Application {
         repaint();
     }
     void cityAction(bool here) {
-        if (!view.picker || view.searching || view.positioning)
+        if (!view.picker || view.searching || view.positioning || view.composing)
             return;
+        stopSuggestions();
         if (!here && compact(view.query).empty()) {
             view.searchMessage = "请先输入要查找的城市";
             SetFocus(edit);
@@ -1049,7 +1087,7 @@ struct Application {
     bool keyboard(MSG& m) {
         if (!viewer || (m.hwnd != viewer && m.hwnd != edit && m.hwnd != notice))
             return false;
-        if (m.message != WM_KEYDOWN || ime)
+        if (m.message != WM_KEYDOWN || view.composing)
             return false;
         const WPARAM key = m.wParam;
         const bool ctrl = GetKeyState(VK_CONTROL) < 0;
@@ -1080,7 +1118,7 @@ struct Application {
                 return true;
             }
             if (key == VK_RETURN) {
-                if (ctrl)
+                if (ctrl || view.choices.empty())
                     cityAction(false);
                 else if (view.selected >= 0 && view.selected < int(view.choices.size()))
                     select(view.choices[view.selected]);
@@ -1143,6 +1181,10 @@ struct Application {
     }
     LRESULT viewerMessage(HWND win, UINT msg, WPARAM wp, LPARAM lp) {
         switch (msg) {
+        case WM_TIMER:
+            if (wp == searchTimer && view.searchDue && GetTickCount64() >= view.searchDue)
+                cityAction(false);
+            return 0;
         case WM_ERASEBKGND:
             return 1;
         case WM_PAINT: {
@@ -1168,6 +1210,7 @@ struct Application {
             bool wasMinimized = minimized;
             minimized = wp == SIZE_MINIMIZED;
             if (minimized) {
+                stopSuggestions();
                 if (!wantsBulletins())
                     stopCheck();
                 cache.reset();

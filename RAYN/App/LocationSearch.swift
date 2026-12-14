@@ -4,7 +4,7 @@ import Observation
 @Observable @MainActor
 final class LocationSearch {
     enum State: Equatable {
-        case idle, searching, results([SavedLocation]), failed
+        case idle, searching, results([LocationSuggestion]), failed
     }
 
     private(set) var state: State = .idle
@@ -26,7 +26,7 @@ final class LocationSearch {
             guard !Task.isCancelled else { return }
             let result: State
             do {
-                result = .results(try await provider.search(query: name))
+                result = .results(try await provider.suggestions(query: name))
             } catch {
                 result = .failed
             }

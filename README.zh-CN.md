@@ -4,9 +4,9 @@
 
 RAYN 提供 Apple TV 原生天气应用、Windows 桌面组件、安卓安装包和适配桌面及手机的简体中文网页。一眼就能看到当前气温、接下来几小时的变化和近日温差。需要细节时，可以直接选中一小时、一天或一项读数。
 
-[打开网页版](https://qh-work.github.io/RAYN/) · [备用网页](https://rayn-weather.majesticshortbread16.chatgpt.site) · [单文件 HTML](https://qh-work.github.io/RAYN/downloads/android-v1.0.2/RAYN.html) · [安卓 1.0.2](https://qh-work.github.io/RAYN/downloads/android-v1.0.2/RAYN-Android.apk) · [Windows x64](https://qh-work.github.io/RAYN/downloads/windows-v1.0.1/RAYN.exe)
+[打开网页版](https://qh-work.github.io/RAYN/) · [备用网页](https://rayn-weather.majesticshortbread16.chatgpt.site) · [单文件 HTML](https://qh-work.github.io/RAYN/downloads/android-v1.0.3/RAYN.html) · [安卓 1.0.3](https://qh-work.github.io/RAYN/downloads/android-v1.0.3/RAYN-Android.apk) · [Windows x64](https://qh-work.github.io/RAYN/downloads/windows-v1.0.2/RAYN.exe)
 
-**Apple TV 1.3.0 第 12 次构建为源码候选版。** [Xcode 27.1 已完成 tvOS 27 模拟器构建并通过全部 119 项单元测试](https://github.com/qh-work/RAYN/actions/runs/49236993015)。遥控器交互、签名与实体电视仍待验收。暂未通过 App Store 或 TestFlight 分发。
+**Apple TV 1.3.0 第 13 次构建为源码候选版。** [查看 tvOS 模拟器构建和测试记录](https://github.com/qh-work/RAYN/actions/workflows/ci.yml?query=branch%3Arelease%2F1.3-session-refactor)。遥控器交互、签名与实体电视仍待验收。暂未通过 App Store 或 TestFlight 分发。
 
 ![网页版上海夜雨实况。逐小时预报与地图并排，下方是十天温差、空气质量和四项读数](docs/media/web/shanghai.jpg)
 
@@ -26,7 +26,9 @@ RAYN 提供 Apple TV 原生天气应用、Windows 桌面组件、安卓安装包
 
 [Windows 版说明和构建步骤](Windows/README.md)适用于 Windows 10 和 11 的 x64 电脑。左键拖动组件，右键选择小、中、大三种尺寸，双击打开原生预报窗口。组件和窗口共用一个进程。关闭窗口后可继续使用组件，右键托盘图标可完全退出。
 
-## 安卓和国内城市搜索
+## 地点搜索与安卓安装
+
+输入地名或大学名称，从结果中按城市、省州和国家选择。只查所选城市或区县的天气。学校所在城市来自在线目录，可能与具体校区不同。
 
 [安卓版](Android/README.md)将界面和地名库装在手机里，支持安卓 8.0 及以上和 Chromium 108 或更新的系统 WebView。手机和网页版可在本地按省、市、区县逐级选择，也可用中文、拼音或区划代码搜索。Apple TV 也使用同一份地名库。实时预报需要联网。
 
@@ -44,7 +46,7 @@ bash Scripts/verify-mac.command --run --city shanghai --scene current
 
 ### 网页
 
-用浏览器打开[单文件版](https://qh-work.github.io/RAYN/downloads/android-v1.0.2/RAYN.html)，可通过“链接另存为”保存 `RAYN.html`。文件包含整个界面，实时数据需要联网。分享时只发这一个文件即可。
+用浏览器打开[单文件版](https://qh-work.github.io/RAYN/downloads/android-v1.0.3/RAYN.html)，可通过“链接另存为”保存 `RAYN.html`。文件包含整个界面，实时数据需要联网。分享时只发这一个文件即可。
 
 如需修改源码，请安装 Node.js 20 或更新版本。在项目根目录执行以下命令。
 

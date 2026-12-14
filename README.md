@@ -4,9 +4,9 @@ English · [简体中文](README.zh-CN.md) · [Apple TV installation](docs/INSTA
 
 RAYN brings the local forecast to Apple TV, Windows, Android and the browser. Check the temperature and daily range at a glance. Pick an hour, a day or a reading for the detail behind it.
 
-[Open the web app](https://qh-work.github.io/RAYN/) · [Alternate site](https://rayn-weather.majesticshortbread16.chatgpt.site) · [Single HTML file](https://qh-work.github.io/RAYN/downloads/android-v1.0.2/RAYN.html) · [Android 1.0.2](https://qh-work.github.io/RAYN/downloads/android-v1.0.2/RAYN-Android.apk) · [Windows x64](https://qh-work.github.io/RAYN/downloads/windows-v1.0.1/RAYN.exe)
+[Open the web app](https://qh-work.github.io/RAYN/) · [Alternate site](https://rayn-weather.majesticshortbread16.chatgpt.site) · [Single HTML file](https://qh-work.github.io/RAYN/downloads/android-v1.0.3/RAYN.html) · [Android 1.0.3](https://qh-work.github.io/RAYN/downloads/android-v1.0.3/RAYN-Android.apk) · [Windows x64](https://qh-work.github.io/RAYN/downloads/windows-v1.0.2/RAYN.exe)
 
-**Apple TV 1.3.0 build 12 is a source preview.** [Xcode 27.1 built the app and all 119 unit tests passed](https://github.com/qh-work/RAYN/actions/runs/49236993015) on the tvOS 27 simulator. Remote navigation and a signed installation on a physical TV still need verification. There is no App Store or TestFlight release.
+**Apple TV 1.3.0 build 13 is a source preview.** [View simulator builds and test results](https://github.com/qh-work/RAYN/actions/workflows/ci.yml?query=branch%3Arelease%2F1.3-session-refactor). Remote navigation and a signed installation on a physical TV still need verification. There is no App Store or TestFlight release.
 
 ![Shanghai at night in the web client. The hourly forecast sits beside a map, with daily ranges, air quality and four smaller readings below.](docs/media/web/shanghai.jpg)
 
@@ -26,6 +26,8 @@ RAYN uses the apparent temperature when available and considers wind, precipitat
 
 The [Android app](Android/README.md) bundles the interface, map artwork and city directory. It requires Android 8.0 or later and a WebView based on Chromium 108 or newer. Search by name, pinyin or administrative code. You can also browse by province, city and district. Live forecasts require internet access.
 
+Enter a place or university name and choose a city or district by region and country. The online directory may list a different city from a particular campus.
+
 ## Run on a Mac
 
 ### Apple TV
@@ -40,7 +42,7 @@ For a regular first launch, open [RAYN.xcodeproj](RAYN.xcodeproj), select the RA
 
 ### Browser
 
-Open the [single-file edition](https://qh-work.github.io/RAYN/downloads/android-v1.0.2/RAYN.html) or choose **Save link as** to keep `RAYN.html` on your device. Live data needs an internet connection. Some phone preview apps restrict local HTML.
+Open the [single-file edition](https://qh-work.github.io/RAYN/downloads/android-v1.0.3/RAYN.html) or choose **Save link as** to keep `RAYN.html` on your device. Live data needs an internet connection. Some phone preview apps restrict local HTML.
 
 For source development, install Node.js 20 or newer, run the following and open [the local page](http://127.0.0.1:4173/).
 

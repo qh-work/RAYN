@@ -1,6 +1,6 @@
 # 在 Mac mini 上验证 RAYN Weather
 
-[Xcode 27.1 已完成 tvOS 27 模拟器构建，119 项单元测试全部通过](https://github.com/qh-work/RAYN/actions/runs/49236993015)。本地仍需检查遥控器交互、签名与实体 Apple TV。先用模拟器检查界面和遥控器焦点，再把同一份工程装到电视上。模拟器无需签名，脚本不会上传日志、截图或代码。
+[查看 tvOS 模拟器构建和测试记录](https://github.com/qh-work/RAYN/actions/workflows/ci.yml?query=branch%3Arelease%2F1.3-session-refactor)。本地仍需检查遥控器交互、签名与实体 Apple TV。先用模拟器检查界面和遥控器焦点，再把同一份工程装到电视上。模拟器无需签名，脚本不会上传日志、截图或代码。
 
 ## 准备
 

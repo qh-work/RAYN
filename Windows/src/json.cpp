@@ -161,26 +161,306 @@ Air parseAir(const std::string& body) {
     return info;
 }
 
-std::vector<Place> parseCities(const std::string& body) {
+namespace {
+using std::string;
+using Places = std::vector<Place>;
+string area(string region, const string& country) {
+    if (region.empty() || region == country)
+        return country;
+    return country.empty() ? region : region + " · " + country;
+}
+bool has(const json& list, const string& value) {
+    return list.is_array() && std::find(list.begin(), list.end(), value) != list.end();
+}
+
+void addCity(Places& result, const json& row, bool& small) {
+    const auto kind = text(row, "feature_code");
+    // A state, airport or hospital isn't a city forecast.
+    if (kind.compare(0, 3, "PPL") &&
+        !(kind.size() == 4 && !kind.compare(0, 3, "ADM") && kind[3] >= '2' && kind[3] <= '5'))
+        return;
+    const auto id = integer(row, "id", 1, 2000000000);
+    auto p = readPlace(row, "geo-" + number(id), area(text(row, "admin1"), text(row, "country")));
+    if (id == missing || !field(row, "id").is_number_integer() || !p.valid() || p.area.size() > 256 ||
+        std::any_of(result.begin(), result.end(), [&](const Place& other) { return p.id == other.id; }))
+        return;
+    if (result.empty())
+        small = integer(row, "population", 0, 2000000000) < 50000;
+    result.push_back(std::move(p));
+}
+
+Places geocoded(const string& body, bool& valid, bool& small) {
     const auto root = json::parse(body, nullptr, false);
     const auto& rows = field(root, "results");
-    std::vector<Place> result;
+    Places result;
+    // A successful empty reply may contain only generationtime_ms.
+    valid = rows.is_array() || (!root.contains("results") && field(root, "generationtime_ms").is_number());
     if (rows.is_array())
-        for (auto& item : rows) {
-            auto region = text(item, "admin1");
-            const auto country = text(item, "country");
-            if (region == text(item, "name") || region == country)
-                region.clear();
-            if (!region.empty() && !country.empty())
-                region += " · ";
-            const auto id = integer(item, "id", 1, 2000000000);
-            auto p = readPlace(item, "geo-" + number(id), region + country);
-            if (id != missing && p.valid())
-                result.push_back(std::move(p));
+        for (const auto& row : rows) {
+            addCity(result, row, small);
             if (result.size() == 10)
                 break;
         }
     return result;
+}
+
+constexpr auto wiki = "/w/api.php?action=";
+string alternate(const string& term, const GeoFetch& get) {
+    const auto data =
+        json::parse(get(GeoSource::wikidata, string(wiki) + "wbsearchentities&language=zh&uselang=en&search=" +
+                                                 encode(term) + "&limit=8&format=json&origin=*"),
+                    nullptr, false);
+    const auto& matches = field(data, "search");
+    if (matches.is_array()) {
+        for (const auto& row : matches) {
+            const auto matched = text(field(row, "match"), "text");
+            const auto name = text(row, "label");
+            if ((matched == term || matched == term + "市") && !name.empty() && name != term &&
+                name.size() <= 96)
+                return name;
+        }
+    }
+    return {};
+}
+
+// Prefer the Chinese spelling closest to the user's text. Score whole UTF-8
+// characters, not shared bytes. A missing translation keeps ROR's display name.
+int schoolName(const json& labels, const string& term, const json& names, string& name) {
+    int rank = 0;
+    const auto key = compact(term);
+    for (const auto& row : names) {
+        const auto value = text(row, "value");
+        if (has(field(row, "types"), "ror_display"))
+            name = value;
+        const auto alias = compact(value);
+        if (alias.find(key) != string::npos)
+            rank = std::max(rank, alias == key ? 4 : 3);
+    }
+    if (name.empty())
+        return 0;
+    int best = -1;
+    const auto base = text(field(labels, "zh"), "value");
+    for (const char* lang : {"zh-cn", "zh-hans", "zh"}) {
+        const auto label = text(field(labels, lang), "value");
+        if (label.empty())
+            continue;
+        int common = 0, chars = 0;
+        for (size_t i = 0; i + 2 < term.size(); ++i) {
+            if ((static_cast<unsigned char>(term[i]) & 0xf0) != 0xe0)
+                continue;
+            ++chars;
+            if (label.find(term.data() + i, 0, 3) != string::npos)
+                ++common;
+        }
+        const bool contains = label.find(term) != string::npos;
+        // Break equal scores in favor of a simplified form also used as zh.
+        const int score = (contains ? 1000 : 0) + 2 * common + (label == base && lang[2] == '-');
+        if (score > best) {
+            name = label;
+            best = score;
+        }
+        if (contains)
+            rank = std::max(rank, label == term ? 4 : 3);
+        else if (common >= 2 && common * 2 >= chars)
+            rank = std::max(rank, 2);
+    }
+    // Without translations the search index is the only Chinese signal.
+    if (!rank && best < 0 &&
+        std::any_of(term.begin(), term.end(), [](unsigned char c) { return c >= 0xe4 && c <= 0xe9; }))
+        return 1;
+    return rank;
+}
+
+std::vector<string> entities(const string& term, const GeoFetch& get, size_t localLimit, bool& valid) {
+    const auto data =
+        json::parse(get(GeoSource::wikidata,
+                        string(wiki) + "query&list=search&srsearch=" +
+                            encode(term + (localLimit ? " haswbstatement:P1566" : " haswbstatement:P6782")) +
+                            "&srnamespace=0&srlimit=10&uselang=zh&srprop=snippet&format=json&origin=*"),
+                    nullptr, false);
+    const auto& hits = field(field(data, "query"), "search");
+    if (!hits.is_array()) {
+        valid = false;
+        return {};
+    }
+    // Only opaque, well-formed item IDs are passed to ROR. Never forward
+    // search snippets, arbitrary search syntax, or the user's raw query.
+    std::vector<string> ids;
+    for (const auto& hit : hits) {
+        const auto id = text(hit, "title");
+        if (id.size() < 2 || id.size() > 19 || id.front() != 'Q' ||
+            id.find_first_not_of("0123456789", 1) != string::npos ||
+            std::find(ids.begin(), ids.end(), id) != ids.end())
+            continue;
+        ids.push_back(id);
+        if (ids.size() == (localLimit ? localLimit : 10u))
+            break;
+    }
+    return ids;
+}
+
+Places localities(const std::vector<string>& ids, const GeoFetch& get, bool& valid) {
+    Places result;
+    for (const auto& id : ids) {
+        const auto data = json::parse(get(GeoSource::wikidata, string(wiki) + "wbgetclaims&entity=" + id +
+                                                                   "&property=P1566&format=json&origin=*"),
+                                      nullptr, false);
+        const auto& claims = field(data, "claims");
+        const auto& codes = field(claims, "P1566");
+        if (!claims.is_object())
+            valid = false;
+        if (!codes.is_array())
+            continue;
+        for (const auto& claim : codes) {
+            const auto& snak = field(claim, "mainsnak");
+            const auto value = text(field(snak, "datavalue"), "value");
+            if (text(claim, "rank") == "deprecated" ||
+                (snak.contains("property") && text(snak, "property") != "P1566") || value.empty() ||
+                value.size() > 10 || value.find_first_not_of("0123456789") != string::npos)
+                continue;
+            const auto city =
+                json::parse(get(GeoSource::meteo, "/v1/get?id=" + value + "&language=zh"), nullptr, false);
+            bool small = false;
+            if (number(integer(city, "id", 1, 2000000000)) == value)
+                addCity(result, city, small);
+            else
+                valid = false;
+            break;
+        }
+    }
+    return result;
+}
+
+Places campuses(const string& term, const std::vector<string>& ids, const GeoFetch& get, bool& valid) {
+    string filter, keys;
+    for (const auto& id : ids) {
+        if (!keys.empty()) {
+            filter += " OR ";
+            keys += "|";
+        }
+        filter += id;
+        keys += id;
+    }
+    const auto response = json::parse(
+        get(GeoSource::ror, "/v2/organizations?query.advanced=" + encode("external_ids.all:(" + filter + ")") +
+                                "&filter=types:education"),
+        nullptr, false);
+    const auto& items = field(response, "items");
+    if (!items.is_array()) {
+        valid = false;
+        return {};
+    }
+    if (items.empty())
+        return {};
+    const auto aliases = json::parse(
+        get(GeoSource::wikidata, string(wiki) + "wbgetentities&ids=" + encode(keys) +
+                                     "&languages=zh%7Czh-hans%7Czh-cn%7Cen&props=labels&format=json&origin=*"),
+        nullptr, false);
+    std::array<Places, 5> ranked;
+    for (const auto& id : ids) {
+        for (const auto& org : items) {
+            const auto& external = field(org, "external_ids");
+            if (text(org, "status") != "active" || !has(field(org, "types"), "education") ||
+                !field(org, "names").is_array() || !field(org, "locations").is_array() ||
+                !external.is_array() || std::none_of(external.begin(), external.end(), [&](const json& entry) {
+                    return text(entry, "type") == "wikidata" && has(field(entry, "all"), id);
+                }))
+                continue;
+            string name;
+            const auto& labels = field(field(field(aliases, "entities"), id.c_str()), "labels");
+            const int score = schoolName(labels, term, field(org, "names"), name);
+            if (!score)
+                continue;
+            auto& result = ranked[score];
+            for (const auto& loc : field(org, "locations")) {
+                const auto geo = integer(loc, "geonames_id", 1, 2000000000);
+                const auto& detail = field(loc, "geonames_details");
+                Place p{"geo-" + number(geo),
+                        text(detail, "name"),
+                        area(text(detail, "country_subdivision_name"), text(detail, "country_name")),
+                        read(detail, "lat", -90, 90),
+                        read(detail, "lng", -180, 180),
+                        text(detail, "country_code"),
+                        name};
+                if (geo == missing || !field(loc, "geonames_id").is_number_integer() || !p.valid() ||
+                    p.countryCode.size() != 2 ||
+                    p.countryCode.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ") != string::npos ||
+                    p.area.empty() || p.area.size() > 256 ||
+                    std::any_of(result.begin(), result.end(),
+                                [&](const Place& other) { return other.id == p.id && other.school == name; }))
+                    continue;
+                result.push_back(std::move(p));
+                break;
+            }
+        }
+    }
+    // Do not let weaker suggestions bury an exact school, or let a list
+    // of loosely related institutions crowd out the original city results.
+    Places result;
+    for (int rank = 4; rank > 0; --rank) {
+        for (auto& p : ranked[rank]) {
+            result.push_back(std::move(p));
+            if (result.size() == 2)
+                return result;
+        }
+        if (!result.empty())
+            break;
+    }
+    return result;
+}
+} // namespace
+
+std::vector<Place> parseCities(const std::string& body) {
+    bool valid = false, small = false;
+    return geocoded(body, valid, small);
+}
+
+std::vector<Place> findCities(std::string term, const GeoFetch& get, bool& valid) {
+    valid = false;
+    term.erase(0, term.find_first_not_of(" \t\r\n"));
+    term.erase(term.find_last_not_of(" \t\r\n") + 1);
+    if (term.empty() || term.size() > 384)
+        return {};
+    const auto key = compact(term);
+    if (key.empty())
+        return {};
+    bool small = false;
+    auto places = geocoded(get(GeoSource::meteo, queryCities(term)), valid, small);
+    const auto ends = [&](const string& suffix) {
+        return key.size() >= suffix.size() &&
+               key.compare(key.size() - suffix.size(), suffix.size(), suffix) == 0;
+    };
+    bool university = false;
+    for (const char* part :
+         {"大学", "大學", "学院", "學院", "学校", "學校", "university", "college", "institute", "school"})
+        university |= key.find(part) != string::npos;
+    const bool city = ends("市") || ends("城") || ends("city");
+    const bool district = ends("县") || ends("縣") || ends("郡") || ends("区") || ends("區") ||
+                          ends("county") || ends("district");
+    const size_t locality = university ? 0 : city ? 1 : district ? 2 : 0;
+    if (locality && !places.empty())
+        return places;
+    const bool region = ends("州") || ends("省") || ends("state") || ends("province");
+    if (!locality && places.empty() && !region && !university &&
+        std::any_of(term.begin(), term.end(), [](unsigned char c) { return c >= 0xe4 && c <= 0xe9; })) {
+        const auto name = alternate(term, get);
+        if (!name.empty())
+            places = geocoded(get(GeoSource::meteo, queryCities(name)), valid, small);
+    }
+    if (!places.empty() && !small && !region && !university)
+        return places;
+    const auto ids = entities(term, get, locality, valid);
+    Places suggested;
+    if (!ids.empty())
+        suggested = locality ? localities(ids, get, valid) : campuses(term, ids, get, valid);
+    valid |= !suggested.empty() || !places.empty();
+    if (suggested.empty())
+        return places;
+    for (auto& p : places)
+        if (suggested.size() < 10 &&
+            std::none_of(suggested.begin(), suggested.end(), [&](const Place& s) { return s.id == p.id; }))
+            suggested.push_back(std::move(p));
+    return suggested;
 }
 
 Settings parseSettings(const std::string& body) {

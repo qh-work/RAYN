@@ -6,7 +6,7 @@ enum AppConfiguration {
     static let displayName = "RAYN Weather"
     static let productName = "RAYN"
     static let marketingVersion = "1.3.0"
-    static let buildNumber = "12"
+    static let buildNumber = "13"
     static let weatherRefreshInterval: TimeInterval = 15 * 60
     static let airQualityRefreshInterval: TimeInterval = 45 * 60
     static let radarRefreshInterval: TimeInterval = 10 * 60

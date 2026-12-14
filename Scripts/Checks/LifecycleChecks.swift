@@ -283,7 +283,7 @@ extension CoreChecks {
 
     private static func checkLocationPayloads() async throws {
         func provider(_ body: String) -> OpenMeteoLocationSearchProvider {
-            OpenMeteoLocationSearchProvider(httpClient: StaticClient(data: Data(body.utf8)))
+            OpenMeteoLocationSearchProvider(httpClient: StaticClient(data: Data(body.utf8)), includeLocalPlaces: false)
         }
         let empty = try await provider(#"{"generationtime_ms":0.3}"#).search(query: "none")
         try expect(empty.isEmpty, "a successful search with no matches stays empty")

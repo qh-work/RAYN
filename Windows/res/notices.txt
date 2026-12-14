@@ -5,7 +5,8 @@ Air quality from CAMS through Open-Meteo. Place names via GeoNames.
 Weather and air data (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/)
 are rounded, converted, translated or summarized for display. Local risk
 estimates and clothing guidance are supplied by RAYN.
-Local place catalog derived from Wikidata (CC0).
+Local place catalog and online labels from Wikidata (CC0).
+Education locations from the Research Organization Registry (https://ror.org/, CC0).
 Official sources: US National Weather Service and recent China Meteorological
 Administration reports via the WMO Severe Weather Information Centre CAP hub.
 Check local authorities for the latest warnings.

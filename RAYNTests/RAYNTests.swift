@@ -40,7 +40,7 @@ final class RAYNTests: XCTestCase {
 
     let vancouver = OpenMeteoLocationSearchProvider.searchRequest(for: "温哥华")
     XCTAssertEqual(vancouver.name, "Vancouver")
-    XCTAssertEqual(vancouver.countryCode, "CA")
+    XCTAssertNil(vancouver.countryCode)
   }
 
   func testPublicCaptureLocationsContainNoPrivateAddress() {
@@ -444,7 +444,7 @@ final class RAYNTests: XCTestCase {
 
   func testLocationProviderAcceptsInjectedTransport() async throws {
     let response = Data(
-      #"{"results":[{"name":"测试城市","latitude":31.2,"longitude":121.5,"timezone":"Asia/Shanghai","country":"中国","admin1":"测试省"}]}"#
+      #"{"results":[{"feature_code":"PPL","name":"测试城市","latitude":31.2,"longitude":121.5,"timezone":"Asia/Shanghai","country":"中国","admin1":"测试省"}]}"#
         .utf8)
     let provider = OpenMeteoLocationSearchProvider(
       httpClient: StaticHTTPClient(response: response), includeLocalPlaces: false
@@ -460,10 +460,10 @@ final class RAYNTests: XCTestCase {
   func testRegionalCoverageUsesProviderCountryCodesWithoutGuessingFromCoordinates() async throws {
     let response = Data("""
       {"results":[
-        {"name":"ニューヨーク","latitude":40.71427,"longitude":-74.00597,"timezone":"America/New_York","country":"アメリカ","country_code":"US"},
-        {"name":"No label","latitude":40.71,"longitude":-74.01,"timezone":"America/New_York","country_code":" us "},
-        {"name":"No country","latitude":40.71,"longitude":-74.01,"timezone":"America/New_York"},
-        {"name":"Conflicting label","latitude":49.28,"longitude":-123.12,"timezone":"America/Vancouver","country":"United States","country_code":"CA"}
+        {"feature_code":"PPL","name":"ニューヨーク","latitude":40.71427,"longitude":-74.00597,"timezone":"America/New_York","country":"アメリカ","country_code":"US"},
+        {"feature_code":"PPL","name":"No label","latitude":40.71,"longitude":-74.01,"timezone":"America/New_York","country_code":" us "},
+        {"feature_code":"PPL","name":"No country","latitude":40.71,"longitude":-74.01,"timezone":"America/New_York"},
+        {"feature_code":"PPL","name":"Conflicting label","latitude":49.28,"longitude":-123.12,"timezone":"America/Vancouver","country":"United States","country_code":"CA"}
       ]}
       """.utf8)
     let provider = OpenMeteoLocationSearchProvider(httpClient: StaticHTTPClient(response: response), includeLocalPlaces: false)

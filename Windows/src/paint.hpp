@@ -65,7 +65,8 @@ struct View {
     }
     std::string problem, airIssue;
     bool updating = false, airUpdating = false;
-    bool picker = false, searching = false, positioning = false;
+    bool picker = false, searching = false, positioning = false, composing = false;
+    uint64_t searchDue = 0;
     std::string query, searchMessage;
     std::vector<Place> choices;
     int selected = 0, hourPage = 0, dayIndex = -1, hover = 0;

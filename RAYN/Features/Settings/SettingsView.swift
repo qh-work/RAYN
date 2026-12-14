@@ -172,7 +172,7 @@ private struct LocationSettings: View {
         HStack(spacing: 22) {
             // Cancel the previous query before submission. A delayed onChange
             // after the tvOS keyboard closes would cancel the new request.
-            TextField("Search for a city, district or county", text: Binding(
+            TextField("City, district, county, region or university", text: Binding(
                 get: { query },
                 set: { value in
                     guard value != query else { return }
@@ -198,27 +198,41 @@ private struct LocationSettings: View {
 
     @ViewBuilder private var results: some View {
         switch appState.search.state {
-        case .idle: EmptyView()
+        case .idle:
+            Text("Search by name and choose a city. State, province and university names help narrow the results.")
+                .tvType(23).foregroundStyle(.white.opacity(0.78))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("city-search-hint")
         case .searching: ProgressView("Searching…").accessibilityIdentifier("city-searching")
         case .failed:
             Text("City search is unavailable. Try again.").tvType(25).foregroundStyle(Color.raynGold)
                 .accessibilityIdentifier("city-search-error")
         case .results(let locations):
             if locations.isEmpty {
-                Text("No matching cities").tvType(25).foregroundStyle(.white.opacity(0.8))
+                Text("No matching places. Try the full city name or local spelling.")
+                    .tvType(25).foregroundStyle(.white.opacity(0.84))
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("city-search-empty")
             } else {
                 Text("Search Results").tvType(26, .medium).accessibilityAddTraits(.isHeader)
-                ForEach(locations) { city in choose(city, saved: false) }
+                if locations.contains(where: { !$0.schools.isEmpty }) {
+                    Text("University results show weather for the listed city.")
+                        .tvType(23).foregroundStyle(.white.opacity(0.78))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("city-search-university-hint")
+                }
+                ForEach(locations) { result in
+                    choose(result.location, saved: false, suggestion: result)
+                }
             }
         }
     }
 
-    private func choose(_ city: SavedLocation, saved: Bool) -> some View {
+    private func choose(_ city: SavedLocation, saved: Bool, suggestion: LocationSuggestion? = nil) -> some View {
         let selected = (!appState.settings.useCurrentLocation || appState.locationFailed)
             && appState.weather.location?.hasSameCoordinates(as: city) == true
         return Button { appState.chooseLocation(city) } label: {
-            CityChoice(city: city, selected: selected)
+            CityChoice(city: city, selected: selected, suggestion: suggestion)
         }
         .buttonStyle(FocusButtonStyle(inset: 0, filled: true))
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -407,7 +421,7 @@ private struct AboutSettings: View {
         }
         Rule()
         Text("Privacy").tvType(30, .medium).accessibilityAddTraits(.isHeader)
-        Text("Only searches with no local match go to Open-Meteo. Weather requests use coordinates. RAYN rounds device coordinates to two decimal places. Open-Meteo may keep request logs for up to 90 days.")
+        Text("Searches start on this Apple TV and may use Open-Meteo, Wikidata and ROR. Weather requests use coordinates. RAYN rounds device coordinates to two decimal places. Open-Meteo may keep request logs for up to 90 days.")
             .tvType(24).foregroundStyle(.white.opacity(0.78))
             .focusable()
             .focused(focus, equals: .privacy)
@@ -431,7 +445,7 @@ private struct PrivacyPolicyPage: View {
                     section("location", "Current Location",
                             "Location is off on a new install. Upgrades keep your setting. With permission, RAYN rounds both coordinates to two decimal places before asking Apple Maps for a city name or requesting weather.")
                     section("search", "Search Cities",
-                            "RAYN first checks its directory of cities and districts in China. If there is no match, Open-Meteo receives the place name, language and any country filter. RAYN saves the place you select and uses its public coordinates.")
+                            "After you submit a search, RAYN checks cities and districts in China on this Apple TV. If there is no match, Open-Meteo and Wikidata may receive your query, language and any country filter. ROR receives only public institution IDs. RAYN saves only the place you choose.")
                     section("weather", "Weather services",
                             "Open-Meteo uses coordinates for weather and air quality. Opening Astronomy also requests marine conditions. Some versions use Apple WeatherKit for forecasts.")
                     section("radar", "Alerts and radar",

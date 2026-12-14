@@ -85,7 +85,9 @@ size_t Directory::count() {
     return std::size(entries);
 }
 
-std::vector<Place> Directory::search(const std::string& raw, size_t limit) {
+std::vector<Place> Directory::search(const std::string& raw, size_t limit, bool* exactDomestic) {
+    if (exactDomestic)
+        *exactDomestic = false;
     std::vector<Place> result;
     if (!limit)
         return result;
@@ -105,6 +107,8 @@ std::vector<Place> Directory::search(const std::string& raw, size_t limit) {
     for (size_t i = 0; i < count(); ++i) {
         const auto& e = entries[i];
         const int score = rank(e, term, alias, ascii);
+        if (exactDomestic && (score == 0 || score == 1) && (e.code || label(parents[e.parent].area) == "中国"))
+            *exactDomestic = true;
         if (score >= 0)
             matches[score * 2 + e.district].push_back(static_cast<uint16_t>(i));
     }

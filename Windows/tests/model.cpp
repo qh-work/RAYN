@@ -94,7 +94,123 @@ void guidance() {
         << "PASS hourly layers, temperature bands, wind, overnight risk, missing data and regional scope\n";
 }
 
+// Exercise the complete request plan without network calls or a bundled
+// place table. All IDs, coordinates and API payloads here are synthetic.
+void onlineSearch() {
+    using std::string;
+    bool exact = false, valid = false;
+    Directory::search("上海", 10, &exact);
+    assert(exact);
+    Directory::search("shen zhen", 10, &exact);
+    assert(exact);
+    Directory::search("Ohio", 10, &exact);
+    assert(!exact);
+    const string empty = R"({"generationtime_ms":0.5})";
+    const string hits =
+        R"({"query":{"search":[{"title":"Q1"},{"title":"Q1"},{"title":"Q2 OR Q3"},{"title":"Q2"},{"title":"Q3"}]}})";
+    const string state = R"({"results":[
+        {"id":1,"name":"State","feature_code":"ADM1","latitude":40,"longitude":-83},
+        {"id":2,"name":"Airport","feature_code":"AIRP","latitude":40,"longitude":-83},
+        {"id":3,"name":"Hospital","feature_code":"HSP","latitude":40,"longitude":-83},
+        {"id":4,"name":"Heliport","feature_code":"AIRH","latitude":40,"longitude":-83},
+        {"id":5,"name":"Country","feature_code":"PCLI","latitude":40,"longitude":-83}
+    ]})";
+    assert(parseCities(state).empty());
+    const string big = R"({"results":[
+        {"id":11,"name":"Vancouver","feature_code":"PPLA","latitude":49,"longitude":-123,"population":600000,
+         "admin1":"British Columbia","country":"Canada","country_code":"CA"},
+        {"id":12,"name":"Vancouver","feature_code":"PPLA2","latitude":46,"longitude":-122,
+         "admin1":"Washington","country":"United States","country_code":"US"}
+    ]})";
+    const string small = R"({"results":[{"id":13,"name":"Example","feature_code":"PPL","latitude":30,
+                           "longitude":-90,"population":3500,"admin1":"Other","country":"US"}]})";
+    const string org = R"({"items":[{"status":"active","types":["education"],
+        "external_ids":[{"type":"wikidata","all":["Q1"]}],
+        "names":[{"types":["ror_display"],"value":"Ohio State University"}],
+        "locations":[{"geonames_id":71,"geonames_details":{"country_code":"US","country_name":"United States",
+          "country_subdivision_name":"Ohio","name":"Columbus","lat":40,"lng":-83}}]}]})";
+    const string labels =
+        R"({"entities":{"Q1":{"labels":{"zh":{"value":"示例大学"},"zh-hans":{"value":"俄亥俄州立大学"}}}}})";
+    std::vector<string> paths;
+    string first = big, ror = org, names = labels, wiki = hits;
+    auto get = [&](GeoSource source, const string& path) -> string {
+        paths.push_back(path);
+        if (source == GeoSource::meteo)
+            return path == queryCities("Vancouver") ? big : first;
+        if (source == GeoSource::ror)
+            return ror;
+        if (path.find("wbsearchentities") != string::npos)
+            return R"({"search":[{"match":{"text":"温哥华"},"label":"Vancouver"}]})";
+        return path.find("wbgetentities") != string::npos ? names : wiki;
+    };
+    auto cities = findCities("Vancouver", get, valid);
+    assert(valid && paths.size() == 1 && cities.size() == 2 && !useNWS(cities.front()) &&
+           useNWS(cities.back()));
+    assert(cities.front().area == "British Columbia · Canada");
+    first = empty;
+    paths.clear();
+    assert(findCities("温哥华", get, valid).size() == 2 && valid && paths.size() == 3);
+    first = small;
+    paths.clear();
+    cities = findCities("Ohio", get, valid);
+    assert(valid && cities.size() == 2 && cities.front().id == "geo-71" && cities.back().id == "geo-13");
+    assert(paths.size() == 4 && paths[1].find("Ohio%20haswbstatement%3AP6782") != string::npos);
+    assert(paths[2].find("external_ids.all%3A%28Q1%20OR%20Q2%20OR%20Q3%29") != string::npos);
+    assert(paths[2].find("Ohio") == string::npos && paths[3].find("Q1%7CQ2%7CQ3") != string::npos);
+    first = state;
+    auto school = findCities("俄亥俄州立大学", get, valid).at(0);
+    assert(valid && school.school == "俄亥俄州立大学" && school.name == "Columbus");
+    assert(school.area == "Ohio · United States" && useNWS(school));
+    Settings settings;
+    settings.manual = school;
+    auto saved = serializeSettings(settings);
+    assert(saved.find("大学") == string::npos && parseSettings(saved).manual.school.empty());
+    assert(queryWeather(school) == queryWeather(parseSettings(saved).manual));
+    names.clear();
+    assert(findCities("Ohio State University", get, valid).at(0).school == "Ohio State University");
+    for (const auto& part :
+         {"active", "education", "wikidata", "Q1", "ror_display", "geonames_id", "locations"}) {
+        ror = org;
+        ror.replace(ror.find(part), string(part).size(), "other");
+        assert(findCities("Ohio State University", get, valid).empty());
+    }
+    first = small;
+    wiki.clear();
+    assert(findCities("Example", get, valid).size() == 1 && valid);
+    first.clear();
+    assert(findCities("Unknown", get, valid).empty() && !valid);
+    first = empty;
+    wiki = R"({"query":{"search":[]}})";
+    assert(findCities("Unknown", get, valid).empty() && valid);
+
+    auto county = [&](GeoSource source, const string& path) -> string {
+        paths.push_back(path);
+        assert(source != GeoSource::ror);
+        if (path.find("/v1/search?") == 0)
+            return empty;
+        if (path.find("action=query") != string::npos) {
+            assert(path.find("P1566") != string::npos);
+            return hits;
+        }
+        if (path.find("wbgetclaims") != string::npos)
+            return path.find("Q1&") != string::npos
+                       ? R"({"claims":{"P1566":[{"rank":"deprecated","mainsnak":{"datavalue":{"value":"333"}}},{"mainsnak":{"datavalue":{"value":"101"}}}]}})"
+                       : R"({"claims":{"P1566":[{"mainsnak":{"datavalue":{"value":"102"}}}]}})";
+        if (path == "/v1/get?id=101&language=zh")
+            return R"({"id":101,"feature_code":"ADM2","name":"Example","latitude":35,"longitude":-80,"admin1":"A"})";
+        assert(path == "/v1/get?id=102&language=zh");
+        return R"({"id":102,"feature_code":"ADM3","name":"Example","latitude":40,"longitude":-90,"admin1":"B"})";
+    };
+    paths.clear();
+    cities = findCities("Example County", county, valid);
+    assert(valid && paths.size() == 6 && cities.size() == 2 && cities[0].area != cities[1].area);
+    paths.clear();
+    assert(findCities("示例市", county, valid).size() == 1 && paths.size() == 4);
+    std::cout << "PASS city, district and school requests, ranking, privacy and failures\n";
+}
+
 int main(int argc, char** argv) {
+    onlineSearch();
     guidance();
     static_assert(recent(1000, 7201000) && !recent(1000, 7201001));
     static_assert(!recent(9000, 100) && !recent(0, 100));

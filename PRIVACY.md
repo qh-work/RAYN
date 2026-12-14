@@ -7,7 +7,7 @@ Last updated 14 December 2026 · Maintained by [QHWORK](AUTHORS.md)
 ## Apple TV
 
 - **First launch.** RAYN waits for you to choose a city or enable **Use Current Location** before requesting weather. Upgrades keep your saved setting, which may already be on. A missing or invalid setting defaults to off.
-- **City search.** Submitted searches check the on-device directory first. Only a miss sends the place name to Open-Meteo. Selecting a result saves the city on this Apple TV and switches RAYN to manual mode.
+- **City search.** Submitted searches check the on-device directory first. For missing places, the online services listed below can suggest cities and districts. Selecting a result saves the city on this Apple TV and switches RAYN to manual mode.
 - **Device location.** When enabled, RAYN requests a single reading from [Apple Location Services](https://www.apple.com/legal/privacy/data/en/location-services/) at launch or when you select this option. It rounds both coordinates to two decimal places before asking [Apple Maps](https://www.apple.com/legal/privacy/data/en/apple-maps/) for a city name and time zone or requesting weather. If positioning fails, RAYN can use a saved city and retry later.
 - **Local data.** tvOS preferences hold settings, upgrade flags, saved cities with coordinates and time zones, and the selected city's ID. RAYN keeps weather, device locations and radar tiles in memory. Its weather and search requests use a temporary network session. Local performance diagnostics exclude coordinates, searches and weather values.
 
@@ -15,7 +15,7 @@ To stop using device location, turn off **Settings → Cities & Location → Use
 
 ## Windows
 
-The widget stores window placement, display preferences and the last manually selected place in `%LOCALAPPDATA%\RAYN\weather.json`. It reads device location once on request, rounds to two decimals for weather lookups and keeps it in memory. An online place lookup runs only on request. Exit from the tray to stop updates. Delete the preferences file while the app is closed to reset it.
+The widget stores window placement, display preferences and the last manually selected place in `%LOCALAPPDATA%\RAYN\weather.json`. It reads device location once on request, rounds to two decimals for weather lookups and keeps it in memory. When local search has no match, pausing while typing starts an online lookup. You can also request one explicitly. Exit from the tray to stop updates. Delete the preferences file while the app is closed to reset it.
 
 ## Android
 
@@ -27,7 +27,7 @@ The signed app loads its interface and directory from the APK on the device. A l
 
 - **Live version.** A new session shows a city specified in an incoming link, the last selected favorite or Shanghai as the shared default. Browsing and choosing a city do not add a location to the URL. The page reads and removes an incoming `city` parameter where the browser permits. An initial link can still appear in the host's request logs, browser history or messages you have already shared. For a neutral link, share the site root.
 - **Single HTML file.** The live `RAYN.html` contains the interface, fonts, local maps and place directory. Opening a local copy contacts the weather providers directly. It needs no hosting account. A browser may restrict local file access to storage, the network or geolocation.
-- **City search.** Browsing by province and matches in the built-in directory stay on your device. If at least two typed characters have no local match, a brief pause sends the current text to Open-Meteo. This can include unfinished queries. The service may be asked about another spelling. No Enter keypress is required.
+- **City search.** Browsing by province and matches in the built-in directory stay on your device. If at least two typed characters have no local match, a brief pause starts an online search using the current text. This can include unfinished queries. The service may be asked about another spelling. No Enter keypress is required.
 - **Device location.** Choosing **使用当前位置** (Use Current Location) asks the browser for one reading. RAYN rounds both coordinates to two decimal places before sending requests. Switch cities or close the page to stop reusing that location. Revoke future access in your browser's site permissions.
 - **Local data.** RAYN saves only display preferences, up to 50 starred cities with coordinates and time zones, and the selected favorite's ID in browser local storage. Unstar a city to remove it. Close the page and clear its site data and browser cache to remove saved settings, favorites and cached responses.
 - **Session memory.** To switch cities quickly, the tab can keep up to six recent city forecasts. This cache excludes device locations. After you open radar, the tab can also keep the last successfully displayed frame and its center coordinates. The home map reuses it only for the same coordinates and only while the observation is at most two hours old. RAYN does not write these caches to local storage.
@@ -41,7 +41,8 @@ All live versions refresh weather while in use. For a city you pick, RAYN uses i
 
 | Feature | Recipient and purpose |
 | --- | --- |
-| Online search after a local miss | [Open-Meteo](https://open-meteo.com/en/terms) receives the search name, language and sometimes a country filter to find cities. |
+| Online place search | [Open-Meteo](https://open-meteo.com/en/terms) receives a name or a public GeoNames ID, the language and sometimes a country filter. |
+| Additional suggestions | [Wikidata](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy) may receive your search text to find a place or institution. [ROR](https://ror.org/) receives public Wikidata identifiers for institution lookups. Neither directory receives your GPS coordinates. These services can see your IP address. Only the resulting place is used for weather and saved locations. |
 | Weather and air quality | Open-Meteo receives coordinates to return forecasts and air quality. Viewing Astronomy or marine conditions can also request sea conditions for that point. |
 | Outfit guidance and short-term risks | Computed on the device from the weather data. No profile, new permission or additional location lookup is required. |
 | Mainland China bulletins | Opening details for a supported named place fetches the same nationwide index, regardless of location. Windows, Android and Apple TV fetch the public feed directly. Browsers including local HTML request the [project-hosted index](https://rayn-weather.majesticshortbread16.chatgpt.site/cma/index.xml) without credentials, query parameters or a referrer. Matching runs locally. All clients request up to eight original CAP files from the alert hub. Hosts can see the client IP address. File IDs can indicate the region being read. |

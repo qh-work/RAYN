@@ -1,6 +1,6 @@
 # RAYN 天气网页版
 
-[打开网页版](https://qh-work.github.io/RAYN/) · [备用网页](https://rayn-weather.majesticshortbread16.chatgpt.site) · [单文件 HTML](https://qh-work.github.io/RAYN/downloads/android-v1.0.2/RAYN.html) · [核对下载文件](https://qh-work.github.io/RAYN/downloads/android-v1.0.2/SHA256SUMS)
+[打开网页版](https://qh-work.github.io/RAYN/) · [备用网页](https://rayn-weather.majesticshortbread16.chatgpt.site) · [单文件 HTML](https://qh-work.github.io/RAYN/downloads/android-v1.0.3/RAYN.html) · [核对下载文件](https://qh-work.github.io/RAYN/downloads/android-v1.0.3/SHA256SUMS)
 
 这是简体中文网页，支持桌面、平板与手机。网页直接访问天气服务，无需注册账户或配置后端。首次打开使用上海的实时天气。点城市名可以搜索、收藏或主动请求设备定位。
 
@@ -10,9 +10,9 @@
 
 ## 只用一个文件
 
-将[单文件网页](https://qh-work.github.io/RAYN/downloads/android-v1.0.2/RAYN.html)另存为 `RAYN.html`。在电脑上双击，或在文件管理器中选“用浏览器打开”。可以复制到其他电脑或手机。界面、地图、地名库、字体和脚本都已内嵌，实时数据由浏览器直接联网获取。不要把聊天软件的附件预览当作浏览器。
+将[单文件网页](https://qh-work.github.io/RAYN/downloads/android-v1.0.3/RAYN.html)另存为 `RAYN.html`。在电脑上双击，或在文件管理器中选“用浏览器打开”。可以复制到其他电脑或手机。界面、地图、地名库、字体和脚本都已内嵌，实时数据由浏览器直接联网获取。不要把聊天软件的附件预览当作浏览器。
 
-不需要个人服务器、域名或 PWA 安装。部分手机和受管理的浏览器会限制本地文件运行脚本、联网、定位或保存收藏，遇到这些限制可用[公共网页](https://qh-work.github.io/RAYN/)或[安卓安装包](https://qh-work.github.io/RAYN/downloads/android-v1.0.2/RAYN-Android.apk)。
+不需要个人服务器、域名或 PWA 安装。部分手机和受管理的浏览器会限制本地文件运行脚本、联网、定位或保存收藏，遇到这些限制可用[公共网页](https://qh-work.github.io/RAYN/)或[安卓安装包](https://qh-work.github.io/RAYN/downloads/android-v1.0.3/RAYN-Android.apk)。
 
 ## 在 Mac 上运行源码
 
@@ -31,6 +31,7 @@ npm start
 
 点首页城市名或手机右下角的列表，输入中文、拼音、行政区划代码，或点“按省市选区县”。点名称查看天气，点星标收藏，点右侧箭头继续选下一级。想在下次启动时回到某个地点，请先收藏再选中。
 
+- 输入地名或大学名称，从结果中按城市、省州和国家选择。只查所选城市或区县的天气。学校所在城市来自在线目录，可能与具体校区不同。
 - 同名区县按所属省、市区分。输入完整地名可以缩小范围。部分区县提供街道、乡镇和所属区县的选项。
 - 目录在设备上检索。未命中时，输入两个以上字符并短暂停顿会调用在线搜索。查看天气时只使用所选地点的参考坐标，附近地点可能共用预报网格。可查看[地名来源及范围](../Scripts/Places/README.md)。
 

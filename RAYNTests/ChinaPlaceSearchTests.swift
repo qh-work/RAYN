@@ -202,9 +202,9 @@ final class ChinaPlaceSearchTests: XCTestCase {
         XCTAssertTrue(ChinaPlaceSearch(data: Data([0xff])).search("杭州").isEmpty)
     }
 
-    func testUnmatchedInternationalSearchesKeepTheExistingRemoteQueries() async throws {
+    func testRemoteOnlyInternationalQueriesRespectCountryFilters() async throws {
         let network = Geocoder()
-        let provider = OpenMeteoLocationSearchProvider(httpClient: network)
+        let provider = OpenMeteoLocationSearchProvider(httpClient: network, includeLocalPlaces: false)
         for query in ["巴黎", "London", "紐約", "Vancouver", "Tokyo", "Linz"] {
             _ = try await provider.search(query: query)
         }
@@ -212,7 +212,7 @@ final class ChinaPlaceSearchTests: XCTestCase {
         let requests = urls.map { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems ?? [] }
         XCTAssertEqual(requests.map { $0.first { $0.name == "name" }?.value },
                        ["巴黎", "London", "New York City", "Vancouver", "Tokyo", "Linz"])
-        XCTAssertEqual(requests.map { $0.first { $0.name == "countryCode" }?.value }, [nil, "GB", "US", "CA", nil, nil])
+        XCTAssertEqual(requests.map { $0.first { $0.name == "countryCode" }?.value }, [nil, "GB", "US", nil, nil, nil])
     }
 
     func testRemoteOnlyChecksDoNotConsultOrCreditTheLocalDirectory() async throws {
@@ -241,5 +241,177 @@ final class ChinaPlaceSearchTests: XCTestCase {
             let requests = await network.urls
             XCTAssertTrue(requests.isEmpty)
         } catch { XCTFail("Unexpected error: \(error)") }
+    }
+}
+
+final class OnlinePlaceSearchTests: XCTestCase {
+    private actor Directory: HTTPClient {
+        private(set) var requests: [URLRequest] = []
+        let responses: [String: String]
+        let cancelAfter: String?
+
+        init(_ responses: [String: String], cancelAfter: String? = nil) {
+            self.responses = responses
+            self.cancelAfter = cancelAfter
+        }
+
+        func data(for request: URLRequest) async throws -> Data {
+            requests.append(request)
+            guard let url = request.url, url.scheme == "https", request.timeoutInterval <= 12 else {
+                throw URLError(.badURL)
+            }
+            let params = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            func value(_ key: String) -> String { params.first { $0.name == key }?.value ?? "" }
+            let key: String
+            switch (url.host, url.path) {
+            case ("geocoding-api.open-meteo.com", "/v1/search"): key = "places"
+            case ("geocoding-api.open-meteo.com", "/v1/get"): key = value("id")
+            case ("www.wikidata.org", "/w/api.php"):
+                key = value("action") == "wbgetclaims" ? value("entity") : value("action")
+            case ("api.ror.org", "/v2/organizations"): key = "schools"
+            default: throw URLError(.badURL)
+            }
+            if key == cancelAfter { withUnsafeCurrentTask { $0?.cancel() } }
+            guard let data = responses[key] else { throw URLError(.timedOut) }
+            return Data(data.utf8)
+        }
+
+        func values(_ key: String) -> [String] {
+            requests.compactMap { request in
+                guard let url = request.url else { return nil }
+                return URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
+                    .first { $0.name == key }?.value
+            }
+        }
+    }
+
+    private func city(_ id: Int, code: String = "PPLA", country: String = "US",
+                      timezone: String = "America/New_York", population: Int = 75_000) -> String {
+        """
+        {"id":\(id),"name":"Town \(id)","timezone":"\(timezone)","latitude":39.\(id),"longitude":-82,
+        "feature_code":"\(code)","country_code":"\(country)","country":"\(country)","admin1":"Region \(id)",
+        "population":\(population)}
+        """
+    }
+
+    private func school(_ qid: String, cities: [Int], status: String = "active",
+                        kind: String = "education", source: String = "wikidata") -> String {
+        let locations = cities.map { #"{"geonames_id":\#($0),"geonames_details":{"country_code":"US","name":"Source City"}}"# }
+        return """
+        {"status":"\(status)","types":["\(kind)"],"external_ids":[{"type":"\(source)","all":["\(qid)"]}],
+        "names":[{"value":"Campus \(qid)","types":["ror_display"]}],"locations":[\(locations.joined(separator: ","))]}
+        """
+    }
+
+    private let empty = #"{"generationtime_ms":0.12}"#
+    private let hits = #"{"query":{"search":[{"title":"Q1"},{"title":"Q2"},{"title":"Q1"},{"title":"Q3 OR Q4"},{"title":"Q５"}]}}"#
+
+    func testSameNamePlacesKeepRegionalDetailsAndDoNotTriggerAnotherService() async throws {
+        let rows = [city(1), city(2, country: "CA"), city(3, code: "ADM2"), city(4, code: "ADM5")]
+            .map { $0.replacingOccurrences(of: "Town [0-9]", with: "Bridgeport", options: .regularExpression) }
+        let network = Directory(["places": #"{"results":[\#(rows.joined(separator: ","))]}"#])
+        let results = try await OpenMeteoLocationSearchProvider(httpClient: network).suggestions(query: "Bridgeport")
+        XCTAssertEqual(results.map(\.location.subtitle), ["Region 1 · US", "Region 2 · CA", "Region 3 · US", "Region 4 · US"])
+        XCTAssertTrue(results.allSatisfy { $0.schools.isEmpty })
+        let count = await network.requests.count
+        XCTAssertEqual(count, 1)
+    }
+
+    func testBroadRegionsHospitalsAndAirportsNeverBecomeForecastLocations() async throws {
+        let rows = ["ADM1", "PCLI", "AIRP", "AIRH", "HSP"].map { city(10, code: $0) }
+        let network = Directory(["places": #"{"results":[\#(rows.joined(separator: ","))]}"#,
+                                 "query": #"{"query":{"search":[]}}"#])
+        let results = try await OpenMeteoLocationSearchProvider(httpClient: network).search(query: "Highland Province")
+        XCTAssertTrue(results.isEmpty)
+        let terms = await network.values("srsearch")
+        XCTAssertEqual(terms, ["Highland haswbstatement:P6782"])
+    }
+
+    func testSchoolsAreVerifiedOrderedAndKeptSeparateFromSavedLocations() async throws {
+        let registry = [school("Q2", cities: [22]), school("Q1", cities: [11, 11]), school("Q3", cities: [33]),
+                        school("Q1", cities: [44], status: "inactive"), school("Q1", cities: [55], kind: "healthcare"),
+                        school("Q2", cities: [66], source: "grid")]
+        let network = Directory([
+            "places": empty, "query": hits, "schools": #"{"items":[\#(registry.joined(separator: ","))]}"#,
+            "wbgetentities": #"{"entities":{"Q1":{"labels":{"zh":{"value":"山谷大学"},"zh-cn":{"value":"青谷大学"}}},"Q2":{"labels":{"zh":{"value":"青谷学院"}}}}}"#,
+            "11": city(11), "22": city(22)
+        ])
+        let provider: LocationSearchProvider = OpenMeteoLocationSearchProvider(httpClient: network)
+        XCTAssertTrue(provider.dataAttributions.contains(.ror))
+        let results = try await provider.suggestions(query: "青谷州")
+        XCTAssertEqual(results.map(\.location.name), ["Town 11", "Town 22"])
+        XCTAssertEqual(results.map(\.schools), [["青谷大学"], ["青谷学院"]])
+        XCTAssertEqual(results.first?.title, "Town 11  ·  Source City")
+        let saved = String(decoding: try JSONEncoder().encode(results.map(\.location)), as: UTF8.self)
+        XCTAssertFalse(saved.contains("青谷"))
+        XCTAssertFalse(saved.contains("Campus Q2"))
+        let ids = await network.values("id")
+        let ror = await network.values("query.advanced")
+        let type = await network.values("filter")
+        let terms = await network.values("srsearch")
+        XCTAssertEqual(terms, ["青谷 haswbstatement:P6782"])
+        XCTAssertEqual(ror, ["external_ids.all:(Q1 OR Q2)"])
+        XCTAssertEqual(type, ["types:education"])
+        XCTAssertEqual(ids.sorted(), ["11", "22"])
+    }
+
+    func testOnlyTopThreeDistinctCitiesAreCheckedAndFailedSiblingsDoNotHideGoodResults() async throws {
+        let network = Directory([
+            "places": #"{"results":[\#(city(1))]}"#, "query": hits,
+            "schools": #"{"items":[\#(school("Q1", cities: [1, 1])),\#(school("Q2", cities: [1, 2, 3, 4]))]}"#,
+            "1": city(1), "2": city(9), "3": city(3, country: "CA")
+        ])
+        let results = try await OpenMeteoLocationSearchProvider(httpClient: network).suggestions(query: "West University")
+        XCTAssertEqual(results.map(\.location.name), ["Town 1"])
+        XCTAssertEqual(results.first?.schools, ["Campus Q1", "Campus Q2"])
+        let ids = await network.values("id")
+        XCTAssertEqual(ids.sorted(), ["1", "2", "3"])
+    }
+
+    func testSmallTownSurvivesDirectoryOutageButFailuresWithoutAPlaceAreReported() async throws {
+        let network = Directory(["places": #"{"results":[\#(city(7, population: 3000))]}"#])
+        let result = try await OpenMeteoLocationSearchProvider(httpClient: network).search(query: "Highland")
+        XCTAssertEqual(result.map(\.name), ["Town 7"])
+        let terms = await network.values("srsearch")
+        XCTAssertEqual(terms.count, 1)
+
+        for payload in [city(1, timezone: "No/SuchZone"), city(1, code: "ADM1"), city(2), city(1, country: "CA")] {
+            let broken = Directory(["places": empty, "query": hits,
+                                    "schools": #"{"items":[\#(school("Q1", cities: [1]))]}"#, "1": payload])
+            do {
+                _ = try await OpenMeteoLocationSearchProvider(httpClient: broken).suggestions(query: "Highland")
+                XCTFail("Unverified city should not be treated as a normal empty result")
+            } catch WeatherProviderError.invalidResponse {}
+        }
+    }
+
+    func testSpecificCitiesAndCountiesUseLocationClaimsInsteadOfSchools() async throws {
+        let responses = [
+            "places": empty, "query": hits,
+            "Q1": #"{"claims":{"P1566":[{"rank":"deprecated","mainsnak":{"datavalue":{"value":"99"}}},{"rank":"normal","mainsnak":{"datavalue":{"value":"1"}}}]}}"#,
+            "Q2": #"{"claims":{"P1566":[{"rank":"normal","mainsnak":{"datavalue":{"value":"2"}}}]}}"#,
+            "1": city(1), "2": city(2, code: "ADM2")
+        ]
+        for (term, count) in [("Highland City", 1), ("Highland County", 2)] {
+            let network = Directory(responses)
+            let results = try await OpenMeteoLocationSearchProvider(httpClient: network).suggestions(query: term)
+            XCTAssertEqual(results.count, count)
+            XCTAssertTrue(results.allSatisfy { $0.schools.isEmpty })
+            let terms = await network.values("srsearch")
+            XCTAssertEqual(terms, [term + " haswbstatement:P1566"])
+            let ids = await network.values("id")
+            XCTAssertEqual(ids.count, count)
+        }
+    }
+
+    func testCancelledSchoolQueriesDoNotProceedToAnotherService() async throws {
+        let network = Directory(["places": empty, "query": hits], cancelAfter: "query")
+        let task = Task { try await OpenMeteoLocationSearchProvider(httpClient: network).search(query: "Hill College") }
+        do {
+            _ = try await task.value
+            XCTFail("Expected cancellation")
+        } catch is CancellationError {}
+        let count = await network.requests.count
+        XCTAssertEqual(count, 1)
     }
 }

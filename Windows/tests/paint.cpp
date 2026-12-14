@@ -127,10 +127,25 @@ bool check(int width, int height) {
     if (!verify(PagePart::results, "shorter list"))
         return false;
     v.choices.clear();
-    v.searchMessage = "本地没有匹配的城市";
+    v.composing = true;
+    if (!verify(PagePart::results, "composing"))
+        return false;
+    v.composing = false;
     if (!verify(PagePart::results, "no results"))
         return false;
+    v.searchDue = 1;
+    if (!verify(PagePart::results, "waiting for suggestions"))
+        return false;
+    v.searchDue = 0;
+    v.choices = {{"geo-71", "Columbus", "Ohio · United States", 40, -83, "US", "俄亥俄州立大学"}};
+    if (!verify(PagePart::results, "school and city"))
+        return false;
+    v.choices.clear();
+    v.searchMessage = "暂时无法联网，请稍后重试。";
+    if (!verify(PagePart::results, "retry"))
+        return false;
     v.choices = Directory::search("");
+    v.query.clear();
     v.searchMessage.clear();
     return verify(PagePart::results, "restored list");
 }

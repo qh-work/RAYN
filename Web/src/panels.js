@@ -3,6 +3,7 @@ import { escape, makeFormat } from './format.js';
 import { close, chevron, cond, icon, pin, star } from './icons.js';
 import { presets, samePlace } from './preferences.js';
 import { searchRemoteCities } from './weather.js';
+import { schoolFor } from './related-places.js';
 import { areaMenu, childArea, chinaSearch } from './china-places.js';
 import { fresh } from './snapshot.js';
 
@@ -54,7 +55,7 @@ function about(sample) {
         <h3>天气和空气质量</h3>
         <p>天气、日出日落、月出月落及海况来自 ${om}。空气质量由 Open-Meteo 提供，使用 CAMS ENSEMBLE 等数据，按欧洲 AQI 显示。预报与浓度来自模型，可能与当地监测站不同。数据按所选时区和单位处理，许可为 ${license}。</p>
         <p>${credit('https://open-meteo.com/en/docs/marine-weather-api', 'Open-Meteo 海况模型')}由 E.U. Copernicus Marine Service / Météo-France、ECMWF、NOAA/NCEP 和 DWD 提供。</p>
-        <p>内置省、市、区县和部分街镇的地名与参考坐标来自 ${credit('https://www.wikidata.org/wiki/Wikidata:Licensing', 'Wikidata（CC0）')}。各地使用代表点查询预报，附近地区可能共用气象网格。在线检索由 Open-Meteo 和 ${credit('https://www.geonames.org/', 'GeoNames')} 提供。${sample ? '样张不会请求设备位置或查询官方预警。' : '在城市列表中选定的美国城市接入 ' + credit('https://www.weather.gov/', 'NWS') + ' 生效预警，官方原文保留英文。请以当地官方发布为准。'}</p>
+        <p>内置省、市、区县和部分街镇的地名与参考坐标来自 ${credit('https://www.wikidata.org/wiki/Wikidata:Licensing', 'Wikidata（CC0）')}。各地使用代表点查询预报，附近地区可能共用气象网格。联网查找地点使用 Open-Meteo 和 ${credit('https://www.geonames.org/', 'GeoNames')}。学校与所在城市的关联由 Wikidata 和 ROR（研究机构注册库）提供。${sample ? '样张不会请求设备位置或查询官方预警。' : '在城市列表中选定的美国城市接入 ' + credit('https://www.weather.gov/', 'NWS') + ' 生效预警，官方原文保留英文。请以当地官方发布为准。'}</p>
         <h3>穿衣指数和天气风险提醒</h3>
         <p>穿衣指数按体感温度计算，缺少体感时采用气温。RAYN 在本机检查实况和未来 6 小时预报，提醒雷暴、冰雹、冻雨、强降水、大风、极端气温和低能见度等风险。请以当地气象部门的官方预警为准。</p>
         ${sample ? '' : `<p>选择国内内置地点后，仅在打开“天气预警”时查询中国气象局的近期通报。${android ? '安卓应用直接读取全国通报索引。' : '网页版通过 RAYN 的公共服务读取全国通报索引。'}设备按行政区划筛选并读取原文，索引请求不含地点，原文服务可从通报编号推断大致地区。</p>
@@ -67,7 +68,7 @@ function about(sample) {
         <p>Inter 由 The Inter Project Authors 设计，遵循 ${credit('https://openfontlicense.org/', 'SIL Open Font License 1.1')}。</p>
         <h3>数据如何使用</h3>
         ${android ? '<p>安卓应用在本机加载页面和地名库。手动选城无需定位权限。使用当前位置时仅申请大致位置，可在系统设置中撤销。收藏和设置保存在应用中，清除应用数据会将它们移除。</p>' : ''}
-        <p>${sample ? '离线样张展示采集时的天气，不会自动联网、读取或保存你的个人设置。' : '按省市选择和匹配到内置地名的搜索都在本机完成。未匹配的地名会发送给在线检索服务。仅在点击“使用当前位置”后请求定位，设备坐标取至小数点后两位。查看天气会将所选地点的坐标发给天气、空气和海况服务。Open-Meteo 可能为排查故障将含有坐标的请求日志保留最多 90 天。打开雷达页时会请求当地的地图和回波。'}</p>
+        <p>${sample ? '离线样张展示采集时的天气，不会自动联网、读取或保存你的个人设置。' : '按省市选择和匹配到内置地名的搜索都在本机完成。未命中的关键词会发给 Open-Meteo。需要联想时，Wikidata 会收到搜索词，ROR 只收到公开条目编号。仅在点击“使用当前位置”后请求定位，设备坐标取至小数点后两位。查看天气会将所选地点的坐标发给天气、空气和海况服务。Open-Meteo 可能为排查故障将含有坐标的请求日志保留最多 90 天。打开雷达页时会请求当地的地图和回波。'}</p>
         ${sample ? '' : '<p>只有设置和主动收藏的城市保存在本机浏览器。设备坐标、搜索记录和未收藏的城市不会写入应用本地存储。RAYN 无账号、无广告或分析脚本。</p>'}
         <p>RAYN Weather · ${credit('https://github.com/qh-work/RAYN', 'QHWORK')}</p>
     </article>`;
@@ -148,20 +149,23 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         const { place, saved, sample, prefs } = state;
         const on = saved.some((s) => samePlace(s, p));
         const current = p.id === place.id && samePlace(place, p);
-        const detail =
-            p.countryCode === 'CN' && p.administrativeArea
+        const match = !cards && schoolFor(p);
+        const detail = match
+            ? [...new Set([match.city, p.administrativeArea, p.country].filter(Boolean))].join(' · ')
+            : p.countryCode === 'CN' && p.administrativeArea
                 ? p.administrativeArea
                 : [p.administrativeArea, p.country].filter((v) => v && v !== p.name).join(' · ');
         const area = !sample && !expanded && childArea(p);
         const reading = cards && cityReading(state, p);
         const card = reading && cityCard(reading, prefs);
-        const name = escape(p.name);
+        const name = escape(match?.school || p.name);
+        const city = escape(p.name);
         return `<div class="place-row${card ? ' place-weather ' + card.tone : ''}">
                     <button data-select="${i}" aria-current="${current}" title="${name}${detail ? ' · ' + escape(detail) : ''}">
                         <strong><bdi>${name}</bdi>${current ? check : ''}</strong>
                         ${card ? card.body : detail ? `<small${grouped ? ' class="sr-only"' : ''}>${escape(detail)}</small>` : ''}
                     </button>
-                    ${sample || p.id === 'device' ? '' : `<button class="save-star" aria-label="${on ? '取消收藏' : '收藏'}${name}" aria-pressed="${on}" data-save="${i}">${star(on)}</button>`}
+                    ${sample || p.id === 'device' ? '' : `<button class="save-star" aria-label="${on ? '取消收藏' : '收藏'}${city}" aria-pressed="${on}" data-save="${i}">${star(on)}</button>`}
                     ${area && !card && browsing !== area.code ? `<button class="area-next" aria-label="查看${escape(area.label)}" title="查看${escape(area.label)}" data-area="${area.code}">${chevron}</button>` : ''}
                 </div>`;
     }
@@ -169,6 +173,15 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         return `<section${grouped ? ' class="area-group"' : ''}>${title ? `<h3>${title}</h3>` : ''}${rows
             .map((p) => placeRow(p, list.push(p) - 1, cards, grouped, expanded))
             .join('')}</section>`;
+    }
+    function searchRows(rows) {
+        list = [];
+        const schools = rows.filter((p) => schoolFor(p));
+        const places = rows.filter((p) => !schoolFor(p));
+        return (
+            (schools.length ? renderList(schools, '学校所在城市') : '') +
+            (places.length ? renderList(places, schools.length ? '其他地点' : '搜索结果') : '')
+        );
     }
     // A newly loaded forecast should appear in an already open drawer.
     // Preserve the actual controls, native text selection and scroll offset.
@@ -294,15 +307,15 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
                 const rows = await searchRemoteCities(term, { signal: pending.signal });
                 if (generation !== generationAtStart) return;
                 list = [];
-                status(rows.length ? '' : '没有匹配的城市，试试另一种拼写。');
-                results.innerHTML = rows.length ? renderList(rows, '搜索结果') : browseLink;
+                status(rows.length ? '' : '没找到匹配地点，试试城市全名、英文名或其他拼写。');
+                results.innerHTML = rows.length ? searchRows(rows) : browseLink;
             } catch {
                 if (generation === generationAtStart) {
                     status('在线搜索暂时不可用。仍可输入国内城市、区县，或按省市选择。');
                     results.innerHTML = browseLink;
                 }
             }
-        }, 280);
+        }, 500);
     }
     // Mobile browsers can shrink only the visual viewport for the keyboard.
     const viewport = window.visualViewport;
@@ -350,10 +363,10 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
                 : local
                   ? localRows(local)
                   : restore?.term
-                    ? renderList(restore.rows, '搜索结果', !!state.sample)
+                    ? state.sample ? renderList(restore.rows, '搜索结果', true) : searchRows(restore.rows)
                     : initialList();
             return `<label class="place-search">${magnifier}<input id="city-search" type="search" maxlength="80" autocomplete="off" spellcheck="false" enterkeyhint="search"
-            placeholder="${state.sample ? '搜索样张城市' : '搜索城市、区县或拼音'}" aria-label="搜索城市" aria-controls="city-results"></label>
+            placeholder="${state.sample ? '搜索样张城市' : '城市、区县、学校或拼音'}" aria-label="搜索城市" aria-controls="city-results"></label>
             <p role="status"></p><div id="city-results">${rows}</div>
             <button class="place-privacy" data-panel="about">${info}${state.sample ? '离线样张 · 数据来源' : '城市搜索与定位隐私'}${chevron}</button>`;
         };
@@ -464,7 +477,7 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         }
         if (e.key !== 'Enter' || e.target !== search) return;
         const results = dialog.querySelectorAll('#city-results [data-select]');
-        if (e.target.value.trim() && (results.length === 1 || uniqueMatch)) {
+        if (e.target.value.trim() && (uniqueMatch || (results.length === 1 && !schoolFor(list[0])))) {
             e.preventDefault();
             results[0].click();
         } else if (results.length) {

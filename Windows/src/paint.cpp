@@ -1225,23 +1225,33 @@ void picker(Canvas& c, const View& v) {
 void results(Canvas& c, const View& v) {
     string guide = v.searchMessage;
     if (guide.empty())
-        guide = v.query.empty() ? "常用城市" : "本地匹配";
+        guide = v.composing         ? "正在输入，确认候选词后显示结果"
+                : v.searchDue       ? "即将联网搜索…"
+                : v.query.empty()   ? "常用城市 · 无国内精确匹配时会自动联网搜索"
+                : v.choices.empty() ? "本地没有匹配的城市"
+                                    : "本地匹配";
     c.text(guide, 249, 225, 469, 13, left, v.searchMessage.empty() ? subtle : 0xffffe2bb);
     for (int i = 0; i < int(v.choices.size()) && i < 10; ++i) {
         const auto& p = v.choices[i];
         const float y = listRows.y + i * 41 + 20.5f;
         if (v.selected == i)
             c.fill({listRows.x, y - 19, listRows.w, 38}, 10, 0x2e9ad8ff);
-        c.text(p.name, 258, y, 184, 15.6f);
-        c.text(p.area, 451, y, 235, 13, right, subtle);
+        if (p.school.empty()) {
+            c.text(p.name, 258, y, 184, 15.6f);
+            c.text(p.area, 451, y, 235, 13, right, subtle);
+        } else {
+            c.text(p.school, 258, y - 8, 427, 14.5f);
+            c.text(p.name + " · " + p.area, 258, y + 9, 427, 12.5f, left, subtle);
+        }
         if (v.place.id == p.id) {
             c.line(694, y, 698, y + 4, blue, 1.8f);
             c.line(698, y + 4, 706, y - 5, blue, 1.8f);
         }
     }
-    if (v.choices.empty() && !v.searching && !v.positioning) {
-        c.text("可输入城市、区县或拼音", 250, 365, 460, 17, middle);
-        c.text("选择「联网搜索」可查找更多地点", 250, 401, 460, 14, middle, subtle);
+    if (v.choices.empty() && !v.searching && !v.positioning && !v.composing && !v.searchDue) {
+        c.text(v.searchMessage.empty() ? "按 Enter 联网搜索" : "换个拼写，或按 Enter 重试", 250, 365, 460, 17,
+               middle);
+        c.text("可以输入城市、州或区县的中英文名", 250, 401, 460, 14, middle, subtle);
     }
 }
 void body(Canvas& c, const View& v, bool full) {

@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -20,6 +21,7 @@ struct Place {
     std::string id, name, area;
     double latitude = 0, longitude = 0;
     std::string countryCode{};
+    std::string school{}; // Search hint only. The ID and coordinates always belong to a city.
     bool device() const { return id == "device"; }
     bool valid() const {
         return !id.empty() && !name.empty() && std::abs(latitude) <= 90 && std::abs(longitude) <= 180;
@@ -102,12 +104,15 @@ std::string queryCities(const std::string& term);
 Weather parseWeather(const std::string&);
 Air parseAir(const std::string&);
 std::vector<Place> parseCities(const std::string&);
+enum class GeoSource { meteo, wikidata, ror };
+using GeoFetch = std::function<std::string(GeoSource, const std::string&)>;
+std::vector<Place> findCities(std::string term, const GeoFetch& get, bool& valid);
 Settings parseSettings(const std::string&);
 std::string serializeSettings(const Settings&);
 
 namespace Directory {
 size_t count();
-std::vector<Place> search(const std::string& term, size_t limit = 10);
+std::vector<Place> search(const std::string& term, size_t limit = 10, bool* exactDomestic = nullptr);
 } // namespace Directory
 
 std::string compact(const std::string& name);

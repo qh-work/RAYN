@@ -71,6 +71,13 @@ with ZipFile(APK) as archive:
     assert feed in doc and feed[1:-1] in dex
     assert b'alerts-link' in doc and b'clothing-link' in doc
     assert b'https://www.nmc.cn/publish/alarm.html' in doc
+    for endpoint in (
+        b'https://geocoding-api.open-meteo.com/v1/search',
+        b'https://geocoding-api.open-meteo.com/v1/get',
+        b'https://www.wikidata.org/w/api.php',
+        b'https://api.ror.org/v2/organizations',
+    ):
+        assert endpoint in doc and endpoint in dex, 'Web and native lookup policies differ'
     assert b'.chatgpt.site' not in doc and b'<script>window.__RAYN_REVIEW__=' not in doc
     directory = ROOT / 'RAYN/Resources/Assets.xcassets/ChinaPlaces.dataset/ChinaPlaces.tsv'
     codes = [line.partition(b'\t')[0] for line in directory.read_bytes().splitlines()]
