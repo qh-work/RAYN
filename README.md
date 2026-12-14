@@ -4,7 +4,9 @@ English · [简体中文](README.zh-CN.md) · [Apple TV installation](docs/INSTA
 
 RAYN brings the local forecast to Apple TV, Android and the browser. Check the temperature and daily range at a glance. Pick an hour, a day or a reading for the detail behind it.
 
-**1.3.0 build 11 is a source preview.** The redesigned tvOS client still needs an Xcode 27 build and physical Apple TV checks. The Apple TV project is distributed as source. There is no App Store or TestFlight release.
+[Open the web app](https://qh-work.github.io/RAYN/) · [Download Android 1.0.0](https://qh-work.github.io/RAYN/downloads/android-v1.0.0/RAYN-Android.apk) · [Verify the downloads](https://qh-work.github.io/RAYN/downloads/android-v1.0.0/SHA256SUMS)
+
+**Apple TV 1.3.0 build 11 is a source preview.** [Xcode 27.1 built the app and all 100 unit tests passed](https://github.com/qh-work/RAYN/actions/runs/49194822355) on the tvOS 27 simulator. Remote navigation and a signed installation on a physical TV still need verification. There is no App Store or TestFlight release.
 
 ![Shanghai at night in the web client. The hourly forecast sits beside a map, with daily ranges, air quality and four smaller readings below.](docs/media/web/shanghai.jpg)
 
@@ -12,7 +14,7 @@ These are [live web captures](docs/media/README.md). See [New York in daylight](
 
 ## Android and local city search
 
-The [Android app](Android/README.md) bundles the interface, map artwork and city directory. It runs without an account or web hosting. Live forecasts need internet access. In the city list, search for **连云港** to see the city and its six districts and counties. Search **连云港海州** or **花果山街道** for a more specific location. The browser and Android clients also support browsing by province.
+The [Android app](Android/README.md) bundles the interface, map artwork and city directory. It requires Android 8.0 or later and a WebView based on Chromium 108 or newer. No account or web hosting is required. Live forecasts need internet access. In the city list, search for **连云港** to see the city and its six districts and counties. Search **连云港海州** or **花果山街道** for a more specific location. The browser and Android clients also support browsing by province.
 
 ## Run on a Mac
 

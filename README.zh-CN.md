@@ -2,9 +2,11 @@
 
 [English](README.md) · 简体中文 · [Mac mini 与 Apple TV 安装指南](docs/MAC_MINI.md) · [网页版](Web/README.md) · [安卓版](Android/README.md)
 
-RAYN 是一款面向 Apple TV 的原生天气应用，也提供可在桌面和手机上使用的简体中文网页。一眼就能看到当前气温、接下来几小时的变化和近日温差。需要细节时，可以直接选中一小时、一天或一项读数。
+RAYN 提供 Apple TV 原生天气应用、安卓安装包和适配桌面及手机的简体中文网页。一眼就能看到当前气温、接下来几小时的变化和近日温差。需要细节时，可以直接选中一小时、一天或一项读数。
 
-**当前源码为 1.3.0 第 11 次构建的候选版本。** 本次 tvOS 改动仍需 Xcode 和真机验证。仓库提供源码，暂未通过 App Store 或 TestFlight 分发。
+[打开网页版](https://qh-work.github.io/RAYN/) · [查看连云港](https://qh-work.github.io/RAYN/?city=lianyungang) · [下载安卓 1.0.0](https://qh-work.github.io/RAYN/downloads/android-v1.0.0/RAYN-Android.apk) · [核对文件](https://qh-work.github.io/RAYN/downloads/android-v1.0.0/SHA256SUMS)
+
+**Apple TV 1.3.0 第 11 次构建为源码候选版。** [Xcode 27.1 已完成 tvOS 27 模拟器构建并通过全部 100 项单元测试](https://github.com/qh-work/RAYN/actions/runs/49194822355)。遥控器交互、签名与实体电视仍待验收。暂未通过 App Store 或 TestFlight 分发。
 
 ![网页版上海夜雨实况。逐小时预报与地图并排，下方是十天温差、空气质量和四项读数](docs/media/web/shanghai.jpg)
 
@@ -12,7 +14,7 @@ RAYN 是一款面向 Apple TV 的原生天气应用，也提供可在桌面和�
 
 ## 安卓和国内城市搜索
 
-[安卓版](Android/README.md)把天气界面和地名库装在手机里，打开无需登录或访问网页托管站。实时预报仍需联网。手机和网页版可从城市列表按省市逐级选择，也可以直接搜索“连云港”“连云港海州”“花果山街道”或拼音。Apple TV 可使用同一份本地地名库搜索。
+[安卓版](Android/README.md)把天气界面和地名库装在手机里，需要安卓 8.0 及以上和 Chromium 108 或更新的系统 WebView。打开无需登录或访问网页托管站，实时预报仍需联网。手机和网页版可从城市列表按省市逐级选择，也可以直接搜索“连云港”“连云港海州”“花果山街道”或拼音。Apple TV 可使用同一份本地地名库搜索。
 
 ## 在 Mac 上运行
 

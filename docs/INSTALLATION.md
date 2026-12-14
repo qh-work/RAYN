@@ -1,6 +1,8 @@
 # Run RAYN Weather
 
-Choose the [Apple TV app](#check-the-native-app-on-a-mac) or the [web app](#run-the-web-app). This source revision still needs Xcode, signing and physical TV verification. It includes no signed IPA, TestFlight invitation or App Store build.
+[Open the web app](https://qh-work.github.io/RAYN/), [install the Android app](../Android/README.md) or [build for Apple TV](#check-the-native-app-on-a-mac). You can also [run the web app locally](#run-the-web-app).
+
+The [Xcode 27.1 simulator build and 100 unit tests passed](https://github.com/qh-work/RAYN/actions/runs/49194822355). A signed installation and Siri Remote checks on an Apple TV are still pending. This source package includes no signed IPA, TestFlight invitation or App Store build.
 
 Download the matching [repository](https://github.com/qh-work/RAYN) branch or extract the full archive. Start in the directory containing `RAYN.xcodeproj`, `Scripts` and `Web`.
 
