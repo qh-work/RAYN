@@ -1,8 +1,8 @@
 # RAYN Weather
 
-[English](README.md) · 简体中文 · [Mac mini 与 Apple TV 安装指南](docs/MAC_MINI.md) · [网页版](Web/README.md) · [安卓版](Android/README.md)
+[English](README.md) · 简体中文 · [Mac mini 与 Apple TV 安装指南](docs/MAC_MINI.md) · [网页版](Web/README.md) · [安卓版](Android/README.md) · [Windows 桌面版](Windows/README.md)
 
-RAYN 提供 Apple TV 原生天气应用、安卓安装包和适配桌面及手机的简体中文网页。一眼就能看到当前气温、接下来几小时的变化和近日温差。需要细节时，可以直接选中一小时、一天或一项读数。
+RAYN 提供 Apple TV 原生天气应用、Windows 桌面组件、安卓安装包和适配桌面及手机的简体中文网页。一眼就能看到当前气温、接下来几小时的变化和近日温差。需要细节时，可以直接选中一小时、一天或一项读数。
 
 [打开网页版](https://qh-work.github.io/RAYN/) · [单文件 HTML 压缩包](https://qh-work.github.io/RAYN/downloads/android-v1.0.1/RAYN-HTML.zip) · [安卓 1.0.1](https://qh-work.github.io/RAYN/downloads/android-v1.0.1/RAYN-Android.apk) · [核对文件](https://qh-work.github.io/RAYN/downloads/android-v1.0.1/SHA256SUMS)
 
@@ -11,6 +11,10 @@ RAYN 提供 Apple TV 原生天气应用、安卓安装包和适配桌面及手�
 ![网页版上海夜雨实况。逐小时预报与地图并排，下方是十天温差、空气质量和四项读数](docs/media/web/shanghai.jpg)
 
 上图为网页版读取真实天气服务后的截图。另有[纽约白天](docs/media/web/new-york.jpg)、[平板首页](docs/media/web/tablet.jpg)、[手机首页](docs/media/web/phone.jpg)、[逐小时曲线](docs/media/web/hours.jpg)、[单日详情](docs/media/web/day.jpg)、[空气质量](docs/media/web/air.jpg)和[天文页](docs/media/web/astronomy.jpg)。[历史 tvOS 图库](docs/media/README.md)保留了较早版本的模拟器和硬件记录。
+
+## Windows 桌面组件
+
+[Windows 版说明和构建步骤](Windows/README.md)适用于 Windows 10 和 11 的 x64 电脑。左键拖动组件，右键选择小、中、大三种尺寸，双击打开原生预报窗口。组件和窗口共用一个进程。关闭窗口后可继续使用组件，右键托盘图标可完全退出。
 
 ## 安卓和国内城市搜索
 

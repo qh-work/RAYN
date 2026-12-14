@@ -1,8 +1,8 @@
 # RAYN Weather
 
-English · [简体中文](README.zh-CN.md) · [Apple TV installation](docs/INSTALLATION.md) · [Web guide](Web/README.md) · [Android](Android/README.md)
+English · [简体中文](README.zh-CN.md) · [Apple TV installation](docs/INSTALLATION.md) · [Web guide](Web/README.md) · [Android](Android/README.md) · [Windows](Windows/README.md)
 
-RAYN brings the local forecast to Apple TV, Android and the browser. Check the temperature and daily range at a glance. Pick an hour, a day or a reading for the detail behind it.
+RAYN brings the local forecast to Apple TV, Windows, Android and the browser. Check the temperature and daily range at a glance. Pick an hour, a day or a reading for the detail behind it.
 
 [Open the web app](https://qh-work.github.io/RAYN/) · [Single HTML file in a ZIP](https://qh-work.github.io/RAYN/downloads/android-v1.0.1/RAYN-HTML.zip) · [Android 1.0.1](https://qh-work.github.io/RAYN/downloads/android-v1.0.1/RAYN-Android.apk) · [Checksums](https://qh-work.github.io/RAYN/downloads/android-v1.0.1/SHA256SUMS)
 
@@ -11,6 +11,10 @@ RAYN brings the local forecast to Apple TV, Android and the browser. Check the t
 ![Shanghai at night in the web client. The hourly forecast sits beside a map, with daily ranges, air quality and four smaller readings below.](docs/media/web/shanghai.jpg)
 
 These are [live web captures](docs/media/README.md). See [New York in daylight](docs/media/web/new-york.jpg), [tablet](docs/media/web/tablet.jpg), [phone](docs/media/web/phone.jpg), [hourly outlook](docs/media/web/hours.jpg), [day inspector](docs/media/web/day.jpg), [air quality](docs/media/web/air.jpg) and [astronomy](docs/media/web/astronomy.jpg). Older tvOS captures are marked separately.
+
+## Windows desktop
+
+[Build the native x64 app](Windows/README.md) for Windows 10 or 11. Drag the widget to position it. Right-click to select a small, medium or large layout. Double-click to open a Win32 forecast window with hourly conditions, ten-day ranges and air quality. Both views use the same process. Close the forecast to leave the widget running, or exit from the notification area.
 
 ## Android and local city search
 

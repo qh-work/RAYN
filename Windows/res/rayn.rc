@@ -1,0 +1,27 @@
+#include <windows.h>
+101 ICON "rayn.ico"
+102 RCDATA "places.tsv"
+1 RT_MANIFEST "rayn.manifest"
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "040904B0"
+  BEGIN
+   VALUE "FileDescription", "RAYN Weather"
+   VALUE "ProductName", "RAYN"
+   VALUE "InternalName", "RAYN"
+   VALUE "OriginalFilename", "RAYN.exe"
+   VALUE "FileVersion", "1.0.0"
+   VALUE "ProductVersion", "1.0.0"
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+    VALUE "Translation", 0x409, 1200
+ END
+END
