@@ -95,14 +95,17 @@ struct UITestWeather: ForecastProvider, AirQualityProvider, WeatherAlertProvider
 
     func fetchAirQuality(for location: SavedLocation) async throws -> AirQualitySnapshot {
         let start = floor(now.timeIntervalSince1970 / 3600) * 3600
-        let hours = (0..<24).map { index in
-            AirQualityPoint(time: Date(timeIntervalSince1970: start + Double(index * 3600)),
-                            value: Double(30 + index), concentrations: [
-                                "pm25": 8, "pm10": 16, "o3": 75, "no2": Double(9 + index), "so2": 3, "co": 220
-                            ])
+        let firstHour = Date(timeIntervalSince1970: start)
+        let hours: [AirQualityPoint] = (0..<24).map { index -> AirQualityPoint in
+            let offset = Double(index)
+            let readingTime = firstHour.addingTimeInterval(offset * 3600)
+            let pollutants: [String: Double] = [
+                "pm25": 8, "pm10": 16, "o3": 75, "no2": 9 + offset, "so2": 3, "co": 220
+            ]
+            return AirQualityPoint(time: readingTime, value: 30 + offset, concentrations: pollutants)
         }
         return AirQualitySnapshot(europeanAQI: 30, pm25: 8, pm10: 16, ozone: 75, nitrogenDioxide: 9,
-                                  sulphurDioxide: 3, carbonMonoxide: 220, updatedAt: Date(timeIntervalSince1970: start),
+                                  sulphurDioxide: 3, carbonMonoxide: 220, updatedAt: firstHour,
                                   fetchedAt: now, hourly: hours)
     }
 
