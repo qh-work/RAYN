@@ -1,6 +1,6 @@
 // This directory stays in the application, including the single-file build.
 // It has no dependency on the availability of the online geocoder.
-import { places, variants, shortNames } from './china-data.js';
+import { places, variants, shortNames, aliases, parentHints } from './china-data.js';
 import { presets } from './preferences.js';
 
 const simplified = new Map(variants.split(' ').map((pair) => [...pair]));
@@ -38,19 +38,6 @@ const provinceNames = {
     65: 'xinjiang'
 };
 const familiar = { 110000: 'beijing', 310000: 'shanghai', 330100: 'hangzhou', 440300: 'shenzhen' };
-const aliases = {
-    320700: ['lyg', '连云港市区', '连云港城区'],
-    320707: ['赣榆县'],
-    320706: ['新浦区'],
-    320703012: ['徐圩新区'],
-    320722001: ['东海城区'],
-    341500: ['liuan'],
-    540100: ['lhasa'],
-    650100: ['urumqi'],
-    150100: ['hohhot'],
-    54: ['tibet'],
-    15: ['innermongolia']
-};
 const endings = {
     省: 'sheng',
     市: 'shi',
@@ -188,13 +175,28 @@ function candidates(input) {
     // For 上海 or 北京, the municipality itself is the useful selectable result.
     if (exact.size) {
         const hits = [...exact].filter((node) => node.place || !node.children.some((c) => exact.has(c)));
-        // A qualified 连云港海州 should offer the district, then all its streets.
-        // For the unqualified 海州 retain other matches from across the country.
+        // Show the children of a unique parent once. Preserve namesakes in other regions.
         const top = hits.filter((node) => node.code.length !== 9 || !exact.has(node.parent));
         const rank = (node) => (!node.place ? 0 : !node.parent.place ? 1 : node.code.length === 6 ? 2 : 3);
         return { hits: top.length === 1 ? top : hits.sort((a, b) => rank(a) - rank(b)), precise: true };
     }
     return { hits: [...partial].filter((node) => node.place).slice(0, 40), precise: false };
+}
+
+// A hint can only match the exact locality or its own administrative chain.
+// Common names require a district, even if the database contains a single hit.
+function matchesParentHint(term, hint) {
+    const names = [hint.name];
+    if (hint.short) names.push(hint.name.replace(suffixAtEnd, ''));
+    const name = names.find((n) => term.endsWith(n));
+    if (!name) return false;
+    let prefix = term.slice(0, -name.length);
+    for (let node = catalog().byCode.get(hint.code); node?.parent; node = node.parent) {
+        const match = node.keys.find((key) => prefix.endsWith(key));
+        if (match) prefix = prefix.slice(0, -match.length);
+        else if (hint.qualified && node.code === hint.code) return false;
+    }
+    return !prefix;
 }
 
 export function chinaSearch(value) {
@@ -204,22 +206,15 @@ export function chinaSearch(value) {
     if (!hits.length) {
         // These names have a known county but no sufficiently reliable point.
         // Offer the actual county explicitly, without inventing a street fix.
-        const name = term.replace(/^(?:江苏省?)?(?:连云港市?)?/, '');
-        const known = [
-            [/^(?:连云区?)?海州湾(?:街道)?$/, '海州湾街道', '320703'],
-            [/^(?:海州区?)?宁海街道$/, '宁海街道', '320706'],
-            [/^(?:东海县?)?石榴街道$/, '石榴街道', '320722'],
-            [/^灌云县?南岗镇?$/, '南岗镇', '320723'],
-            [/^灌南县?李集镇?$/, '李集镇', '320724']
-        ].find(([pattern]) => pattern.test(name));
+        const known = parentHints.find((hint) => matchesParentHint(term, hint));
         if (!known) return null;
         return {
-            matches: [catalog().byCode.get(known[2]).place],
+            matches: [catalog().byCode.get(known.code).place],
             children: [],
             exact: false,
             parent: '',
             childTitle: '',
-            fallback: known[1] + '暂无单独坐标，可查看所属区县'
+            fallback: known.name + '暂无单独坐标，可查看所属区县'
         };
     }
     const primary = hits.filter((entry) => entry.place);

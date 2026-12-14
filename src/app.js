@@ -59,7 +59,22 @@ const views = {
 const sample = window.__RAYN_REVIEW__ || null;
 const initial = sample ? { prefs: { ...defaults }, saved: [] } : readStored();
 const source = sample ? Object.values(sample.cities).map((d) => d.location) : presets;
-const startKey = new URLSearchParams(location.search).get('city');
+// Resolve a link once. Neither a selected place nor a search query belongs in
+// copied URLs or later navigation entries, including when the lookup misses.
+function readLinkedPlace() {
+    const url = new URL(location.href);
+    const key = url.searchParams.get('city');
+    if (key !== null) {
+        url.searchParams.delete('city');
+        try {
+            history.replaceState(history.state, '', url.href);
+        } catch {
+            // A local file viewer may forbid changes to the document URL.
+        }
+    }
+    return key;
+}
+const startKey = readLinkedPlace();
 const start =
     source.find((p) => p.id === startKey) ||
     (!sample && chinaLink(startKey)) ||
