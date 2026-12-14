@@ -90,7 +90,7 @@ export function enableArrows({ stage, back, panels }) {
                 return;
             }
         }
-        if (origin.matches('.alerts') && vertical) {
+        if (vertical && (origin.matches('.alerts') || origin.matches('.clothing-detail'))) {
             const canScroll =
                 key === 'ArrowDown'
                     ? origin.scrollTop + origin.clientHeight < origin.scrollHeight - 1

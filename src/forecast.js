@@ -2,7 +2,6 @@ import {
     bearing,
     clamp,
     duration,
-    escape,
     noonSeries,
     number,
     percent,
@@ -16,6 +15,8 @@ import { moonAt } from './ephemeris.js';
 import { dayChart } from './day-chart.js';
 
 import { rangeBar } from './home.js';
+import { nearTerm, clothingAdvice } from './guidance.js';
+export { alertSections, alerts, clothing } from './guidance-view.js';
 export { home } from './home.js';
 const stat = (title, value, symbol = '') =>
     `<span class="stat"><small>${symbol}${title}</small><strong>${value}</strong></span>`;
@@ -24,47 +25,19 @@ const blank = (text) =>
 const weather = (p) => cond(p.weatherCode, p.isDay, p.visibility);
 const glyph = (p) => wx(p.weatherCode, p.isDay, p.visibility);
 
-function caution(c, hours, f) {
-    const code = c.weatherCode;
-    if ([95, 96, 99].includes(code)) return '有雷暴或冰雹，注意躲避，远离空旷地带。';
-    if ([56, 57, 66, 67].includes(code)) return '有冻雨，路面可能结冰，注意防滑。';
-    if (valid(c.visibility) && c.visibility < 1)
-        return '能见度降至 ' + f.distance(c.visibility) + '，出行请留意路况。';
-    const gust = Math.max(c.windGust, ...hours.map((h) => h.windGust).filter(valid));
-    if (gust >= 60) return '阵风可达 ' + f.velocity(gust) + '，外出时留意高空坠物。';
-    if (c.uvIndex >= 6) return '紫外线较强，长时间在户外请做好防晒。';
-    if (c.snowfall > 0 || [71, 73, 75, 77, 85, 86].includes(code)) return '正在下雪，出行注意保暖和防滑。';
-    if (c.precipitation > 0 || c.precipitationProbability >= 60)
-        return c.temperature <= 1 ? '有降水的可能，出行请留意路面是否湿滑。' : '出门带上雨具，路面湿滑时请小心。';
-    const wet = hours.find((h) => h.time > hours[0].time && h.precipitationProbability >= 60);
-    if (wet)
-        return '预计 ' + f.time(wet.time) + ' 前后降水概率升至 ' + percent(wet.precipitationProbability) + '。';
-    return c.feelsLike >= 29
-        ? '白天较热，户外活动时及时补水。'
-        : c.high - c.low >= 8
-          ? '今天昼夜温差较大，早晚出门带件外套。'
-          : '体感温度综合考虑了风速、湿度与太阳辐射。';
-}
-
-export function conditions({ d, f, hours, days, alertState }) {
-    const c = d.current,
-        t = c.feelsLike;
-    const outfit =
-        t < 8
-            ? '厚外套或羽绒服'
-            : t < 16
-              ? '夹克或薄外套'
-              : t < 24
-                ? '长袖或轻薄外套'
-                : t < 29
-                  ? '短袖或透气长袖'
-                  : '轻薄透气的夏装';
+export function conditions(ctx) {
+    const { d, f, days } = ctx;
+    const c = d.current;
+    const advice = clothingAdvice(nearTerm(ctx));
     return `<section class="conditions">
         <div class="now-summary">
             <div class="condition-temp">${glyph(c)} ${f.degree(c.temperature)}</div>
             <p>${weather(c)}　体感 ${f.degree(c.feelsLike)}</p>
-            <div class="tips"><h2>${outfit}</h2><p>${caution(c, hours, f)}</p></div>
-            ${alertState && alertState !== 'unsupported' ? `<button class="action" data-go="alerts">美国国家气象局预警 ${chevron}</button>` : ''}
+            <div class="tips">
+                <h2><button data-go="clothing">穿衣指数 ${chevron}</button></h2>
+                <p>${advice ? advice.what + '。' + advice.why : '缺少可用的温度数据。'}</p>
+            </div>
+            <button class="action" data-go="alerts">天气预警与风险提醒 ${chevron}</button>
         </div>
         <div class="details-grid">
             ${stat('降水概率', percent(c.precipitationProbability), drop)}
@@ -76,22 +49,6 @@ export function conditions({ d, f, hours, days, alertState }) {
             ${stat('紫外线指数', number(c.uvIndex, 1))}${stat('气压', f.pressure(c.pressure))}
             ${stat('露点', f.degree(c.dewPoint))}${stat('昼长', duration(days?.[0]?.daylightDuration))}
         </div></section>`;
-}
-
-export function alerts({ d, f, now, alertState }) {
-    if (alertState === 'failed')
-        return '<div class="empty"><p>暂时无法核实当前预警</p><button class="action" data-go="retry-alerts">重新查询</button></div>';
-    if (alertState === 'loading') return '<div class="empty" role="status">正在核对美国国家气象局预警…</div>';
-    if (alertState !== 'ready') return '<div class="empty">该地区暂未接入官方预警。</div>';
-    const items = (d.alerts || []).filter((a) => a.startDate <= now && a.endDate > now);
-    if (!items.length) return '<div class="empty">查询时没有生效中的美国国家气象局预警。</div>';
-    const stamp = (t) => f.month(t) + ' ' + f.time(t);
-    return `<div class="alerts" tabindex="0">${items
-        .map(
-            (a) => `<article lang="en"><h2>${escape(a.title)}</h2>
-        <p>${stamp(a.startDate)} – ${stamp(a.endDate)}</p><p>${escape(a.detail)}</p><p>${escape(a.instruction)}</p></article>`
-        )
-        .join('')}</div>`;
 }
 
 export function hourReadout(h, f) {
@@ -120,7 +77,14 @@ export function hourly({ hours, index, f }) {
     const y = (v) => 88 - temp(v) * 66;
     const x = (i) => ((i + 0.5) * 1000) / n;
     const path = (key) =>
-        hours.map((h, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(2)} ${y(h[key]).toFixed(2)}`).join(' ');
+        hours
+            .map((h, i) => {
+                if (!valid(h[key])) return '';
+                const command = valid(hours[i - 1]?.[key]) ? 'L' : 'M';
+                return `${command}${x(i).toFixed(2)} ${y(h[key]).toFixed(2)}`;
+            })
+            .filter(Boolean)
+            .join(' ');
     const lines = `<svg class="temp-lines" viewBox="0 0 1000 100" fill="none" preserveAspectRatio="none" aria-hidden="true">
         <path d="${path('apparentTemperature')}" stroke="#ffdc99" stroke-dasharray="7 7" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
         <path d="${path('temperature')}" stroke="#f9fcff" stroke-width="3.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;

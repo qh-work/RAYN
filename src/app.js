@@ -3,13 +3,15 @@ import { solarAt } from './ephemeris.js';
 import { escape, makeFormat, valid } from './format.js';
 import { snapshotAt } from './snapshot.js';
 import { down, gear, icon, refresh, chevron, tabIcons, cond } from './icons.js';
-import { home, hourly, hourReadout, daily, overview, dayDetail, conditions, alerts } from './forecast.js';
+import { home, hourly, hourReadout, daily, overview, dayDetail, conditions, alertSections, alerts, clothing } from './forecast.js';
 import { lunarDetail, marineDetail, sky, solarDetail } from './sky.js';
 import { air, airStart, previewAirPoint } from './air.js';
 import { mapCard } from './home.js';
 import { fields, projection, moveProbe } from './day-chart.js';
 import { mountRadar } from './radar.js';
 import { defaults, presets, readStored, persist, samePlace } from './preferences.js';
+import { supportsChina } from './cma.js';
+import { officialStatus, nextOfficialChange } from './alerts.js';
 import { chinaLink } from './china-places.js';
 import { createPanels } from './panels.js';
 import { WeatherSession } from './session.js';
@@ -33,12 +35,14 @@ const titles = {
     marine: '近海状况',
     day: '每日详情',
     conditions: '实况详情',
-    alerts: '官方预警'
+    clothing: '穿衣指数',
+    alerts: '天气预警'
 };
 const parent = {
     day: 'daily',
     conditions: 'home',
-    alerts: 'conditions',
+    clothing: 'home',
+    alerts: 'home',
     air: 'home',
     sun: 'sky',
     moon: 'sky',
@@ -50,7 +54,7 @@ const views = {
     daily,
     sky,
     conditions,
-    alerts,
+    clothing,
     day: dayDetail,
     moon: lunarDetail,
     sun: solarDetail,
@@ -108,6 +112,7 @@ let current,
     lastSky = '',
     lastRadar = '',
     timer,
+    expiryTimer,
     frame = 0;
 let skipFocus = false,
     pendingFocus = '',
@@ -246,7 +251,7 @@ function context() {
     const f = makeFormat(d?.timezoneIdentifier || place.timezoneIdentifier, prefs);
     const now = clock();
     if (page === 'home') prepareAtlas();
-    return {
+    const ctx = {
         drawAtlas,
         atlasFailed,
         generation: state.generation,
@@ -261,10 +266,16 @@ function context() {
         dayMetric: state.dayMetric,
         dayInstant: state.dayInstant,
         sampleRadar: sample?.radar,
+        sampleMode: !!sample,
+        forecastState: state.forecastState,
+        notices: state.extra,
+        chinaState: state.chinaState,
         alertState,
         marineState,
         ...snapshotAt(d, now)
     };
+    if (page === 'home' || page === 'alerts') ctx.official = officialStatus(ctx);
+    return ctx;
 }
 // The city page control only traverses places the user already chose.
 // It never polls other cities in the background.
@@ -442,17 +453,12 @@ function renderFooter({ d, f, now, page: scene, expired, airExpired, marineExpir
         status = state.marineState;
         source = 'Marine · Open-Meteo · CC BY 4.0';
     }
-    if (page === 'alerts') {
-        data = { fetchedAt: d?.alertsCheckedAt };
-        status = state.alertState;
-        source = 'NOAA · National Weather Service';
-    }
     if (page === 'home' && d?.airQuality) source = 'CAMS · Open-Meteo · CC BY 4.0';
     if (['sky', 'moon'].includes(page)) source = 'NASA / LRO　·　Open-Meteo · CC BY 4.0';
     if (radar) source = '雷达数据来源与说明';
     const stamp = (t) => (f.short(t) === f.short(now) ? f.time(t) : f.md(t) + ' ' + f.time(t));
     const historical =
-        page === 'air' ? airExpired : page === 'marine' ? marineExpired : page !== 'alerts' && expired;
+        page === 'air' ? airExpired : page === 'marine' ? marineExpired : expired;
     const outdated =
         historical ||
         status === 'failed' ||
@@ -468,12 +474,10 @@ function renderFooter({ d, f, now, page: scene, expired, airExpired, marineExpir
               ? '更新失败'
               : status === 'unsupported'
                 ? '暂无数据'
-                : page === 'alerts'
-                  ? '已查询'
-                  : data
-                    ? '已更新'
-                    : '正在连接';
-    const statusLine = `<span class="status row ${color}"><i></i>${label}</span>`;
+                : data
+                  ? '已更新'
+                  : '正在连接';
+    const statusLine = `<span class="status row ${color}"><i></i>${scene === 'alerts' && !sample ? '天气' : ''}${label}</span>`;
     let info = valid(data?.fetchedAt)
         ? `<span>${sample && (page !== 'home' || compact.matches) ? f.month(data.fetchedAt) + ' ' : outdated ? '上次成功 ' : ''}${stamp(data.fetchedAt)}</span>`
         : '';
@@ -510,18 +514,22 @@ function empty(title, message = '', retry = '', button = '重试') {
 
 function renderView(ctx) {
     const { d, page, f, index, metric, place } = ctx;
-    if (!d) {
+    const alertEntry = page === 'home' ? '<button class="action alerts-link" data-go="alerts">查看天气预警</button>' : '';
+    if (!d && page !== 'alerts') {
         const failed = state.forecastState === 'failed';
-        return failed
+        const message = failed
             ? empty('暂时无法获取' + place.name + '的天气', '请检查网络连接后重试，或选择其他城市。', 'refresh')
             : empty('正在获取' + place.name + '的天气');
+        return message + (failed ? alertEntry : '');
     }
+    const reports = page === 'alerts' ? alertSections(ctx) : null;
     const head = parent[page]
         ? `<div class="subhead ${page === 'air' ? 'air-top' : ''}">
-        <button class="back" data-go="back" aria-label="返回">${chevron}</button><h1>${titles[page]}</h1></div>`
+        <button class="back" data-go="back" aria-label="返回">${chevron}</button><h1>${titles[page]}</h1>${reports?.jump ?? ''}</div>`
         : '';
+    if (reports) return head + alerts(ctx, reports);
     const dated = (t) => f.month(t) + ' ' + f.time(t);
-    if (ctx.expired && ['home', 'hourly', 'daily', 'day', 'conditions'].includes(page)) {
+    if (ctx.expired && ['home', 'hourly', 'daily', 'day', 'conditions', 'clothing'].includes(page)) {
         const c = d.current;
         const summary =
             dated(d.updatedAt) +
@@ -536,7 +544,7 @@ function renderView(ctx) {
                 summary,
                 state.forecastState === 'loading' ? null : 'refresh',
                 '刷新天气'
-            )
+            ) + alertEntry
         );
     }
     if (page === 'air') {
@@ -557,7 +565,7 @@ function renderView(ctx) {
     return head + views[page](ctx);
 }
 
-const scrollAreas = ['.hours', '.date-strip', '.plot-scroll', '.wave-scroll', '.air-hours', '.alerts'];
+const scrollAreas = ['.hours', '.date-strip', '.plot-scroll', '.wave-scroll', '.air-hours', '.guidance-detail'];
 // Keep unchanged cards in the document during a clock tick or a late
 // supplement. Replacing them mid-gesture drops pointer capture and focus.
 function renderContent(ctx) {
@@ -611,6 +619,10 @@ function render(reason) {
     const offsets = scrollAreas.map((k) => [$(k)?.scrollLeft || 0, $(k)?.scrollTop || 0]);
     const prior = current;
     current = context();
+    clearTimeout(expiryTimer);
+    const cutoff = nextOfficialChange(current.official);
+    if (valid(cutoff) && !document.hidden)
+        expiryTimer = setTimeout(() => schedule('clock'), Math.max(1, Math.ceil(cutoff * 1000 - Date.now())));
     const { page, d, f } = current;
     const instant = navigating ? pendingInstant : selectionTime(prior, page, state.index);
     if (d && valid(instant)) state.index = current.index = selectionIndex(current, instant);
@@ -692,6 +704,7 @@ function render(reason) {
     pendingInstant = undefined;
     pendingReturn = null;
     if ((page === 'sky' || page === 'marine') && d) state.marine();
+    if (page === 'alerts' && !document.hidden) state.china();
 }
 const reasons = new Set();
 function schedule(reason) {
@@ -923,6 +936,12 @@ stage.addEventListener('click', (event) => {
             if (item && !samePlace(item, state.place)) select(item, 'home');
             break;
         }
+        case 'report-jump': {
+            const title = key === 'risk' ? $('.risk-reports h2') : $('.official-reports h2');
+            title?.focus({ preventScroll: true });
+            title?.scrollIntoView({ block: 'start' });
+            break;
+        }
         case 'hour-scroll':
             scrollHours(key === 'next');
             break;
@@ -959,16 +978,20 @@ stage.addEventListener('click', (event) => {
             break;
         case 'refresh':
             if (state.page === 'home') atlasFailed = false;
+            if (state.page === 'alerts' && supportsChina(state.place)) void state.fetch('china', true);
             if (!state.d) state.refresh(true);
             else if (state.page === 'marine') void state.fetch('marine');
             else if (state.page === 'air') void state.fetch('air');
-            else if (state.page === 'alerts') void state.fetch('alerts');
-            else state.refresh(true);
+            else if (state.page === 'alerts') {
+                if (!supportsChina(state.place)) void state.fetch('alerts');
+                void state.fetch('forecast');
+            } else state.refresh(true);
             break;
         case 'retry-marine':
         case 'retry-air':
+        case 'retry-china':
         case 'retry-alerts':
-            void state.fetch(action.slice(6));
+            void state.fetch(action.slice(6), true);
             break;
     }
 });
@@ -1030,6 +1053,7 @@ function resume() {
     reconnected = false;
     if (firstOnline) atlasFailed = false;
     state.refresh(firstOnline);
+    if (state.page === 'alerts') state.china(firstOnline);
     if (firstOnline && (state.page === 'sky' || state.page === 'marine')) state.marine(true);
     schedule('clock');
     timer = setTimeout(resume, 60100 - (Date.now() % 60000));

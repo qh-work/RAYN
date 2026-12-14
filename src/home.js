@@ -1,6 +1,8 @@
 import { bearing, clamp, escape, percent, scaled, spokenTimes, valid } from './format.js';
 import { chevron, cond, drop, icon, sunrise, tabIcons, wind, wx } from './icons.js';
 import { readings } from './instruments.js';
+import { officialStatus } from './alerts.js';
+import { guidanceBar } from './guidance-view.js';
 
 const warning = icon('<path d="m16 3 14 25H2L16 3Z"/><path d="M16 12v7m0 4v.2" stroke-width="3"/>');
 
@@ -116,35 +118,16 @@ export function homeSlots({ hours, days, d, now }) {
 }
 
 function weatherHeadline(ctx) {
-    const { d, now, hours, alertState, f } = ctx;
-    const alert = d.alerts?.find((a) => a.endDate > now && a.startDate <= now);
-    const alertLink = !!alert || alertState === 'failed';
-    const c = d.current;
-    const danger = [95, 96, 99].includes(c.weatherCode)
-        ? '有雷暴，留意天气变化。'
-        : [56, 57, 66, 67].includes(c.weatherCode)
-          ? '有冻雨，路面可能结冰。'
-          : valid(c.visibility) && c.visibility < 1
-            ? '能见度低于 ' + f.distance(1) + '，出行请当心。'
-            : c.windGust >= 60
-              ? `阵风可达 ${f.velocity(c.windGust)}，外出请留意。`
-              : '';
-    const title =
-        alertState === 'failed'
-            ? alert
-                ? '上次预警暂未核实，请查询最新信息'
-                : '美国国家气象局预警暂时无法更新'
-            : alert
-              ? escape(alert.title)
-              : danger ||
-                trend(
-                    c,
-                    hours.filter((h) => h.time > now),
-                    now,
-                    f
-                );
-    const action = alertLink ? 'alerts' : danger ? 'conditions' : 'hourly';
-    return { action, title };
+    const { d, now, hours, f } = ctx;
+    const { kind, items, pending, recent } = ctx.official ?? officialStatus(ctx);
+    if (kind === 'active') return { action: 'alerts', title: escape(items[0].title), short: '官方预警' };
+    if (!recent && (kind === 'failed' || kind === 'stale'))
+        return {
+            action: 'alerts',
+            title: pending ? '上次预警暂未核实，请查询最新信息' : '官方预警暂时无法核实，请重新查询',
+            short: '预警待核实'
+        };
+    return { action: 'hourly', title: trend(d.current, hours.filter((h) => h.time > now), now, f), short: '天气状况' };
 }
 
 const conditionsSymbol = icon(
@@ -167,7 +150,7 @@ function windArrow(direction) {
 
 function hourStrip(ctx) {
     const { f } = ctx;
-    const { title, action } = weatherHeadline(ctx);
+    const { title, action, short } = weatherHeadline(ctx);
     const mode = modes.find(([key]) => key === ctx.hourMetric) ?? modes[0];
     const [metric, name] = mode;
     const desc =
@@ -178,13 +161,6 @@ function hourStrip(ctx) {
               : name + ' (' + f.unit + ')';
     const normal = action === 'hourly';
     const headline = normal && metric !== 'temperature' ? desc : title;
-    const titleCompact = normal
-        ? '天气状况'
-        : action === 'alerts'
-          ? ctx.alertState === 'failed'
-              ? '预警待核实'
-              : '官方预警'
-          : '天气提醒';
     const picker = modes
         .map(
             ([id, label, graphic]) => `<button data-go="hour-metric" data-key="${id}"
@@ -225,7 +201,7 @@ function hourStrip(ctx) {
             <button class="tile-head${normal ? '' : ' warning'}" data-go="${action}" title="${title}" aria-label="${title} ${normal ? '查看 24 小时预报' : '查看详情'}">
                 <span class="forecast-lead">${normal ? tabIcons.hourly : warning}
                     <span class="forecast-text">${headline}</span>
-                    <span class="forecast-label">${titleCompact}</span>
+                    <span class="forecast-label">${short}</span>
                 </span>
                 <span class="forecast-metric">${desc}</span>
             </button>
@@ -310,7 +286,7 @@ export function home(ctx) {
     return (
         observation(ctx) +
         `<div class="forecast-panels">
-        ${hourStrip(ctx)}${nextDays(ctx)}${readings(ctx)}${mapCard(ctx)}
+        ${hourStrip(ctx)}${guidanceBar(ctx)}${nextDays(ctx)}${readings(ctx)}${mapCard(ctx)}
     </div>`
     );
 }

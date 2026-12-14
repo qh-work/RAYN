@@ -55,6 +55,10 @@ function about(sample) {
         <p>天气、日出日落、月出月落及海况来自 ${om}。空气质量由 Open-Meteo 提供，使用 CAMS ENSEMBLE 等数据，按欧洲 AQI 显示。预报与浓度来自模型，可能与当地监测站不同。数据按所选时区和单位处理，许可为 ${license}。</p>
         <p>${credit('https://open-meteo.com/en/docs/marine-weather-api', 'Open-Meteo 海况模型')}由 E.U. Copernicus Marine Service / Météo-France、ECMWF、NOAA/NCEP 和 DWD 提供。</p>
         <p>内置省、市、区县和部分街镇的地名与参考坐标来自 ${credit('https://www.wikidata.org/wiki/Wikidata:Licensing', 'Wikidata（CC0）')}。各地使用代表点查询预报，附近地区可能共用气象网格。在线检索由 Open-Meteo 和 ${credit('https://www.geonames.org/', 'GeoNames')} 提供。${sample ? '样张不会请求设备位置或查询官方预警。' : '在城市列表中选定的美国城市接入 ' + credit('https://www.weather.gov/', 'NWS') + ' 生效预警，官方原文保留英文。请以当地官方发布为准。'}</p>
+        <h3>穿衣指数和天气风险提醒</h3>
+        <p>穿衣指数按体感温度计算，缺少体感时采用气温。RAYN 在本机检查实况和未来 6 小时预报，提醒雷暴、冰雹、冻雨、强降水、大风、极端气温和低能见度等风险。请以当地气象部门的官方预警为准。</p>
+        ${sample ? '' : `<p>选择国内内置地点后，仅在打开“天气预警”时查询中国气象局的近期通报。${android ? '安卓应用直接读取全国通报索引。' : '网页版通过 RAYN 的公共服务读取全国通报索引。'}设备按行政区划筛选并读取原文，索引请求不含地点，原文服务可从通报编号推断大致地区。</p>
+        <p>近 24 小时的通报收录有限，未查到通报不代表当地没有预警。点击官方查询链接会打开外部网站，不会附带城市名、搜索词或坐标。</p>`}
         <h3>地图和雷达</h3>
         <p>首页底图使用 ${credit('https://www.naturalearthdata.com/', 'Natural Earth')} 公有领域数据，在设备上绘制。圆点只显示当前城市的气温。附近地名用于辨认位置。${sample ? '纽约样张包含历史雷达回波。' : '只有进入雷达页时才会请求地图和雷达服务。返回首页后可暂时显示同一地点两小时内的一帧回波。'}</p>
         <p>美国本土雷达来自 ${credit('https://opengeo.ncep.noaa.gov/', 'NOAA / NWS')}。${sample ? '纽约海岸线取自 ' + credit('https://www.naturalearthdata.com/', 'Natural Earth') + ' 公有领域地图，城市为定位参考。' : '其他地区使用 ' + credit('https://www.rainviewer.com/', 'RainViewer') + '。在线底图 © ' + credit('https://www.openstreetmap.org/copyright', 'OpenStreetMap 贡献者') + '。'}雷达反映过去的回波，没有覆盖不等于无雨。</p>

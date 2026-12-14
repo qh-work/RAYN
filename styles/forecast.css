@@ -377,27 +377,6 @@
 .details-grid .stat strong {
     font-size: 37px;
 }
-.alerts {
-    max-width: 1350px;
-    overflow-y: auto;
-    margin: 50px 0;
-    font-size: 26px;
-    line-height: 1.55;
-    color: var(--muted);
-}
-.alerts article {
-    margin-bottom: 2em;
-}
-.alerts h2 {
-    font-size: 36px;
-    color: var(--gold);
-    line-height: 1.22;
-    font-weight: 540;
-}
-.alerts p {
-    white-space: pre-line;
-    margin-top: 1em;
-}
 @media (max-width: 960px), (max-aspect-ratio: 6/5) {
     .compact .hourly {
         padding: 0;
@@ -597,9 +576,7 @@
     .compact .tips h2 {
         font-size: 21px;
     }
-    .compact .tips p,
-    .compact .alerts,
-    .compact .alerts h2 {
+    .compact .tips p {
         font-size: 16px;
         margin-top: 8px;
     }
