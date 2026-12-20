@@ -2,6 +2,8 @@
 
 Thank you for helping improve RAYN Weather. Contributions should preserve the project's real-data, provider-neutral, and television-first design.
 
+See the [development handoff (中文)](docs/HANDOFF.md) for the active branches, platform entry points, known issues and Android release checks.
+
 ## Before opening a pull request
 
 1. Search existing issues and pull requests.

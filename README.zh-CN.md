@@ -1,6 +1,6 @@
 # RAYN Weather
 
-[English](README.md) · 简体中文 · [Mac mini 与 Apple TV 安装指南](docs/MAC_MINI.md) · [网页版](Web/README.md) · [安卓版](Android/README.md) · [Windows 桌面版](Windows/README.md)
+[English](README.md) · 简体中文 · [Mac mini 与 Apple TV 安装指南](docs/MAC_MINI.md) · [网页版](Web/README.md) · [安卓版](Android/README.md) · [Windows 桌面版](Windows/README.md) · [开发交接与源码入口](docs/HANDOFF.md)
 
 RAYN 提供 Apple TV 原生天气应用、Windows 桌面组件、安卓安装包和适配桌面及手机的简体中文网页。一眼就能看到当前气温、接下来几小时的变化和近日温差。需要细节时，可以直接选中一小时、一天或一项读数。
 

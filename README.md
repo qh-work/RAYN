@@ -1,6 +1,6 @@
 # RAYN Weather
 
-English · [简体中文](README.zh-CN.md) · [Apple TV installation](docs/INSTALLATION.md) · [Web guide](Web/README.md) · [Android](Android/README.md) · [Windows](Windows/README.md)
+English · [简体中文](README.zh-CN.md) · [Apple TV installation](docs/INSTALLATION.md) · [Web guide](Web/README.md) · [Android](Android/README.md) · [Windows](Windows/README.md) · [Developer handoff (中文)](docs/HANDOFF.md)
 
 RAYN brings the local forecast to Apple TV, Windows, Android and the browser. Check the temperature and daily range at a glance. Pick an hour, a day or a reading for the detail behind it.
 
