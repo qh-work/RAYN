@@ -57,7 +57,7 @@ export function trend(current, forecast, now, f) {
         hours.length !== 6 ||
         hours[0].time <= now ||
         hours[0].time - now > 3600 ||
-        hours.some((h, i) => i && h.time - hours[i - 1].time !== 3600)
+        hours.some((h, i) => h.missing || !valid(h.precipitationProbability) || (i && h.time - hours[i - 1].time !== 3600))
     )
         return hourlyTitle;
     const dry = (h) =>
@@ -179,6 +179,9 @@ function hourStrip(ctx) {
                 <span class="value">${event}</span></button>`;
             }
             const hour = i ? f.hourLabel(time) : '现在';
+            if (h.missing)
+                return `<button data-go="hourly" data-index="${index}" data-instant="${time}" class="hour" aria-label="${labels[i]} 暂无预报">
+                <span class="time">${hour}</span><span class="value">—</span></button>`;
             const chance = percent(h.precipitationProbability);
             const label = `${labels[i]} ${cond(h.weatherCode, h.isDay, h.visibility)} ${f.degree(h.temperature)}，降水概率 ${chance}，风速 ${f.velocity(h.windSpeed)}`;
             const value =

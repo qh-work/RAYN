@@ -100,7 +100,7 @@ export function clothing(ctx) {
             <h2>未来 6 小时</h2>
             ${rows ? '<ul class="wear-hours">' + rows + '</ul>' : ''}
             ${note}
-            <p class="guide-source">按当地体感温度选择衣物，缺少体感时采用气温。建议由 RAYN 根据 Open-Meteo 数据在本机生成。</p>
+            <p class="guide-source">按当地体感温度选择衣物，缺少体感时采用气温。建议由 RAYN 根据${ctx.d.source === '和风天气' ? '和风天气' : ' Open-Meteo '}数据在本机生成。</p>
         </section>
     </div>`;
 }
@@ -208,7 +208,7 @@ function riskPanel(ctx, window, report) {
     const missing = report.complete ? '' : '<p>部分时段或指标缺少数据，无法完整评估。</p>';
     return `<section class="risk-reports">${head}
         <p class="guide-source">实况和未来 6 小时 · 当地时间 ${f.time(now)} 起</p>
-        <p>${ctx.sampleMode ? '离线样张。' : ''}RAYN 根据 Open-Meteo 数据判断，提醒不代表官方预警。</p>
+        <p>${ctx.sampleMode ? '离线样张。' : ''}RAYN 根据${ctx.d.source === '和风天气' ? '和风天气' : ' Open-Meteo '}数据判断，提醒不代表官方预警。</p>
         ${articles || (report.complete ? '<p>当前实况和未来 6 小时预报未触发提醒。</p>' : '')}
         ${missing}
     </section>`;

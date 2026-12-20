@@ -119,6 +119,36 @@ body:has(dialog[open]) {
     font-size: 15px;
     opacity: 0.7;
 }
+.forecast-source label {
+    display: grid;
+    gap: 6px;
+    margin-block: 14px;
+    font-size: 15px;
+    color: var(--muted);
+}
+.forecast-source input {
+    width: 100%;
+    min-width: 0;
+    border-radius: 13px;
+    border: 1px solid #deedff33;
+    padding: 12px;
+    font-size: 16px;
+    color: white;
+    background: #06182a80;
+}
+.forecast-source input:focus-visible {
+    outline: 2px solid var(--ice);
+}
+.forecast-source a {
+    color: var(--ice);
+}
+.forecast-source .action {
+    width: 100%;
+    margin-bottom: 10px;
+}
+.about p, footer .credits {
+    overflow-wrap: anywhere;
+}
 #panel .about h3 {
     font-size: 19px;
     color: white;
