@@ -4,7 +4,7 @@
 
 RAYN 提供 Apple TV 原生天气应用、Windows 桌面组件、安卓安装包和适配桌面及手机的简体中文网页。一眼就能看到当前气温、接下来几小时的变化和近日温差。需要细节时，可以直接选中一小时、一天或一项读数。
 
-[打开网页版](https://qh-work.github.io/RAYN/) · [备用网页](https://rayn-weather.majesticshortbread16.chatgpt.site) · [单文件 HTML](https://qh-work.github.io/RAYN/downloads/android-v1.0.3/RAYN.html) · [安卓 1.0.3](https://qh-work.github.io/RAYN/downloads/android-v1.0.3/RAYN-Android.apk) · [Windows x64](https://qh-work.github.io/RAYN/downloads/windows-v1.0.2/RAYN.exe)
+[打开网页版](https://qh-work.github.io/RAYN/) · [备用网页](https://rayn-weather.majesticshortbread16.chatgpt.site) · [单文件 HTML](https://qh-work.github.io/RAYN/downloads/web-v1.0.6/RAYN.html) · [安卓 1.0.3](https://qh-work.github.io/RAYN/downloads/android-v1.0.3/RAYN-Android.apk) · [Windows x64](https://qh-work.github.io/RAYN/downloads/windows-v1.0.6/RAYN.exe)
 
 **Apple TV 1.3.0 第 13 次构建为源码候选版。** [查看 tvOS 模拟器构建和测试记录](https://github.com/qh-work/RAYN/actions/workflows/ci.yml?query=branch%3Arelease%2F1.3-session-refactor)。遥控器交互、签名与实体电视仍待验收。暂未通过 App Store 或 TestFlight 分发。
 
@@ -21,6 +21,10 @@ RAYN 提供 Apple TV 原生天气应用、Windows 桌面组件、安卓安装包
 | Apple TV | 选中首页实况查看详细穿衣建议。选中预警入口查看通报和风险时段 |
 
 穿衣建议优先看体感温度，同时参考温差、风雨和紫外线。天气风险来自实况和未来 6 小时的预报。**中国大陆的近期官方通报只覆盖过去 24 小时的部分记录**，请按城市或区县选择地点并打开预警页。查不到记录或列表里有历史通报，都不能用来断定当前是否有预警。紧急情况请查看当地气象台最新发布。以上提醒在应用内展示。
+
+## 可选的和风天气
+
+[Windows 便携包](https://qh-work.github.io/RAYN/downloads/windows-v1.0.6/RAYN-Windows-x64-1.0.6.zip)和网页版默认沿用 Open-Meteo。持有个人和风 API 的用户可按 [Windows 配置说明](Windows/README.md)或[网页设置说明](Web/README.md)启用自己的预报服务。每次完整刷新消耗三个预报请求。未提供共享密钥。
 
 ## Windows 桌面组件
 
@@ -46,7 +50,7 @@ bash Scripts/verify-mac.command --run --city shanghai --scene current
 
 ### 网页
 
-用浏览器打开[单文件版](https://qh-work.github.io/RAYN/downloads/android-v1.0.3/RAYN.html)，可通过“链接另存为”保存 `RAYN.html`。文件包含整个界面，实时数据需要联网。分享时只发这一个文件即可。
+用浏览器打开[单文件版](https://qh-work.github.io/RAYN/downloads/web-v1.0.6/RAYN.html)，可通过“链接另存为”保存 `RAYN.html`。文件包含整个界面，实时数据需要联网。分享时只发这一个文件即可。
 
 如需修改源码，请安装 Node.js 20 或更新版本。在项目根目录执行以下命令。
 

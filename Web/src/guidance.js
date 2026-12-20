@@ -14,7 +14,7 @@ const snowy = (r) => snow.includes(r.weatherCode) || r.snowfall > 0;
 // Skip the already-started hourly bucket. It is not the current observation.
 export function nearTerm({ d, hours = [], days = [], now, expired }) {
     if (!d?.current || expired || !fresh(d, now)) return null;
-    const future = hours.filter((r) => r.time > now && r.time <= now + 6 * HOUR);
+    const future = hours.filter((r) => !r.missing && r.time > now && r.time <= now + 6 * HOUR);
     const whole =
         future.length === 6 &&
         future[0].time - now <= HOUR &&

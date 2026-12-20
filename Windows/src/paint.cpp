@@ -362,6 +362,9 @@ void dayStrip(Canvas& c, const View& v) {
         c.text(temperature(d.high, f), 293, y, 45, 15, right);
     }
 }
+string hourLabel(const string& time) {
+    return time.size() >= 16 && time.compare(14, 2, "00") == 0 ? time.substr(11, 2) + "时" : clockTime(time);
+}
 void hourStrip(Canvas& c, const View& v) {
     const auto& w = v.weather;
     struct Slot {
@@ -388,7 +391,7 @@ void hourStrip(Canvas& c, const View& v) {
         const float x = 28 + 60 * float(i);
         const auto& t = slots[i];
         if (t.h) {
-            c.text(t.time.substr(11, 2) + "时", x - 27, 94, 54, 12.5f, middle, subtle);
+            c.text(hourLabel(t.time), x - 27, 94, 54, 12.5f, middle, subtle);
             symbol(c, t.h->code, t.h->day, x, 119, 21.5f);
             c.text(temperature(t.h->temp, v.settings.fahrenheit), x - 27, 145, 54, 15, middle, white, strong);
         } else {
@@ -792,7 +795,8 @@ void clothingPage(Canvas& c, const View& v) {
         c.text(names[i], x, 374, 164, 15, middle, i == level ? white : subtle, i == level ? strong : normal);
     }
     c.text("未来 6 小时", 47, 461, 168, 18, left, white, strong);
-    c.text("优先用体感温度，缺测时用气温", 196, 461, 351, 14, left, subtle);
+    c.text(a.complete ? "优先用体感温度，缺测时用气温" : "部分时段资料不全，缺测处留空",
+           196, 461, 351, 14, left, subtle);
     c.text("最高 " + temperature(today.high, f) + "    最低 " + temperature(today.low, f), 560, 461, 344, 16,
            right, subtle);
     if (a.hours.empty())
@@ -847,7 +851,10 @@ void warningsPage(Canvas& c, const View& v) {
     const bool china = !mainlandCode(v.place).empty();
     const bool usa = useNWS(v.place);
     c.text("天气风险提醒", 47, 167, 203, 18, left, white, strong);
-    c.text("实况与未来 6 小时  ·  Open-Meteo 模型估算", 213, 167, 412, 14, left, subtle);
+    const bool partial = v.weather.valid() && v.problem.empty() && !v.advice.complete;
+    const string summary = partial ? "未来 6 小时资料不全" : "实况与未来 6 小时";
+    c.text(summary + (v.weather.fromQWeather ? "  ·  和风天气 QWeather" : "  ·  Open-Meteo 模型估算"),
+           213, 167, 412, 14, left, subtle);
     button(c, closeAdvice, "返回预报");
     const auto& risks = v.advice.risks;
     if (!v.weather.valid() || !v.problem.empty())
@@ -965,6 +972,8 @@ void hours(Canvas& c, const View& v) {
             break;
         }
     }
+    if (w.valid() && !v.advice.complete && note.empty())
+        note = "部分预报数据暂缺";
     if (note.empty() && w.hours.size() > 6) {
         const auto& h = w.hours[6];
         note = clockTime(h.time) + "  " + caption(h.code, h.day) + "  " + temperature(h.temp, f);
@@ -995,7 +1004,7 @@ void hours(Canvas& c, const View& v) {
         const float x = 68.f + i * (824.f / 11);
         if (k == 0)
             c.fill({x - 30, 178, 60, 99}, 14, 0x1dffffff);
-        c.text(k == 0 ? "现在" : h.time.substr(11, 2) + "时", x - 34, 191, 68, 13.5f, middle, subtle);
+        c.text(k == 0 ? "现在" : hourLabel(h.time), x - 34, 191, 68, 13.5f, middle, subtle);
         symbol(c, h.code, h.day, x, 218, 26);
         c.text(temperature(h.temp, v.settings.fahrenheit), x - 34, 247, 68, 18, middle, white, strong);
         if (h.rain >= 20)
@@ -1158,21 +1167,27 @@ void dayDetail(Canvas& c, const View& v) {
     c.text(caption(d.code, true), 579, 378, 146, 19, left, white, strong);
     c.text("高 " + temperature(d.high, f) + "    低 " + temperature(d.low, f), 700, 380, 215, 15, right);
     double low = 1000, high = -1000;
+    size_t readings = 0;
     for (const auto& h : d.trend) {
         if (h.temp == missing)
             continue;
+        ++readings;
         low = std::min(low, h.temp);
         high = std::max(high, h.temp);
     }
-    if (high >= low && d.trend.size() > 1) {
+    if (readings >= 2) {
         const auto& t = d.trend;
         if (high == low) {
             high += 1;
             low -= 1;
         }
+        const auto x = [&](int i) {
+            const auto span = t.back().epoch - t.front().epoch;
+            return 543 + 365.f * (span > 0 ? float(t[i].epoch - t.front().epoch) / span
+                                           : float(i) / (t.size() - 1));
+        };
         const auto p = [&](int i) {
-            return PointF(543 + 365.f * i / (t.size() - 1),
-                          491 - float(61. * (t[i].temp - low) / (high - low)));
+            return PointF(x(i), 491 - float(61. * (t[i].temp - low) / (high - low)));
         };
         for (int i = 0; i < 3; i++)
             c.line(543, 430 + i * 30.5f, 908, 430 + i * 30.5f, 0x2affffff, .8f);
@@ -1185,15 +1200,19 @@ void dayDetail(Canvas& c, const View& v) {
                                                            : 0xffffdf91;
             c.line(a.X, a.Y, b.X, b.Y, color, 2.9f);
         }
+        float previous = 0;
         for (int k = 0; k < 5; ++k) {
-            const int i = std::min(int(t.size() - 1), int(t.size() * k + 2) / 4);
-            const auto pt = p(i);
+            const int i = int((t.size() - 1) * k + 2) / 4;
+            if (x(i) - previous < 48)
+                continue;
+            previous = x(i);
             if (t[i].temp != missing) {
+                const auto pt = p(i);
                 c.circle(pt.X, pt.Y, 4.2f, 0xff3e5e7c);
                 c.circle(pt.X, pt.Y, 2.8f, white);
                 c.text(temperature(t[i].temp, f), pt.X - 24, pt.Y - 14, 48, 12.4f, middle);
             }
-            c.text(t[i].time.substr(11, 2) + "时", pt.X - 22, 510, 44, 12, middle, subtle);
+            c.text(hourLabel(t[i].time), x(i) - 22, 510, 44, 12, middle, subtle);
         }
     } else
         c.text("暂无当日气温曲线", 535, 455, 382, 15, middle, subtle);
@@ -1278,9 +1297,14 @@ void body(Canvas& c, const View& v, bool full) {
         symbol(c, v.problem.empty() ? 1 : 3, true, 480, 345, 62);
         c.text(v.problem.empty() ? "正在获取天气预报" : "暂时无法更新天气", 90, 418, 780, 23, middle, white,
                strong);
-        c.text(v.problem.empty() ? "" : "按 F5 重试，或在右上角切换城市", 90, 464, 780, 15, middle, subtle);
+        if (!v.problem.empty()) {
+            c.text(v.problem, 90, 462, 780, 15, middle, subtle);
+            c.text("按 F5 重试，或在右上角切换城市", 90, 491, 780, 14, middle, subtle);
+        }
     }
-    c.text("Open-Meteo  ·  CAMS  ·  GeoNames  ·  Wikidata", 28, 686, 505, 12.4f, left, subtle);
+    c.text(v.weather.fromQWeather ? "和风天气 QWeather  ·  CAMS  ·  Open-Meteo  ·  GeoNames  ·  Wikidata"
+                                  : "Open-Meteo  ·  CAMS  ·  GeoNames  ·  Wikidata",
+           28, 686, 505, 12.4f, left, subtle);
     c.text(v.guide != Guide::none ? "Esc  返回预报    Ctrl + W  穿衣    Ctrl + J  预警"
            : v.dayIndex >= 0      ? "Esc  返回实况"
                                   : "选择日期查看详情     Ctrl + F  城市     F5  刷新",

@@ -440,9 +440,10 @@ function renderFooter({ d, f, now, page: scene, expired, airExpired, marineExpir
     // and Retry must both describe that request, even inside a detail route.
     const page = d || scene === 'radar' ? scene : 'forecast';
     const radar = page === 'radar';
+    const qweather = state.qweather && !radar && page !== 'air' && page !== 'marine';
     let data = d,
         status = state.forecastState,
-        source = 'Open-Meteo · CC BY 4.0';
+        source = qweather ? '和风天气' : 'Open-Meteo · CC BY 4.0';
     if (page === 'air') {
         data = d?.airQuality;
         status = state.airState;
@@ -453,8 +454,9 @@ function renderFooter({ d, f, now, page: scene, expired, airExpired, marineExpir
         status = state.marineState;
         source = 'Marine · Open-Meteo · CC BY 4.0';
     }
-    if (page === 'home' && d?.airQuality) source = 'CAMS · Open-Meteo · CC BY 4.0';
-    if (['sky', 'moon'].includes(page)) source = 'NASA / LRO　·　Open-Meteo · CC BY 4.0';
+    if (page === 'home' && d?.airQuality)
+        source = (qweather ? '和风天气 · ' : '') + 'CAMS · Open-Meteo · CC BY 4.0';
+    if (['sky', 'moon'].includes(page)) source = 'NASA / LRO · ' + source;
     if (radar) source = '雷达数据来源与说明';
     const stamp = (t) => (f.short(t) === f.short(now) ? f.time(t) : f.md(t) + ' ' + f.time(t));
     const historical =
@@ -490,12 +492,17 @@ function renderFooter({ d, f, now, page: scene, expired, airExpired, marineExpir
         ? `<span class="row status ${sample ? 'sample' : ''}"><i></i>${sample ? '离线样张' : '历史回波'} · ${escape(state.place.name)}</span>`
         : statusLine + info + button;
     const brand = page === 'home' ? `<span class="row brand" aria-hidden="true">${mark} RAYN</span>` : '';
-    const attribution = source.replace(
+    const attribution = source.replace('和风天气', '<a href="https://www.qweather.com/" target="_blank" rel="noopener noreferrer">和风天气</a>').replace(
         'Open-Meteo',
         '<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>'
     );
+    const credits = qweather ? (d?.forecastCredits ?? []).map((text) =>
+        text === 'https://developer.qweather.com/attribution.html'
+            ? '<a href="https://developer.qweather.com/attribution.html" target="_blank" rel="noopener noreferrer">数据归属</a>'
+            : escape(text)
+    ) : [];
     footer.innerHTML = `<div class="row">${brand}${left}</div><div class="row meta">
-      ${radar ? '' : `<span class="credits">${attribution}</span>`}
+      ${radar ? '' : `<span class="credits">${[attribution, ...credits].join(' · ')}</span>`}
       <button class="source" data-go="about" aria-label="数据来源与隐私，${source}" title="数据来源与隐私">${radar ? source : aboutIcon}</button>
       <button class="unit" data-go="unit" aria-label="切换温度单位，当前${f.unit}">${f.unit}</button></div>`;
 }
@@ -518,7 +525,9 @@ function renderView(ctx) {
     if (!d && page !== 'alerts') {
         const failed = state.forecastState === 'failed';
         const message = failed
-            ? empty('暂时无法获取' + place.name + '的天气', '请检查网络连接后重试，或选择其他城市。', 'refresh')
+            ? empty('暂时无法获取' + place.name + '的天气', state.qweather
+                ? '请检查网络、和风凭据、服务额度及浏览器跨域权限，或在设置中切回 Open-Meteo。'
+                : '请检查网络连接后重试，或选择其他城市。', 'refresh')
             : empty('正在获取' + place.name + '的天气');
         return message + (failed ? alertEntry : '');
     }
@@ -1059,8 +1068,16 @@ function resume() {
     timer = setTimeout(resume, 60100 - (Date.now() % 60000));
 }
 document.addEventListener('visibilitychange', resume);
+window.addEventListener('pagehide', () => {
+    // Back/forward cache may keep a complete document alive after navigation.
+    for (const input of document.querySelectorAll('.forecast-source input')) input.value = '';
+    if (state.qweather) state.setForecastProvider(null, false);
+});
 window.addEventListener('pageshow', (e) => {
-    if (e.persisted) resume();
+    if (e.persisted) {
+        if (panels.active && panels.page !== 'city') panels.open(panels.page, history.state?.depth > 1);
+        resume();
+    }
 });
 window.addEventListener('online', () => {
     if (sample) return;

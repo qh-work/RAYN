@@ -4,6 +4,10 @@
 
 **接手时先选对分支。** 网页、手机、Windows 和 Apple TV 的共同起点是 [`f172b4c`](https://github.com/qh-work/RAYN/commit/f172b4c569fc73b1b46e4e08f95a2a4e560e5786)。投影仪的遥控器与桌面联动在 Vidda 分支，另有独立的轻桌面工程。继续开发时先核对目标分支的最新提交，下面的版本号用于复现本次检查。
 
+## Windows 1.0.6 与单文件网页
+
+两端默认使用 Open-Meteo，用户可选择使用自己的和风 API Host 与 API KEY。参见 [Windows 说明](../Windows/README.md) 和 [网页说明](../Web/README.md)。Windows 入口为 `Windows/src/services.cpp`、`qweather_options.hpp` 和 `qweather.cpp`。网页从 `Web/src/qweather.js`、`weather.js` 与 `session.js` 开始。只用合成数据写公开测试，禁止将个人凭据或已配置的成品提交。缺失预报应保留时间空位，不可用实况冒充。
+
 ## 去哪里改
 
 | 目标 | 仓库与分支 | 从这些文件开始 |

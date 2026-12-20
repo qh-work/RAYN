@@ -1,6 +1,6 @@
 # RAYN Weather privacy policy
 
-Last updated 14 December 2026 · Maintained by [QHWORK](AUTHORS.md)
+Last updated 20 December 2026 · Maintained by [QHWORK](AUTHORS.md)
 
 **You can use RAYN without sharing your device location.** Choose a city by name. Forecasts are requested directly from weather providers. The browser uses a separate public directory for mainland Chinese bulletins, as described below. RAYN has no accounts, ads, analytics or tracking SDKs. The project maintainer receives no copy of your searches, location, saved cities or preferences through the apps.
 
@@ -12,6 +12,12 @@ Last updated 14 December 2026 · Maintained by [QHWORK](AUTHORS.md)
 - **Local data.** tvOS preferences hold settings, upgrade flags, saved cities with coordinates and time zones, and the selected city's ID. RAYN keeps weather, device locations and radar tiles in memory. Its weather and search requests use a temporary network session. Local performance diagnostics exclude coordinates, searches and weather values.
 
 To stop using device location, turn off **Settings → Cities & Location → Use Current Location**. You can also revoke permission in Apple TV's Location Services settings. Remove individual cities with the trash button under **Saved Locations**. Deleting the app clears its local preferences.
+
+## Optional QWeather forecasts on Windows and the web
+
+Open-Meteo is the default. If you opt in, RAYN sends the selected coordinates rounded to two decimal places to your QWeather API Host over HTTPS. Your personal API key is sent as a request header to that host. A full refresh uses three requests against your quota. Search, air quality and alerts continue to use their own providers. See [QWeather](https://www.qweather.com/) for the provider’s terms.
+
+Windows reads `RAYN_QWEATHER_HOST` and `RAYN_QWEATHER_API_KEY` from the process environment. User environment variables persist outside RAYN and may be accessible to other programs. Remove both variables and restart the application to opt out. The web app holds this information in page memory only. Switch back to Open-Meteo, reload or close the page to clear it. Do not let your browser save the key.
 
 ## Windows
 

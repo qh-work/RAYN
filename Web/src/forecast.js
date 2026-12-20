@@ -22,8 +22,8 @@ const stat = (title, value, symbol = '') =>
     `<span class="stat"><small>${symbol}${title}</small><strong>${value}</strong></span>`;
 const blank = (text) =>
     `<div class="empty"><p>${text}</p><button class="action" data-go="home">返回此刻</button></div>`;
-const weather = (p) => cond(p.weatherCode, p.isDay, p.visibility);
-const glyph = (p) => wx(p.weatherCode, p.isDay, p.visibility);
+const weather = (p) => p.missing ? '暂无预报' : cond(p.weatherCode, p.isDay, p.visibility);
+const glyph = (p) => p.missing ? '' : wx(p.weatherCode, p.isDay, p.visibility);
 
 export function conditions(ctx) {
     const { d, f, days } = ctx;
@@ -94,9 +94,9 @@ export function hourly({ hours, index, f }) {
             const label = `${f.date(h.time)} ${spoken[i]}，${weather(h)} ${f.degree(h.temperature)}，体感 ${f.degree(h.apparentTemperature)}，降水概率 ${percent(h.precipitationProbability)}，风速 ${f.velocity(h.windSpeed)}`;
             const newDay = i > 0 && f.short(h.time) !== f.short(hours[i - 1].time);
             return `<button data-go="point" data-index="${i}" data-instant="${h.time}" class="plot-hour${newDay ? ' midnight' : ''}" aria-label="${label}" aria-pressed="${i === choice}">
-            <span class="trace"><span class="temp-dot" style="top:${y(h.temperature)}%"><b>${f.degree(h.temperature)}</b></span></span>
+            <span class="trace">${h.missing ? '—' : `<span class="temp-dot" style="top:${y(h.temperature)}%"><b>${f.degree(h.temperature)}</b></span>`}</span>
             <span class="plot-symbol">${glyph(h)}</span>
-            <span class="bars"><i style="height:${h.precipitationProbability}%"></i><i style="height:${gust(h.windSpeed) * 100}%"></i></span>
+            <span class="bars"><i style="height:${h.precipitationProbability ?? 0}%"></i><i style="height:${valid(h.windSpeed) ? gust(h.windSpeed) * 100 : 0}%"></i></span>
             <span class="plot-time">${f.compactTime(h.time)}</span>
         </button>`;
         })

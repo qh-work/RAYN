@@ -1,8 +1,16 @@
 # RAYN 天气网页版
 
-[打开网页版](https://qh-work.github.io/RAYN/) · [备用网页](https://rayn-weather.majesticshortbread16.chatgpt.site) · [单文件 HTML](https://qh-work.github.io/RAYN/downloads/android-v1.0.3/RAYN.html) · [核对下载文件](https://qh-work.github.io/RAYN/downloads/android-v1.0.3/SHA256SUMS)
+[打开网页版](https://qh-work.github.io/RAYN/) · [备用网页](https://rayn-weather.majesticshortbread16.chatgpt.site) · [自行生成单文件网页](#自行生成单文件网页)
 
-这是简体中文网页，支持桌面、平板与手机。网页直接访问天气服务，无需注册账户或配置后端。首次打开使用上海的实时天气。点城市名可以搜索、收藏或主动请求设备定位。
+这是简体中文网页，支持桌面、平板与手机。默认使用 Open-Meteo，无需注册账户或配置后端。点城市名可以搜索、收藏或主动请求设备定位。
+
+## 可选的和风天气预报
+
+1. 在[和风控制台](https://console.qweather.com/)创建项目，按[身份认证说明](https://dev.qweather.com/docs/configuration/authentication/)为个人使用创建 API KEY。在控制台设置页复制[API Host](https://dev.qweather.com/docs/configuration/api-host/)。
+2. 在可信的本地单文件、回环开发服务器或 HTTPS 网页中打开「设置 → 预报来源」。填写以 `.qweatherapi.com` 结尾的主机名和个人 API KEY，点「启用和风天气」。主机名不带协议、端口或路径。离线样张和 Android 容器不显示此入口。
+3. 每轮更新通过 HTTPS 向和风请求实况、48 小时及 10 日预报，使用个人项目的额度。天气详情和穿衣提示会使用该来源。空气质量、海况、地点搜索、雷达和官方预警仍使用各自原有服务。接口失败时可在设置中检查配置，或选择「清除凭据并切回 Open-Meteo」。
+
+RAYN 将密钥放在[请求头](https://dev.qweather.com/docs/configuration/api-config/)中，拒绝重定向。配置只在当前页面内存中使用，重新加载或关闭页面后清除。不要让浏览器保存密钥，不要把凭据写进源码、链接、截图或分享的 HTML。每个使用者都应自行申请。若浏览器限制本地文件的跨域请求，可试用下方本机服务器，并核对和风项目的来源限制。
 
 ## 定位入口
 
@@ -10,7 +18,7 @@
 
 ## 只用一个文件
 
-将[单文件网页](https://qh-work.github.io/RAYN/downloads/android-v1.0.3/RAYN.html)另存为 `RAYN.html`。在电脑上双击，或在文件管理器中选“用浏览器打开”。可以复制到其他电脑或手机。界面、地图、地名库、字体和脚本都已内嵌，实时数据由浏览器直接联网获取。不要把聊天软件的附件预览当作浏览器。
+获取当前版本的 `RAYN.html` 或按下文自行生成。在电脑上双击，或在文件管理器中选“用浏览器打开”。可以复制到其他电脑或手机。界面、地图、地名库、字体和脚本都已内嵌，实时数据由浏览器直接联网获取。不要把聊天软件的附件预览当作浏览器。
 
 不需要个人服务器、域名或 PWA 安装。部分手机和受管理的浏览器会限制本地文件运行脚本、联网、定位或保存收藏，遇到这些限制可用[公共网页](https://qh-work.github.io/RAYN/)或[安卓安装包](https://qh-work.github.io/RAYN/downloads/android-v1.0.3/RAYN-Android.apk)。
 

@@ -6,6 +6,7 @@ import { searchRemoteCities } from './weather.js';
 import { schoolFor } from './related-places.js';
 import { areaMenu, childArea, chinaSearch } from './china-places.js';
 import { fresh } from './snapshot.js';
+import { qweatherProvider } from './qweather.js';
 
 const credit = (url, name) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${name}</a>`;
 const group = (title, key, value, options) =>
@@ -13,7 +14,27 @@ const group = (title, key, value, options) =>
         ${options.map(([v, label]) => `<button data-choice="${key}" data-value="${v}" aria-pressed="${v === value}">${label}</button>`).join('')}
     </div></div>`;
 
-function settings({ prefs, sample }) {
+function canConfigure(sample) {
+    return !sample && location.hostname !== 'appassets.androidplatform.net' &&
+        (window.isSecureContext || location.protocol === 'file:');
+}
+
+function forecastSource(enabled) {
+    return `<section class="forecast-source">
+        <p class="explain">当前使用${enabled ? '和风天气' : ' Open-Meteo'}。切换后只更换实况、逐小时和每日预报。</p>
+        ${enabled ? '<button class="panel-link" data-provider="default">清除凭据并切回 Open-Meteo</button>' : ''}
+        <h3>${enabled ? '更换和风天气凭据' : '使用和风天气'}</h3>
+        <p class="explain">请在${credit('https://console.qweather.com/', '和风控制台')}创建项目和 API KEY，在控制台设置中复制 API Host。仅在可信页面使用个人凭据。</p>
+        <label>API Host<input id="forecast-host" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
+            placeholder="仅填写主机名，不含 https://" maxlength="253" enterkeyhint="next"></label>
+        <label>API KEY<input id="forecast-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"
+            placeholder="输入个人密钥" maxlength="256" enterkeyhint="done"></label>
+        <p class="explain">每次刷新向和风发送所选地点坐标，使用个人额度。RAYN 仅在此页面的内存中使用凭据，刷新页面、关闭页面或切回默认服务后清除。请勿让浏览器保存密钥。</p>
+        <button class="action primary" data-provider="qweather">启用和风天气</button>
+    </section>`;
+}
+
+function settings({ prefs, sample, qweather }) {
     return `<div class="preference-list">
         ${group('温度', 'fahrenheit', prefs.fahrenheit, [
             [false, '摄氏 °C'],
@@ -42,18 +63,20 @@ function settings({ prefs, sample }) {
         ])}
     </div>
     <p class="explain">雨雪根据实况显示。系统开启“减弱动态效果”时，背景保持静止，雷达由你手动播放。</p>
+    ${canConfigure(sample) ? `<button class="panel-link" data-panel="forecast-source">预报来源<span>${qweather ? '和风天气' : 'Open-Meteo'} ${chevron}</span></button>` : ''}
     ${!sample ? `<button class="panel-link" data-panel="city">管理城市 ${chevron}</button>` : ''}
     <button class="panel-link" data-panel="about">数据来源与隐私 ${chevron}</button>
     <p class="explain">${sample ? '离线样张使用固定时刻的预报，各项设置只在当前页面生效。' : '电脑上可用方向键和回车浏览，按 Esc 返回上一级。'}</p>`;
 }
 
-function about(sample) {
+function about({ sample, qweather, d }) {
     const android = typeof location === 'object' && location.hostname === 'appassets.androidplatform.net';
     const om = credit('https://open-meteo.com/', 'Open-Meteo');
     const license = credit('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0');
     return `<article class="about">
         <h3>天气和空气质量</h3>
-        <p>天气、日出日落、月出月落及海况来自 ${om}。空气质量由 Open-Meteo 提供，使用 CAMS ENSEMBLE 等数据，按欧洲 AQI 显示。预报与浓度来自模型，可能与当地监测站不同。数据按所选时区和单位处理，许可为 ${license}。</p>
+        <p>实况、逐小时和每日预报、日出日落及月出月落来自 ${qweather ? credit('https://www.qweather.com/', '和风天气') : om}。${qweather ? (d?.forecastCredits ?? []).map(escape).join(' · ') : ''}</p>
+        <p>海况和空气质量由 ${om} 提供，空气质量使用 CAMS ENSEMBLE 等数据，按欧洲 AQI 显示。预报与浓度可能与当地监测站不同。Open-Meteo 数据遵循 ${license}。</p>
         <p>${credit('https://open-meteo.com/en/docs/marine-weather-api', 'Open-Meteo 海况模型')}由 E.U. Copernicus Marine Service / Météo-France、ECMWF、NOAA/NCEP 和 DWD 提供。</p>
         <p>内置省、市、区县和部分街镇的地名与参考坐标来自 ${credit('https://www.wikidata.org/wiki/Wikidata:Licensing', 'Wikidata（CC0）')}。各地使用代表点查询预报，附近地区可能共用气象网格。联网查找地点使用 Open-Meteo 和 ${credit('https://www.geonames.org/', 'GeoNames')}。学校与所在城市的关联由 Wikidata 和 ROR（研究机构注册库）提供。${sample ? '样张不会请求设备位置或查询官方预警。' : '在城市列表中选定的美国城市接入 ' + credit('https://www.weather.gov/', 'NWS') + ' 生效预警，官方原文保留英文。请以当地官方发布为准。'}</p>
         <h3>穿衣指数和天气风险提醒</h3>
@@ -67,6 +90,7 @@ function about(sample) {
         <p>月面资料来自 NASA Goddard Space Flight Center · ${credit('https://images.nasa.gov/details/GSFC_20171208_Archive_e000868', 'LRO / LOLA / LROC')}。太阳位置和月相在设备上估算，明暗随时刻变化，月面纹理固定。NASA 未参与产品制作或背书。</p>
         <p>Inter 由 The Inter Project Authors 设计，遵循 ${credit('https://openfontlicense.org/', 'SIL Open Font License 1.1')}。</p>
         <h3>数据如何使用</h3>
+        ${canConfigure(sample) ? '<p>启用和风天气后，所选地点的坐标与个人 API KEY 通过 HTTPS 直接发给和风。RAYN 不把 API Host 或密钥写入浏览器存储，切回 Open-Meteo 或关闭页面后清除。</p>' : ''}
         ${android ? '<p>安卓应用在本机加载页面和地名库。手动选城无需定位权限。使用当前位置时仅申请大致位置，可在系统设置中撤销。收藏和设置保存在应用中，清除应用数据会将它们移除。</p>' : ''}
         <p>${sample ? '离线样张展示采集时的天气，不会自动联网、读取或保存你的个人设置。' : '按省市选择和匹配到内置地名的搜索都在本机完成。未命中的关键词会发给 Open-Meteo。需要联想时，Wikidata 会收到搜索词，ROR 只收到公开条目编号。仅在点击“使用当前位置”后请求定位，设备坐标取至小数点后两位。查看天气会将所选地点的坐标发给天气、空气和海况服务。Open-Meteo 可能为排查故障将含有坐标的请求日志保留最多 90 天。打开雷达页时会请求当地的地图和回波。'}</p>
         ${sample ? '' : '<p>只有设置和主动收藏的城市保存在本机浏览器。设备坐标、搜索记录和未收藏的城市不会写入应用本地存储。RAYN 无账号、无广告或分析脚本。</p>'}
@@ -347,7 +371,8 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         uniqueMatch = false;
         page = name;
         const city = name === 'city';
-        const title = city ? '城市' : name === 'about' ? '数据来源与隐私' : '设置';
+        const provider = name === 'forecast-source' && canConfigure(state.sample);
+        const title = city ? '城市' : provider ? '预报来源' : name === 'about' ? '数据来源与隐私' : '设置';
         const back = nested
             ? `<button class="panel-back" data-panel="back" aria-label="返回上一级">${chevron}</button>`
             : '';
@@ -372,7 +397,8 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         };
         dialog.classList.toggle('places', city);
         fitKeyboard();
-        dialog.innerHTML = `<div class="panel-inner">${head}${city ? cities() : name === 'about' ? about(state.sample) : settings(state)}<p class="storage-warning" role="alert"></p></div>`;
+        const content = city ? cities() : provider ? forecastSource(state.qweather) : name === 'about' ? about(state) : settings(state);
+        dialog.innerHTML = `<div class="panel-inner">${head}${content}<p class="storage-warning" role="alert"></p></div>`;
         // Keep the software keyboard out of the way until a touch user taps Search.
         const target = restore
             ? query('.place-privacy')
@@ -443,6 +469,12 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         dismiss(false);
     });
     dialog.addEventListener('keydown', (e) => {
+        if (page === 'forecast-source' && e.key === 'Enter' && !e.isComposing && e.target.matches('input')) {
+            e.preventDefault();
+            if (e.target.id === 'forecast-host') query('#forecast-key').focus();
+            else query('[data-provider="qweather"]').click();
+            return;
+        }
         if (page !== 'city' || composing || e.isComposing || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey)
             return;
         const search = query('#city-search');
@@ -498,9 +530,9 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         composing = true;
         cancel();
     });
-    dialog.addEventListener('compositionend', () => {
+    dialog.addEventListener('compositionend', (e) => {
         composing = false;
-        filter();
+        if (e.target.id === 'city-search') filter();
     });
     dialog.addEventListener('input', (e) => {
         if (!composing && !e.isComposing && e.target.id === 'city-search') filter();
@@ -514,7 +546,21 @@ export function createPanels({ state, choose, change, save, afterClose, show, di
         const btn = e.target.closest('button');
         if (!btn) return;
         const { panel, select, choice, value, save: index, area } = btn.dataset;
-        if (panel === 'close') dismiss(true);
+        if (btn.dataset.provider && page === 'forecast-source' && canConfigure(state.sample)) {
+            const host = query('#forecast-host'), key = query('#forecast-key');
+            let provider = null;
+            if (btn.dataset.provider === 'qweather') {
+                try {
+                    provider = qweatherProvider(host.value.trim(), key.value.trim());
+                } catch (error) {
+                    query('.storage-warning').textContent = error.message;
+                    return;
+                }
+            }
+            host.value = key.value = '';
+            state.setForecastProvider(provider);
+            dismiss(true);
+        } else if (panel === 'close') dismiss(true);
         else if (panel === 'locate') locate();
         else if (panel === 'retry-location') locate(true);
         else if (panel === 'copy-location') copyLocation(btn);

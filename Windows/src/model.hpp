@@ -43,6 +43,7 @@ struct Hour {
     bool day = true;
     double wind = missing, gust = missing;
     double apparent = missing, visibility = missing, uv = missing;
+    int64_t epoch = 0; // UTC instant when available, including repeated local hours at DST.
 };
 
 struct Day {
@@ -55,6 +56,7 @@ struct Day {
 };
 
 struct Weather {
+    bool fromQWeather = false;
     Hour now;
     double feels = missing;
     int humidity = missing, wind = missing, direction = missing;

@@ -55,8 +55,8 @@ const char* clothingName(double t) {
 bool freshObservation(const Weather& w, int64_t now) {
     if (!w.valid() || w.offset < -50400 || w.offset > 50400)
         return false;
-    const auto stamp = parseCAPTime(w.now.time + ":00Z");
-    const auto age = now - (stamp - w.offset);
+    const auto stamp = w.now.epoch ? w.now.epoch : parseCAPTime(w.now.time + ":00Z");
+    const auto age = now - (w.now.epoch ? stamp : stamp - w.offset);
     return stamp && age >= -300 && age < 7200;
 }
 
@@ -88,9 +88,9 @@ Advice adviceFor(const Weather& w) {
 
     bool storm = false, ice = false, snow = false, wet = false, windy = false, sunny = false;
     bool complete = true;
-    // All grid times refer to the same selected place. Interpret the wall
-    // clock values alike for this short interval, including across midnight.
-    const int64_t base = parseCAPTime(current.time + ":00Z");
+    // Use elapsed time across DST boundaries. Legacy snapshots only have a
+    // local time, so compare their wall clocks as before.
+    const int64_t base = current.epoch ? current.epoch : parseCAPTime(current.time + ":00Z");
     const auto consider = [&](const Hour& h, bool now) {
         const auto type = condition(h.code);
         storm |= type == Condition::thunder || type == Condition::hail;
@@ -100,8 +100,8 @@ Advice adviceFor(const Weather& w) {
             h.rain >= 60 || type == Condition::rain || type == Condition::showers || type == Condition::drizzle;
         const auto wind = h.wind == missing && now ? w.wind : h.wind;
         const auto visibility = h.visibility == missing && now ? w.visibility : h.visibility;
-        complete &=
-            h.code >= 0 && h.temp != missing && wind != missing && h.gust != missing && visibility != missing;
+        complete &= h.code >= 0 && h.temp != missing && wind != missing && h.gust != missing &&
+                    visibility != missing && (now || h.rain != missing);
         windy |= h.gust >= 40 || wind >= 30;
         sunny |= h.uv >= 3;
         const auto add = [&](const char* title, const char* action) {
@@ -135,10 +135,8 @@ Advice adviceFor(const Weather& w) {
     int64_t last = base;
     for (size_t i = 0; i < w.hours.size(); ++i) {
         const auto& h = w.hours[i];
-        if (!base || h.time == current.time)
-            continue;
-        const auto t = parseCAPTime(h.time + ":00Z");
-        if (!t || t <= base || t > base + 6 * 3600)
+        const auto t = current.epoch ? h.epoch : parseCAPTime(h.time + ":00Z");
+        if (!base || !t || t <= base || t > base + 6 * 3600)
             continue;
         if (t > last && a.hours.size() < 6) {
             if (t - last > 3600 || (last != base && t - last != 3600))

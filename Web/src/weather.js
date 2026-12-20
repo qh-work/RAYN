@@ -107,27 +107,29 @@ function weatherCode(value) {
     return required(value, 0, 99);
 }
 
-function conditions(row) {
+// Open-Meteo requires a complete set of core measurements. QWeather may
+// omit individual metrics, which must stay unknown rather than become zero.
+function conditions(row, measure) {
     validate(row.is_day === 0 || row.is_day === 1);
     return {
         temperature: required(row.temperature_2m),
-        precipitation: required(row.precipitation, 0),
-        windSpeed: required(row.wind_speed_10m, 0),
-        windDirection: required(row.wind_direction_10m, 0, 360),
+        precipitation: measure(row.precipitation, 0),
+        windSpeed: measure(row.wind_speed_10m, 0),
+        windDirection: measure(row.wind_direction_10m, 0, 360),
         weatherCode: weatherCode(row.weather_code),
         isDay: row.is_day === 1
     };
 }
 
-function hourlyPoint(row) {
+function hourlyPoint(row, measure = required) {
     const distance = optional(row.visibility, 0);
     const pressure = optional(row.pressure_msl);
     return {
-        ...conditions(row),
+        ...conditions(row, measure),
         time: row.time,
         apparentTemperature: optional(row.apparent_temperature),
-        precipitationProbability: required(row.precipitation_probability, 0, 100),
-        snowfall: required(row.snowfall, 0),
+        precipitationProbability: measure(row.precipitation_probability, 0, 100),
+        snowfall: measure(row.snowfall, 0),
         windGust: optional(row.wind_gusts_10m, 0),
         visibility: distance === null ? null : distance / 1000,
         uvIndex: optional(row.uv_index, 0),
@@ -164,7 +166,7 @@ function hourlyForecast(table, observed) {
     return { hourly, timeline: [...points.values()].sort((a, b) => a.time - b.time) };
 }
 
-function dailyForecast(table, observed, timeZone, timeline) {
+function dailyForecast(table, observed, timeZone, timeline, measure = required) {
     validate(typeof timeZone === 'string' && timeZone);
     const date = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric' });
     // A sortable civil-day key only. Never apply the current UTC offset to
@@ -202,10 +204,10 @@ function dailyForecast(table, observed, timeZone, timeline) {
             low,
             high: required(row.temperature_2m_max, low),
             weatherCode: weatherCode(row.weather_code),
-            precipitationProbability: required(row.precipitation_probability_max, 0, 100),
-            precipitation: required(row.precipitation_sum, 0),
-            windSpeed: required(row.wind_speed_10m_max, 0),
-            windGust: required(row.wind_gusts_10m_max, 0),
+            precipitationProbability: measure(row.precipitation_probability_max, 0, 100),
+            precipitation: measure(row.precipitation_sum, 0),
+            windSpeed: measure(row.wind_speed_10m_max, 0),
+            windGust: measure(row.wind_gusts_10m_max, 0),
             sunrise: polar ? null : instant(row.sunrise),
             sunset: polar ? null : instant(row.sunset),
             moonrise: instant(row.moonrise),
@@ -223,11 +225,12 @@ function dailyForecast(table, observed, timeZone, timeline) {
     return days;
 }
 
-function currentConditions(row, today, hour) {
+function currentConditions(row, today, hour, measure = required) {
     const { high, low, sunrise, sunset, moonrise, moonset, daylightDuration } = today;
     validate(row.pressure_msl > 0);
+    const distance = measure(row.visibility, 0);
     return {
-        ...conditions(row),
+        ...conditions(row, measure),
         high,
         low,
         sunrise,
@@ -240,9 +243,9 @@ function currentConditions(row, today, hour) {
         dewPoint: required(row.dew_point_2m),
         relativeHumidity: required(row.relative_humidity_2m, 0, 100),
         pressure: required(row.pressure_msl),
-        visibility: required(row.visibility, 0) / 1000,
+        visibility: distance === null ? null : distance / 1000,
         cloudCover: required(row.cloud_cover, 0, 100),
-        windGust: required(row.wind_gusts_10m, 0),
+        windGust: measure(row.wind_gusts_10m, 0),
         uvIndex: optional(row.uv_index, 0),
         rain: optional(row.rain, 0),
         snowfall: optional(row.snowfall, 0),
@@ -261,7 +264,7 @@ function weatherTheme({ weatherCode: code, precipitation, visibility, isDay }) {
     if ([71, 73, 75, 77, 85, 86].includes(code)) return 'snow';
     if ((code >= 61 && code <= 65) || precipitation > 0.5) return 'rain';
     if ([45, 48].includes(code)) return 'fog';
-    if (visibility < 5 && code < 45) return 'haze';
+    if (Number.isFinite(visibility) && visibility < 5 && code < 45) return 'haze';
     if (code === 3) return 'overcast';
     if (code === 1 || code === 2) return 'cloudy';
     return isDay ? 'clearDay' : 'clearNight';
@@ -269,8 +272,8 @@ function weatherTheme({ weatherCode: code, precipitation, visibility, isDay }) {
 
 function summary(current, hourly, theme) {
     const nextDay = hourly.slice(0, 24);
-    const probability = Math.max(...nextDay.map((hour) => hour.precipitationProbability));
-    const gust = Math.max(current.windGust, ...nextDay.map((hour) => hour.windGust).filter(Number.isFinite));
+    const probability = Math.max(...nextDay.map((hour) => hour.precipitationProbability).filter(Number.isFinite));
+    const gust = Math.max(...[current, ...nextDay].map((hour) => hour.windGust).filter(Number.isFinite));
     const insights = [];
     if (probability >= 60) insights.push('未来 24 小时最高降水概率 ' + Math.round(probability) + '%。');
     if (gust >= 30) insights.push('阵风可达 ' + Math.round(gust) + ' km/h。');
@@ -284,7 +287,171 @@ function summary(current, hourly, theme) {
             ['storm', 'hail', 'freezingRain', 'snow'].includes(theme) ||
             gust >= 60 ||
             probability >= 80 ||
-            current.visibility < 1
+            (Number.isFinite(current.visibility) && current.visibility < 1)
+    };
+}
+
+// QWeather icon code → WMO code（RAYN 的界面和 theme 都按 WMO 判断）。
+const QW_WMO = {
+    100: 0, 150: 0, 101: 2, 151: 2, 102: 1, 152: 1, 103: 1, 153: 1, 104: 3, 154: 3,
+    200: 2, 201: 2, 202: 2, 203: 2, 204: 2, 205: 2, 206: 2, 207: 2, 208: 2, 209: 2, 210: 2, 211: 2, 212: 2, 213: 2,
+    300: 80, 350: 80, 301: 81, 351: 81, 302: 95, 303: 95, 304: 96,
+    305: 61, 306: 63, 307: 65, 308: 65, 309: 51, 310: 65, 311: 65, 312: 65, 313: 66,
+    314: 63, 315: 65, 316: 65, 317: 65, 318: 65, 399: 61,
+    400: 71, 401: 73, 402: 75, 403: 75, 404: 66, 405: 66, 406: 66, 407: 85, 408: 73, 409: 75, 410: 75,
+    456: 66, 457: 85, 499: 71,
+    500: 45, 501: 45, 509: 45, 510: 45, 514: 45, 515: 45,
+    502: 2, 511: 2, 512: 2, 513: 2, 503: 2, 504: 2, 507: 2, 508: 2,
+    900: 0, 901: 0, 999: 3
+};
+
+function qwWmo(code) {
+    const n = Number(code);
+    return Number.isInteger(QW_WMO[n]) ? QW_WMO[n] : 3;
+}
+function qwSec(value) {
+    const ms = Date.parse(value);
+    return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
+}
+function qwSpeed(speed) {
+    const v = optional(speed?.value, 0);
+    return v === null ? null : v * 3.6;
+}
+function qwProb(p) {
+    return optional(p, 0, 1) === null ? null : Math.round(p * 100);
+}
+function qwSnow(p) {
+    if (!p?.type) return null;
+    return p.type === 'snow' ? optional(p.amount?.value, 0) : 0;
+}
+function qwDaily(a, b, combine = Math.max) {
+    return optional(a, 0) === null || optional(b, 0) === null ? null : combine(a, b);
+}
+function qwTable(rows) {
+    const keys = Object.keys(rows[0]).filter((k) => k !== 'time');
+    const table = { time: rows.map((r) => r.time) };
+    for (const k of keys) table[k] = rows.map((r) => r[k]);
+    return table;
+}
+
+export function qweatherSnapshot(place, cur, hour, day) {
+    const days = day.days;
+    validate(Array.isArray(days) && days.length >= 10);
+    const astro = days.map((d) => ({ sunrise: qwSec(d.astro?.sunrise), sunset: qwSec(d.astro?.sunset) }));
+    const isDayAt = (t) => (astro.some((a) => a.sunrise !== null && a.sunset !== null && t >= a.sunrise && t < a.sunset) ? 1 : 0);
+    const observed = qwSec(cur.validTime);
+    validate(instant(observed));
+    const makeHour = (h, time) => ({
+        time,
+        temperature_2m: h.temperature?.value,
+        apparent_temperature: h.feelsLike?.value ?? null,
+        precipitation_probability: qwProb(h.precipitation?.probability),
+        precipitation: h.precipitation?.amount?.value,
+        snowfall: qwSnow(h.precipitation),
+        weather_code: qwWmo(h.condition?.code),
+        wind_speed_10m: qwSpeed(h.wind?.speed),
+        wind_direction_10m: h.wind?.direction?.degree,
+        wind_gusts_10m: qwSpeed(h.windGust),
+        visibility: h.visibility?.value, // metres, converted once in the shared model
+        uv_index: h.uvIndex ?? null,
+        is_day: isDayAt(time),
+        relative_humidity_2m: h.humidity != null ? h.humidity * 100 : null,
+        pressure_msl: h.pressure?.value ?? null,
+        dew_point_2m: h.dewPoint?.value ?? null
+    });
+    validate(Array.isArray(hour.hours));
+    const byTime = new Map();
+    for (const h of hour.hours) {
+        const time = qwSec(h?.forecastTime);
+        if (instant(time) && Number.isFinite(h.temperature?.value) && h.condition?.code != null)
+            byTime.set(time, h);
+    }
+    // Keep the provider's hourly grid separate from the observation clock.
+    // A missing forecast occupies its own slot, never a copy of current weather.
+    // Select the dominant hourly grid. One malformed timestamp must not
+    // shift all 48 slots. Ignore stale responses and allow half-hour zones.
+    const phases = new Map();
+    let phase = 0, matches = 0;
+    for (const time of byTime.keys()) {
+        if (time <= observed || time > observed + 48 * HOUR) continue;
+        const offset = time % HOUR;
+        const count = (phases.get(offset) || 0) + 1;
+        phases.set(offset, count);
+        if (count > matches) {
+            matches = count;
+            phase = offset;
+        }
+    }
+    validate(matches >= 24);
+    const anchorTime = phase + Math.floor((observed - phase) / HOUR) * HOUR;
+    const currentRow = {
+        ...makeHour(cur, observed),
+        cloud_cover: cur.cloudCover != null ? cur.cloudCover * 100 : null,
+        rain: cur.precipitation?.type === 'rain' ? cur.precipitation.amount?.value : null
+    };
+    const hourly = [hourlyPoint({ ...currentRow, time: anchorTime }, optional)];
+    for (let i = 1; i < 48; i++) {
+        const time = anchorTime + i * HOUR;
+        const h = byTime.get(time);
+        hourly.push(h ? hourlyPoint(makeHour(h, time), optional) : { time, missing: true, precipitationProbability: null });
+    }
+    const timeline = hourly.filter((point) => !point.missing);
+    validate(timeline.length > 1);
+    const dayRows = days.map((d) => {
+        const sunrise = qwSec(d.astro?.sunrise);
+        const sunset = qwSec(d.astro?.sunset);
+        const precipitation = d.daytime?.precipitation ?? {};
+        const nightPrecipitation = d.nighttime?.precipitation ?? {};
+        const windSpeed = qwDaily(qwSpeed(d.daytime?.wind?.speed), qwSpeed(d.nighttime?.wind?.speed));
+        const windGust = qwDaily(qwSpeed(d.daytime?.windGustMax), qwSpeed(d.nighttime?.windGustMax));
+        return {
+            time: qwSec(d.forecastStartTime),
+            temperature_2m_max: d.temperatureMax?.value,
+            temperature_2m_min: d.temperatureMin?.value,
+            weather_code: qwWmo(d.daytime?.condition?.code),
+            precipitation_probability_max: qwDaily(qwProb(precipitation.probability), qwProb(nightPrecipitation.probability)),
+            precipitation_sum: qwDaily(precipitation.amount?.value, nightPrecipitation.amount?.value, (a, b) => a + b),
+            wind_speed_10m_max: windSpeed,
+            wind_gusts_10m_max: windGust,
+            sunrise,
+            sunset,
+            moonrise: qwSec(d.astro?.moonrise),
+            moonset: qwSec(d.astro?.moonset),
+            uv_index_max: d.uvIndexMax ?? null,
+            daylight_duration: sunrise !== null && sunset !== null ? Math.max(0, sunset - sunrise) : 0
+        };
+    });
+    const fetchedAt = Date.now() / 1000;
+    const timezone = place.timezoneIdentifier || 'Asia/Shanghai';
+    const daily = dailyForecast(qwTable(dayRows), observed, timezone, timeline, optional);
+    const current = currentConditions(currentRow, daily[0], hourly[0], optional);
+    const theme = weatherTheme(current);
+    return {
+        location: { ...place, timezoneIdentifier: timezone },
+        timezoneIdentifier: timezone,
+        updatedAt: observed,
+        fetchedAt,
+        current,
+        hourly,
+        daily,
+        theme,
+        summary: summary(current, hourly, theme),
+        isOffline: false,
+        alerts: [],
+        source: '和风天气',
+        forecastCredits: [...new Set([cur, hour, day].flatMap((data) =>
+            Array.isArray(data.metadata?.attributions)
+                ? data.metadata.attributions.filter((s) => typeof s === 'string' && s.trim())
+                : []
+        ))],
+        sourceAttributions: [
+            {
+                id: 'qweather',
+                title: '和风天气',
+                urlString: 'https://www.qweather.com/',
+                detail: '天气预报数据来自和风天气（QWeather）'
+            }
+        ]
     };
 }
 

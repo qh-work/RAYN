@@ -22,7 +22,9 @@ export class WeatherSession {
     constructor({ sample, changed, providers = methods, now = () => Date.now() / 1000 }) {
         this.sample = sample;
         this.changed = changed;
-        this.providers = providers;
+        this.providers = { ...providers };
+        this.defaultForecast = providers.forecast;
+        this.qweather = false;
         this.now = now;
         this.jobs = new Map();
         this.afterFailure = new Set();
@@ -37,6 +39,20 @@ export class WeatherSession {
         for (const controller of this.jobs.values()) controller.abort();
         this.jobs.clear();
         this.afterFailure.clear();
+    }
+    // A provider switch must not reuse an old city's cached forecast or
+    // accept a late answer from the previous provider, even for the same city.
+    setForecastProvider(provider = null, refresh = true) {
+        if (this.sample) return;
+        this.abort();
+        this.providers.forecast = provider ?? this.defaultForecast;
+        this.qweather = !!provider;
+        this.recent.clear();
+        this.d = null;
+        this.last = {};
+        this.extra = {};
+        this.airState = this.alertState = this.forecastState = this.marineState = this.chinaState = 'idle';
+        if (refresh) this.refresh();
     }
     select(place) {
         if (this.place && this.place.id === place.id && samePlace(this.place, place) && this.d) {

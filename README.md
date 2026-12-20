@@ -4,7 +4,7 @@ English · [简体中文](README.zh-CN.md) · [Apple TV installation](docs/INSTA
 
 RAYN brings the local forecast to Apple TV, Windows, Android and the browser. Check the temperature and daily range at a glance. Pick an hour, a day or a reading for the detail behind it.
 
-[Open the web app](https://qh-work.github.io/RAYN/) · [Alternate site](https://rayn-weather.majesticshortbread16.chatgpt.site) · [Single HTML file](https://qh-work.github.io/RAYN/downloads/android-v1.0.3/RAYN.html) · [Android 1.0.3](https://qh-work.github.io/RAYN/downloads/android-v1.0.3/RAYN-Android.apk) · [Windows x64](https://qh-work.github.io/RAYN/downloads/windows-v1.0.2/RAYN.exe)
+[Open the web app](https://qh-work.github.io/RAYN/) · [Alternate site](https://rayn-weather.majesticshortbread16.chatgpt.site) · [Single HTML file](https://qh-work.github.io/RAYN/downloads/web-v1.0.6/RAYN.html) · [Android 1.0.3](https://qh-work.github.io/RAYN/downloads/android-v1.0.3/RAYN-Android.apk) · [Windows x64](https://qh-work.github.io/RAYN/downloads/windows-v1.0.6/RAYN.exe)
 
 **Apple TV 1.3.0 build 13 is a source preview.** [View simulator builds and test results](https://github.com/qh-work/RAYN/actions/workflows/ci.yml?query=branch%3Arelease%2F1.3-session-refactor). Remote navigation and a signed installation on a physical TV still need verification. There is no App Store or TestFlight release.
 
@@ -17,6 +17,10 @@ These are [live web captures](docs/media/README.md). See [New York in daylight](
 Open the two controls below the hourly strip on the web and Android, or at the top of the native Windows forecast. On Apple TV, open the current reading for outfit details or use the alerts control for official reports and risk times.
 
 RAYN uses the apparent temperature when available and considers wind, precipitation, UV and the daily temperature range. The six-hour outlook identifies weather risks locally. Open the alerts view for a named mainland Chinese city or district to consult a limited selection of recent official bulletins. A listed message may already have been superseded. A missing one cannot establish that the area is safe. Recognized US locations can receive active NWS alerts. These are in-app views. Follow local authorities for urgent decisions.
+
+## Optional QWeather forecasts
+
+[Windows 1.0.6 portable ZIP](https://qh-work.github.io/RAYN/downloads/windows-v1.0.6/RAYN-Windows-x64-1.0.6.zip) and the browser app default to Open-Meteo. You can use an individual QWeather account for current, hourly and daily forecasts. See the [Windows guide](Windows/README.md) or [web settings](Web/README.md). A full update uses three requests against your own quota. No shared credentials are included.
 
 ## Windows desktop
 
@@ -42,7 +46,7 @@ For a regular first launch, open [RAYN.xcodeproj](RAYN.xcodeproj), select the RA
 
 ### Browser
 
-Open the [single-file edition](https://qh-work.github.io/RAYN/downloads/android-v1.0.3/RAYN.html) or choose **Save link as** to keep `RAYN.html` on your device. Live data needs an internet connection. Some phone preview apps restrict local HTML.
+Open the [single-file edition](https://qh-work.github.io/RAYN/downloads/web-v1.0.6/RAYN.html) or choose **Save link as** to keep `RAYN.html` on your device. Live data needs an internet connection. Some phone preview apps restrict local HTML.
 
 For source development, install Node.js 20 or newer, run the following and open [the local page](http://127.0.0.1:4173/).
 

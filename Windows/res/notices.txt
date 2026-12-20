@@ -1,8 +1,10 @@
 RAYN Weather for Windows
 
-Weather and place search by Open-Meteo (https://open-meteo.com/).
+Default forecasts and place search by Open-Meteo (https://open-meteo.com/).
+Optional forecasts by QWeather (https://www.qweather.com/) with the user's
+own API account, subject to QWeather's terms and attribution requirements.
 Air quality from CAMS through Open-Meteo. Place names via GeoNames.
-Weather and air data (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/)
+Open-Meteo data (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/)
 are rounded, converted, translated or summarized for display. Local risk
 estimates and clothing guidance are supplied by RAYN.
 Local place catalog and online labels from Wikidata (CC0).

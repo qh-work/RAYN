@@ -50,6 +50,9 @@ bool validTime(const std::string& s) {
 Hour parseHour(const json& row, size_t i = scalar) {
     Hour h;
     h.time = text(row, "time", i);
+    const auto& epoch = field(row, "epoch", i);
+    if (epoch.is_number_integer())
+        h.epoch = epoch.get<int64_t>();
     h.temp = read(row, "temperature_2m", -110, 80, i);
     h.code = integer(row, "weather_code", 0, 99, i);
     h.rain = integer(row, "precipitation_probability", 0, 100, i);
@@ -124,7 +127,8 @@ Weather parseWeather(const std::string& body) {
         auto h = parseHour(hourly, i);
         if (!validTime(h.time))
             continue;
-        const int order = h.time.compare(0, 13, currentHour);
+        const int order = h.epoch && w.now.epoch ? (h.epoch > w.now.epoch) - (h.epoch < w.now.epoch)
+                                                : h.time.compare(0, 13, currentHour);
         if (w.hours.size() < 25 && order >= 0) {
             if (w.hours.empty()) {
                 if (order == 0) {

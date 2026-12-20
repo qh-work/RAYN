@@ -1,8 +1,18 @@
 # RAYN 桌面天气 · Windows
 
-这一版面向 Windows 10 22H2 和 Windows 11 的 x64 电脑。组件和预报窗口都由同一个 Win32 程序绘制，双击不会启动浏览器。直接[下载 RAYN.exe](https://qh-work.github.io/RAYN/downloads/windows-v1.0.2/RAYN.exe)，双击运行即可。文件大小为 697 KB，可[核对 SHA-256](https://qh-work.github.io/RAYN/downloads/windows-v1.0.2/SHA256SUMS)。已运行旧版时请先从托盘退出，换用新文件即可沿用设置。应用使用当前用户权限，无需安装服务、注册账户或另装运行库。
+这一版面向 Windows 10 22H2 和 Windows 11 的 x64 电脑。组件和预报窗口都由同一个 Win32 程序绘制，双击不会启动浏览器。直接[下载 RAYN.exe](https://qh-work.github.io/RAYN/downloads/windows-v1.0.6/RAYN.exe)，双击运行即可。1.0.6 版为 813.5 KiB，可[核对 SHA-256](https://qh-work.github.io/RAYN/downloads/windows-v1.0.6/SHA256SUMS)。已运行旧版时请先从托盘退出，换用新文件即可沿用设置。应用使用当前用户权限，无需安装服务、注册账户或另装运行库。
 
 ![同一份公开预报数据在三种桌面组件上的显示效果](Media/widgets.png)
+
+## 和风天气可选接入
+
+[下载 Windows 1.0.6 便携包](https://qh-work.github.io/RAYN/downloads/windows-v1.0.6/RAYN-Windows-x64-1.0.6.zip)。默认使用 Open-Meteo。若要使用和风天气，请准备自己的 [API Host](https://dev.qweather.com/docs/configuration/api-host/) 和 [API KEY](https://dev.qweather.com/docs/configuration/authentication/)。
+
+1. 打开[和风控制台](https://console.qweather.com/)，创建项目和 API KEY，在设置中复制 API Host。
+2. 在 Windows 搜索「编辑帐户的环境变量」，在用户变量中新建 `RAYN_QWEATHER_HOST`（小写主机名，以 `.qweatherapi.com` 结尾，无协议、端口及路径）和 `RAYN_QWEATHER_API_KEY`（个人 API KEY）。
+3. 从托盘退出旧进程，重新启动。预报页底部会标注和风天气。删除两项变量并重启即可恢复默认来源。如未读到新变量，注销并重新登录后再启动。
+
+仅在可信个人设备上配置。用户环境变量会持久保存，同一用户下的其他进程也可能读取。应用不会把凭据写入设置、地址或日志。每轮完整更新通过 HTTPS 请求和风实况、48 小时与 10 日预报，发送保留两位小数的地点坐标并消耗个人额度。遇到配置或调用错误会提示，不会自动更换预报源。其他数据来源保持不变。
 
 ## 桌面操作
 
@@ -49,7 +59,7 @@
 
 ## 联网与隐私
 
-天气由设备直接向 Open-Meteo 通过 HTTPS 请求，正常情况下约 15 分钟刷新一次。打开预报时再请求空气质量。组件隐藏且预报关闭或最小化时，定时刷新暂停。用户主动刷新和正在进行的请求可能产生额外流量。网络失败会明确提示，之前成功获取的预报最多在内存中保留约两小时，退出即清除。应用没有内置账号、个人密钥、广告或统计服务。
+默认由设备直接向 Open-Meteo 通过 HTTPS 请求天气，正常情况下约 15 分钟刷新一次。打开预报时再请求空气质量。组件隐藏且预报关闭或最小化时，定时刷新暂停。用户主动刷新和正在进行的请求可能产生额外流量。网络失败会明确提示，之前成功获取的预报最多在内存中保留约两小时，退出即清除。应用没有内置账号、个人密钥、广告或统计服务。
 
 - 全国通报目录由设备直接下载并在本机匹配。设备仅请求最多 8 份相关原文，目录和原文请求不附加搜索词或设备坐标。服务方能看到网络地址和通报编号。美国预警查询会向 NWS 提交所选城市的代表点。预警查询结果最多保留 10 分钟。
 - 默认城市和手动选择的地点按城市或区县代表点查询。本地目录含 3,272 条记录，输入时在本机匹配。没有精确匹配时，输入后短暂停顿会自动联网。Open-Meteo 和 Wikidata 可能收到输入的内容。查询 ROR 时仅发送公开的条目编号。

@@ -1,13 +1,31 @@
 #include "services.hpp"
 #include "advice.hpp"
 #include "cma.hpp"
+#include "qweather.hpp"
+#include "qweather_options.hpp"
 #include <cstdio>
 #include <ctime>
+#include <iterator>
 #include <shlobj.h>
 #include <winhttp.h>
 
 namespace rayn {
 namespace {
+// Read only for a forecast job. Never copy the key into Place, Settings,
+// request URLs, error messages or the result sent to the UI.
+struct PersonalForecast {
+    wchar_t host[254]{};
+    wchar_t key[513]{};
+    ~PersonalForecast() { SecureZeroMemory(key, sizeof(key)); }
+    ForecastMode load() {
+        const DWORD h = GetEnvironmentVariableW(L"RAYN_QWEATHER_HOST", host, DWORD(std::size(host)));
+        const DWORD k = GetEnvironmentVariableW(L"RAYN_QWEATHER_API_KEY", key, DWORD(std::size(key)));
+        if (h >= std::size(host) || k >= std::size(key))
+            return ForecastMode::invalid;
+        return forecastMode({host, h}, {key, k});
+    }
+};
+
 struct Connection {
     HINTERNET h;
     explicit Connection(HINTERNET handle) : h(handle) {}
@@ -34,7 +52,7 @@ struct Client {
         WinHttpGetIEProxyConfigForCurrentUser(&proxy);
         bool fixedProxy = proxy.lpszProxy && *proxy.lpszProxy && !proxy.lpszAutoConfigUrl;
         session.h =
-            WinHttpOpen(L"RAYN-Weather/1.0.2 (https://github.com/qh-work/RAYN)",
+            WinHttpOpen(L"RAYN-Weather/1.0.6 (https://github.com/qh-work/RAYN)",
                         fixedProxy ? WINHTTP_ACCESS_TYPE_NAMED_PROXY : WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                         fixedProxy ? proxy.lpszProxy : WINHTTP_NO_PROXY_NAME,
                         fixedProxy ? proxy.lpszProxyBypass : WINHTTP_NO_PROXY_BYPASS, 0);
@@ -42,7 +60,7 @@ struct Client {
         GlobalFree(proxy.lpszProxy);
         GlobalFree(proxy.lpszProxyBypass);
         if (!session && !fixedProxy) {
-            session.h = WinHttpOpen(L"RAYN-Weather/1.0.2 (https://github.com/qh-work/RAYN)",
+            session.h = WinHttpOpen(L"RAYN-Weather/1.0.6 (https://github.com/qh-work/RAYN)",
                                     WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
                                     WINHTTP_NO_PROXY_BYPASS, 0);
         }
@@ -50,6 +68,17 @@ struct Client {
             WinHttpSetTimeouts(session.h, 5000, 5500, 5000, 8500);
     }
     std::string get(const wchar_t* host, const std::string& path, size_t limit = 1024 * 1024) {
+        return read(host, path, limit, nullptr);
+    }
+    std::string forecast(const PersonalForecast& personal, const char* resource) {
+        const auto path = qweatherPath(task.place, resource);
+        if (path.empty() || forecastMode(personal.host, personal.key) != ForecastMode::personal)
+            return {};
+        return read(personal.host, path, 1024 * 1024, personal.key);
+    }
+
+private:
+    std::string read(const wchar_t* host, const std::string& path, size_t limit, const wchar_t* key) {
         if (!session || task.cancelled || GetTickCount64() >= deadline)
             return {};
         if (!connected || lstrcmpW(connected, host)) {
@@ -68,6 +97,21 @@ struct Client {
         DWORD disabled = WINHTTP_DISABLE_COOKIES | WINHTTP_DISABLE_REDIRECTS;
         if (!WinHttpSetOption(request.h, WINHTTP_OPTION_DISABLE_FEATURE, &disabled, sizeof(disabled)))
             return {};
+        if (key) {
+            DWORD compression = WINHTTP_DECOMPRESSION_FLAG_GZIP | WINHTTP_DECOMPRESSION_FLAG_DEFLATE;
+            if (!WinHttpSetOption(request.h, WINHTTP_OPTION_DECOMPRESSION, &compression, sizeof(compression))) {
+                task.error = "无法启用天气数据解压，请检查 Windows 版本。";
+                return {};
+            }
+            std::wstring header = L"X-QW-Api-Key: ";
+            header.reserve(header.size() + std::char_traits<wchar_t>::length(key) + 2);
+            header.append(key).append(L"\r\n");
+            const BOOL added = WinHttpAddRequestHeaders(request.h, header.c_str(), DWORD(header.size()),
+                                                        WINHTTP_ADDREQ_FLAG_ADD);
+            SecureZeroMemory(header.data(), header.size() * sizeof(wchar_t));
+            if (!added)
+                return {};
+        }
         if (task.cancelled ||
             !WinHttpSendRequest(request.h, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0,
                                 0) ||
@@ -79,6 +123,10 @@ struct Client {
             return {};
         if (status == 429)
             task.error = "数据服务请求较多，请稍后刷新。";
+        else if (key && (status == 401 || status == 403))
+            task.error = "和风天气验证失败，请检查个人 API 配置和服务权限。";
+        else if (key && status >= 500)
+            task.error = "和风天气暂时不可用，请稍后刷新。";
         if (status != 200)
             return {};
         std::string bytes;
@@ -93,7 +141,7 @@ struct Client {
         char block[8192];
         while (!task.cancelled && GetTickCount64() < deadline) {
             DWORD n = 0;
-            if (!WinHttpReadData(request.h, block, sizeof(block), &n) || bytes.size() + n > limit)
+            if (!WinHttpReadData(request.h, block, sizeof(block), &n) || n > limit - bytes.size())
                 return {};
             if (!n)
                 return bytes;
@@ -102,6 +150,35 @@ struct Client {
         return {};
     }
 };
+
+void lookupForecast(Result& task) {
+    PersonalForecast personal;
+    switch (personal.load()) {
+    case ForecastMode::standard:
+        task.weather = parseWeather(Client(task).get(L"api.open-meteo.com", queryWeather(task.place)));
+        return;
+    case ForecastMode::invalid:
+        task.error = "请检查和风天气的 API Host 与 API Key，或清除两项配置。";
+        return;
+    case ForecastMode::personal:
+        break;
+    }
+    Client client(task);
+    const auto current = client.forecast(personal, "current");
+    if (current.empty())
+        return;
+    const auto hourly = client.forecast(personal, "hourly");
+    if (hourly.empty())
+        return;
+    const auto daily = client.forecast(personal, "daily");
+    if (daily.empty())
+        return;
+    task.weather = parseWeather(qweatherToOpenMeteo(current, hourly, daily));
+    if (task.weather.valid())
+        task.weather.fromQWeather = true;
+    else
+        task.error = "和风天气资料不完整或格式有误，请稍后刷新。";
+}
 
 void lookupWarnings(Result& task) {
     const auto code = mainlandCode(task.place);
@@ -140,7 +217,7 @@ void process(Result& task) {
         return;
     switch (task.kind) {
     case Request::forecast:
-        task.weather = parseWeather(Client(task).get(L"api.open-meteo.com", queryWeather(task.place)));
+        lookupForecast(task);
         if (task.weather.valid() && !freshObservation(task.weather, std::time(nullptr))) {
             task.weather = {};
             task.error = "天气资料时间异常，请检查系统时间或稍后刷新。";
