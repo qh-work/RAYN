@@ -2,7 +2,7 @@
 
 ## One-line description
 
-RAYN Weather is an open-source, native tvOS weather studio that turns live weather into a calm, cinematic experience for televisions and projectors.
+RAYN Weather is a source-available, native tvOS weather studio that turns live weather into a calm, cinematic experience for televisions and projectors.
 
 ## Short introduction
 
@@ -18,7 +18,7 @@ Phone weather apps are optimized for brief, close-range interaction. A televisio
 - focus movement and the Back button must behave predictably with a remote;
 - animated weather should reflect the reported condition instead of playing a generic blue background;
 - expensive maps, materials, shadows, and transitions must be coordinated for sustained 4K use;
-- data provenance, coverage, update time, and licensing need to remain explicit in an open-source project.
+- data provenance, coverage, update time, and licensing need to remain explicit in a source-available project.
 
 RAYN Weather treats those constraints as product requirements, not finishing touches.
 
@@ -29,7 +29,7 @@ RAYN Weather treats those constraints as product requirements, not finishing tou
 3. **Designed for a remote.** Every selectable forecast and setting has a deliberate focus path and return behavior.
 4. **Responsive on established hardware.** Apple TV 4K (2nd generation, A12) is a performance reference device.
 5. **Replaceable providers.** Views consume provider-neutral models instead of vendor response types.
-6. **Open-source safe by default.** The repository excludes credentials, personal signing configuration, user location history, and private account data.
+6. **Safe to publish by default.** The repository excludes credentials, personal signing configuration, user location history, and private account data.
 
 ## Current experience
 
@@ -76,4 +76,4 @@ The maintained plan is in [`ROADMAP.md`](ROADMAP.md). Planned work is not presen
 
 ## Public attribution
 
-RAYN Weather was created and is maintained by **QHWORK**. Source code and original repository assets are released under the MIT License; external weather data, radar tiles, platform services, and trademarks remain governed by their respective terms.
+RAYN Weather was created and is maintained by **QHWORK**. Source code and original repository assets are released under the MIT + NO CLAUDE License (MITNC-1.0); external weather data, radar tiles, platform services, and trademarks remain governed by their respective terms.

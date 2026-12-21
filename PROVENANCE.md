@@ -32,4 +32,4 @@ git -c gpg.format=ssh \
   verify-tag provenance-2026-08-17
 ```
 
-The MIT license grants broad permission to use the project while retaining the copyright and attribution notice. Contributions by other authors remain attributable through Git history and pull requests.
+The MIT + NO CLAUDE License (MITNC-1.0) requires preservation of notices and excludes the parties specified in Section 2 of LICENSE. Contributions by other authors remain attributable through Git history and pull requests.

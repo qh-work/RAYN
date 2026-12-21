@@ -4,7 +4,7 @@
 
 **Weather, alive.**
 
-> **项目状态：公开开源预览版。** 已提供可构建源码、测试、真机验证和自行安装说明；目前没有 App Store 或 TestFlight 分发。
+> **项目状态：源码公开预览版。** 已提供可构建源码、测试、真机验证和自行安装说明；目前没有 App Store 或 TestFlight 分发。
 
 RAYN Weather 是面向 tvOS 27 的原生 Apple TV 天气演播室。界面、动画和数据层彼此分离，方便公开协作，也方便后续替换天气或雷达服务。
 
@@ -103,7 +103,7 @@ xcodebuild -project RAYN.xcodeproj -scheme RAYN \
 
 关键 tvOS 焦点路径由 `RAYNUITests` 使用 `XCUIRemote` 验证，包括 24 小时 → 10 天 → 雷达、10 天日期选择与详情返回、设置按钮与全屏设置页。模拟器测试通过后，仍须在 Apple TV 4K（第二代，A12）验证真实地图和 4K 转场。
 
-## 开源维护约定
+## 项目维护约定
 
 1. Provider 只负责请求和转换，不能负责界面布局。
 2. 所有外部数据都要记录更新时间、覆盖限制和归因要求。
@@ -124,4 +124,4 @@ A12 设备的雷达切换根因、已完成优化、真机验收标准和后续�
 
 RAYN Weather 由 **QHWORK** 创建并维护，欢迎通过 Issue 和 Pull Request 参与贡献。项目来源、签名密钥指纹与验证方法见 [`PROVENANCE.md`](PROVENANCE.md)。
 
-项目源代码与原创资源采用 [MIT License](LICENSE) 开放。天气数据、雷达瓦片、Apple 平台框架与相关商标不属于 MIT 授权范围，分别受其提供方条款约束。详见 [`NOTICE.md`](NOTICE.md)。
+项目源代码与原创资源采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) 授权。天气数据、雷达瓦片、Apple 平台框架与相关商标不属于 本许可授权范围，分别受其提供方条款约束。详见 [`NOTICE.md`](NOTICE.md)。

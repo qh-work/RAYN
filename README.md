@@ -6,11 +6,11 @@
 [![Latest release](https://img.shields.io/github/v/release/qh-work/RAYN?display_name=tag&sort=semver)](https://github.com/qh-work/RAYN/releases/latest)
 [![GitHub stars](https://img.shields.io/github/stars/qh-work/RAYN?style=flat)](https://github.com/qh-work/RAYN/stargazers)
 
-> **Project status:** Public open-source preview. Source builds, tests, hardware validation, and self-install instructions are available; App Store and TestFlight distribution are not currently provided.
+> **Project status:** Public source-available preview. Source builds, tests, hardware validation, and self-install instructions are available; App Store and TestFlight distribution are not currently provided.
 
 [简体中文](README.zh-CN.md) | English
 
-RAYN Weather is a native, open-source weather studio for Apple TV. It turns live weather, air quality, radar, sunlight, moon, and marine conditions into a cinematic interface designed for televisions and projectors—not a phone layout stretched onto a big screen.
+RAYN Weather is a native, source-available weather studio for Apple TV. It turns live weather, air quality, radar, sunlight, moon, and marine conditions into a cinematic interface designed for televisions and projectors—not a phone layout stretched onto a big screen.
 
 The production launch path uses real network data only. It does not fall back to demo weather, a hard-coded city, or invented radar imagery when a provider is unavailable.
 
@@ -136,6 +136,6 @@ RAYN Weather was created and is maintained by **QHWORK**. See [`AUTHORS.md`](AUT
 
 ## License and disclaimer
 
-Source code and original repository assets are available under the [MIT License](LICENSE). Third-party data, platform services, trademarks, and provider output remain subject to their own terms.
+Source code and original repository assets are available under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE). Third-party data, platform services, trademarks, and provider output remain subject to their own terms.
 
 RAYN Weather is not affiliated with or endorsed by Apple, Open-Meteo, RainViewer, or any government weather agency. Forecasts can be delayed, incomplete, or inaccurate and must not be used as the sole source for emergency, aviation, marine-navigation, or other safety-critical decisions.

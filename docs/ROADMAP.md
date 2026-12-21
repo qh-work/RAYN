@@ -65,7 +65,7 @@ See [`docs/CHANGE_RECORDS/2026-08-19-macos-weather-polish.md`](CHANGE_RECORDS/20
 - Keep marine information compact and conditional, with better explanation of coastal coverage and unavailable values.
 - Expand severe-condition messaging to providers that supply authoritative regional alerts, with jurisdiction and expiration metadata.
 
-### Open-source readiness
+### Public release readiness
 
 - Maintain localization parity across the nine supported interface locales as new features land.
 - Publish provider conformance tests and a sample adapter that can be implemented without changing views.
